@@ -75,20 +75,21 @@ const TAU = Math.PI * 2;
 // ================= chart =================
 // token = beat + enemy + side.  g grunt (sword), d drone (gun, 2 shots), b brute (hammer), x bomb (dodge).  ? = random side
 const PATTERNS = [
-  [2, 4, '0gL 2gR|0gU 2gD'],                                                  // intro: sword
-  [4, 5, '0g? 1g? 2g? 3g?'],
-  [5, 6, '0d? 2d?'],                                                          // drones
-  [6, 7, '0b? 1g? 2b? 3g?'],                                                  // brutes
-  [7, 8, '0x? 1g? 2x? 3d?'],                                                  // bombs
-  [8, 12, '0g? 1g? 1.5g? 2b? 3d?|0x? 1g? 2g? 2.5g? 3b?'],                     // build
-  [12, 20, '0b? 1g? 1.5d? 2b? 3g? 3.5x?|0b? .75g? 1.5g? 2d? 3g? 3.5g?'],      // drop
-  [20, 22, '0x? 1x? 2x? 3x?|0x? .5x? 1x? 2b? 3b?'],                           // break
-  [22, 32, '0b? .25g? .5g? .75g? 1d? 1.5g? 2b? 2.5x? 3d? 3.5g? 3.75g?|0b? .5g? .75g? 1g? 1.5d? 2b? 2.5g? 2.75g? 3g? 3.25x? 3.5d?'], // drop 2
-  [32, 33, '0b?'],                                                            // final smash
+  [2, 4, '0gL 2gR'],                                   // intro: sword
+  [4, 6, '0gL 1gR 2gL 3gR|0gU 1gD 2gU 3gD'],
+  [6, 8, '0dL 2dR|0dU 2dD'],                           // drones (gun: 2 shots)
+  [8, 10, '0bU 2bD|0bU 1gL 2bD 3gR'],                  // brutes (hammer)
+  [10, 12, '0xL 2xR|0xU 1gD 2xD 3gU'],                 // bombs (dodge)
+  [12, 15, '0gL 1gU 2gR 3gD'],                         // build: clockwise
+  [15, 16, '0gL 1gU 2gR'],
+  [16, 24, '0bU 1gL 2dR 3gL|0bD 1gR 2xL 3gR'],         // drop
+  [24, 26, '0xL 2xR|0xU 2xD'],                         // break
+  [26, 34, '0bU 1dL 2gR 3gL|0bD 1gR 2dL 3xR'],         // drop 2
+  [34, 35, '0bU'],                                     // final smash
 ];
-const SONG_BARS = 35;
-const approachAt = bar => (bar >= 22 ? 0.95 : bar >= 12 ? 1.1 : bar >= 8 ? 1.3 : 1.6);
-const isDrop = bar => (bar >= 12 && bar < 20) || (bar >= 22 && bar < 32);
+const SONG_BARS = 37;
+const HOPS = 4;                                          // every enemy hops in on the last 4 beats
+const isDrop = bar => (bar >= 16 && bar < 24) || (bar >= 26 && bar < 34);
 
 function mulberry32(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
@@ -97,19 +98,16 @@ function mulberry32(a) {
 
 function buildChart() {
   const rnd = mulberry32(140), enemies = [], notes = [];
-  let p1 = '', p2 = '';
   for (const [a, b, str] of PATTERNS) {
     const vars = str.split('|');
     for (let bar = a; bar < b; bar++) for (const tok of vars[(bar - a) % vars.length].split(' ')) {
-      const m = tok.match(/^([\d.]+)([gdbx])([LURD?])$/);
-      let side = m[3];
-      if (side === '?') { const pool = 'LURD'.split('').filter(s => !(s === p1 && s === p2)); side = pool[Math.floor(rnd() * pool.length)]; }
-      p2 = p1; p1 = side;
+      const m = tok.match(/^([\d.]+)([gdbx])([LURD])$/);
+      const side = m[3];
       const t = (bar * 4 + +m[1]) * SPB;
-      const e = { i: enemies.length, kind: m[2], side, t, at: approachAt(bar), notes: [], st: 'alive', bar, seed: rnd() * 10 };
+      const e = { i: enemies.length, kind: m[2], side, t, at: HOPS * SPB, notes: [], st: 'alive', bar, seed: rnd() * 10 };
       const key = m[2] === 'b' ? 'SP' : m[2] === 'x' ? 'SH' : side;
       e.notes.push({ t, key, e });
-      if (m[2] === 'd') e.notes.push({ t: t + SPB / 4, key, e, second: true });
+      if (m[2] === 'd') e.notes.push({ t: t + SPB / 2, key, e, second: true });
       enemies.push(e); notes.push(...e.notes);
     }
   }
@@ -208,7 +206,7 @@ function buildSong() {
   for (let bar = 0; bar < SONG_BARS; bar++) {
     const ch = PROG[bar % 4];
     if (bar < 2) for (let b = 0; b < 4; b++) push(bar, b, 'click', { hi: b === 0 });
-    if (bar >= 2 && bar < 8) { // intro: dark half-time groove
+    if (bar >= 2 && bar < 12) { // intro: dark half-time groove
       push(bar, 0, 'kick'); if (bar >= 4) push(bar, 2, 'snare', { long: true });
       if (bar >= 4) for (let b = 0; b < 4; b += 0.5) push(bar, b, 'hat', { g: b % 1 ? 0.1 : 0.06, open: b % 1 === 0.5 });
       push(bar, 0, 'pad', { notes: ch.t });
@@ -216,20 +214,20 @@ function buildSong() {
       for (let k = 0; k < 8; k++) push(bar, k * 0.5, 'pluck', { m: arp[k] });
       push(bar, 0, 'sub', { m: ch.r - 12, len: SPB * 3.5 });
     }
-    if (bar >= 8 && bar < 12) { // build: snare roll gets faster
+    if (bar >= 12 && bar < 16) { // build: snare roll gets faster
       for (let b = 0; b < 4; b++) push(bar, b, 'kick');
-      const step = [1, 0.5, 0.25, 0.125][bar - 8];
-      for (let b = 0; b < (bar === 11 ? 3.5 : 4); b += step) push(bar, b, 'snare', { g: 0.25 + (bar - 8 + b / 4) * 0.12, p: 1 + (bar - 8 + b / 4) * 0.25 });
-      push(bar, 0, 'pad', { notes: ch.t, len: bar === 11 ? SPB * 3.5 : SPB * 4 });
-      for (let k = 0; k < (bar === 11 ? 7 : 8); k++) push(bar, k * 0.5, 'pluck', { m: ch.t[k % 3] + 12 });
+      const step = [1, 0.5, 0.25, 0.125][bar - 12];
+      for (let b = 0; b < (bar === 15 ? 3.5 : 4); b += step) push(bar, b, 'snare', { g: 0.25 + (bar - 12 + b / 4) * 0.12, p: 1 + (bar - 12 + b / 4) * 0.25 });
+      push(bar, 0, 'pad', { notes: ch.t, len: bar === 15 ? SPB * 3.5 : SPB * 4 });
+      for (let k = 0; k < (bar === 15 ? 7 : 8); k++) push(bar, k * 0.5, 'pluck', { m: ch.t[k % 3] + 12 });
     }
-    if (bar >= 20 && bar < 22) { // short break
+    if (bar >= 24 && bar < 26) { // short break
       push(bar, 0, 'pad', { notes: ch.t.concat([ch.t[0] + 12]) });
-      for (let b = 0; b < 4; b += bar === 20 ? 0.5 : 0.25) push(bar, b, 'snare', { g: 0.2 + b * 0.06, p: 1.5 });
+      for (let b = 0; b < 4; b += bar === 24 ? 0.5 : 0.25) push(bar, b, 'snare', { g: 0.2 + b * 0.06, p: 1.5 });
       push(bar, 0, 'kick');
     }
     if (isDrop(bar)) { // DROP
-      const hard = bar >= 22, w = WOB[bar % 2];
+      const hard = bar >= 26, w = WOB[bar % 2];
       push(bar, 0, 'kick'); push(bar, 2, 'snare', { long: true, g: 0.9 });
       if (hard) { push(bar, 0.75, 'kick'); push(bar, 2.75, 'kick'); push(bar, 3.5, 'snare', { g: 0.5 }); }
       else push(bar, 2.75, 'kick');
@@ -237,8 +235,8 @@ function buildSong() {
       for (const [b, len, rate, st] of w) push(bar, b, 'wob', { m: (ch.r % 12) + 36 + st, len: len * SPB, rate: hard ? rate * 1.5 : rate, g: 0.3 });
       push(bar, 0, 'sub', { m: (ch.r % 12) + 24, len: SPB * 1.8 });
     }
-    if (bar === 10 || bar === 20) push(bar, 0, 'riser', { bars: 2 });
-    if (bar === 12 || bar === 22 || bar === 33) { push(bar, 0, 'crash'); push(bar, 0, 'impact'); }
+    if (bar === 14 || bar === 24) push(bar, 0, 'riser', { bars: 2 });
+    if (bar === 16 || bar === 26 || bar === 34) { push(bar, 0, 'crash'); push(bar, 0, 'impact'); }
   }
   return ev.sort((a, b) => a.t - b.t);
 }
@@ -314,9 +312,16 @@ function startRun() {
   showOv(null);
 }
 
+// enemies hop one step per beat and land on the ring exactly on their hit beat
+const HOP_T = 0.4; // fraction of a beat spent in the air
 const enemyPos = (e, t) => {
-  const d = e.st === 'alive' ? Math.max(R0 + KIND[e.kind].size, R0 + KIND[e.kind].size + (e.t - t) / e.at * (EDGE[e.side] - R0)) : R0;
-  return { x: CX + SIDE[e.side][0] * d, y: CY + SIDE[e.side][1] * d };
+  const r0 = R0 + KIND[e.kind].size;
+  if (e.st !== 'alive') return { x: CX + SIDE[e.side][0] * r0, y: CY + SIDE[e.side][1] * r0, lift: 0 };
+  const bl = Math.max(0, (e.t - t) / SPB), fl = Math.floor(bl), fr = bl - fl;
+  const k = Math.min(1, fr / HOP_T), e2 = k * k * (3 - 2 * k);
+  const steps = Math.min(HOPS + 0.5, fl + e2), stepPx = (EDGE[e.side] - r0) / HOPS;
+  const d = r0 + steps * stepPx, lift = fr < HOP_T && bl > 0 ? Math.sin(fr / HOP_T * Math.PI) * 14 : 0;
+  return { x: CX + SIDE[e.side][0] * d, y: CY + SIDE[e.side][1] * d, lift };
 };
 
 function burst(x, y, col, n, sp) {
@@ -457,10 +462,11 @@ function face(x, y, s, side, col) { // eyes looking at the player
 }
 
 function drawEnemy(e, t, nowS) {
-  const p = enemyPos(e, t), k = KIND[e.kind], s = k.size, wob = Math.sin(nowS * 14 + e.seed);
+  const p0 = enemyPos(e, t), k = KIND[e.kind], s = k.size, wob = Math.sin(nowS * 14 + e.seed);
   ctx.save();
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + s * 0.9, s, s * 0.35, 0, 0, TAU); ctx.fill();
+  // shadow stays on the ground while the enemy hops
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(p0.x + 4, p0.y + s * 0.9, s * (1 - p0.lift / 40), s * 0.35, 0, 0, TAU); ctx.fill();
+  const p = { x: p0.x, y: p0.y - p0.lift };
   if (e.kind === 'g') { // grunt: wobbly slime
     ctx.shadowColor = k.col; ctx.shadowBlur = 16; ctx.fillStyle = k.col;
     ctx.beginPath(); ctx.ellipse(p.x, p.y, s * (1 + wob * 0.08), s * (1 - wob * 0.08), 0, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
@@ -480,8 +486,7 @@ function drawEnemy(e, t, nowS) {
     ctx.shadowBlur = 0; ctx.fillStyle = '#1a0006'; ctx.beginPath(); ctx.arc(p.x - SIDE[e.side][0] * 4, y - SIDE[e.side][1] * 4, s * 0.25, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ff2040'; ctx.beginPath(); ctx.arc(p.x - SIDE[e.side][0] * 4, y - SIDE[e.side][1] * 4, s * 0.12, 0, TAU); ctx.fill();
   } else if (e.kind === 'b') { // brute: armored block with horns, stomps
-    const st = Math.abs(Math.sin(nowS * 9 + e.seed)) * 3;
-    ctx.translate(p.x, p.y - st);
+    ctx.translate(p.x, p.y);
     ctx.fillStyle = '#d7deea';
     for (const k2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k2 * s * 0.6, -s * 0.8); ctx.lineTo(k2 * s * 1.05, -s * 1.35); ctx.lineTo(k2 * s * 0.25, -s * 0.9); ctx.fill(); }
     ctx.shadowColor = '#9fb0c8'; ctx.shadowBlur = 14;
@@ -502,7 +507,7 @@ function drawEnemy(e, t, nowS) {
     ctx.fillStyle = k.col; ctx.font = '900 13px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', 0, 5);
   }
   ctx.restore();
-  if (e.bar < 8) { // tutorial labels in the intro
+  if (e.bar < 12) { // tutorial labels in the intro
     const lab = e.kind === 'g' ? ARROW[e.side] : e.kind === 'd' ? ARROW[e.side] + ARROW[e.side] : e.kind === 'b' ? 'SPACE' : 'SHIFT';
     const name = { g: 'SWORD', d: 'GUN ×2', b: 'HAMMER', x: 'DODGE' }[e.kind];
     ctx.textAlign = 'center'; ctx.fillStyle = k.col; ctx.font = '800 12px Segoe UI, sans-serif'; ctx.fillText(name, p.x, p.y + s + 22);
@@ -563,7 +568,7 @@ function frame() {
   const fb = beat - Math.floor(beat), pulse = S.mode === 'play' && t > 0 ? Math.pow(1 - fb, 3) : 0;
   // drop: kick on 1, snare on 3 of each half-time bar -> big zoom punches
   const halfPulse = drop ? Math.pow(1 - ((beat % 2) / 2), 4) : 0;
-  const hue = drop ? (bar >= 22 ? 330 : 280) : bar >= 8 && bar < 12 ? 20 : 220;
+  const hue = drop ? (bar >= 26 ? 330 : 280) : bar >= 12 && bar < 16 ? 20 : 220;
 
   ctx.save();
   const z = 1 + S.zoom * 0.04 + halfPulse * 0.03;
@@ -601,7 +606,7 @@ function frame() {
 
   // enemies, far first
   const vis = [];
-  for (const e of enemies) if (e.st === 'alive' && e.t - t < e.at * 1.05 && e.t - t > -0.4) vis.push(e);
+  for (const e of enemies) if (e.st === 'alive' && e.t - t < e.at + SPB * 0.6 && e.t - t > -0.6) vis.push(e);
   vis.sort((p, q) => q.t - p.t);
   for (const e of vis) drawEnemy(e, t, nowS);
 
