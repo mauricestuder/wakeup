@@ -238,14 +238,29 @@ export function createRenderer(canvas, hooks = {}) {
       if (i > TOP) continue;
       const y = sy(i + OFF), side = c.sides[i] === 'L' ? -1 : 1, hx = cx + side * HOLDX;
       const rusty = c.events[i] && c.events[i].type === 'rust' && !run.done.has(i);
+      const slick = c.events[i] && c.events[i].type === 'slip' && !run.done.has(i);
       const next = k === 1 && run.mode === 'climb';
       x.save();
       x.globalAlpha = k === 1 ? 1 : clamp(1.05 - k * 0.13, 0.25);
       if (rusty) { x.fillStyle = '#8a4422'; x.shadowColor = '#ff7a2a'; x.shadowBlur = next ? 26 : 8; }
+      else if (slick) { x.fillStyle = '#5cc8ff'; x.shadowColor = '#9fe4ff'; x.shadowBlur = next ? 28 : 14 + Math.sin(now / 160 + i) * 4; }
       else if (next) { x.fillStyle = '#7dffb0'; x.shadowColor = '#7dffb0'; x.shadowBlur = 30 + Math.sin(now / 90) * 6; }
       else { x.fillStyle = '#f2ece0'; x.shadowColor = '#ffffff'; x.shadowBlur = 10; }
       x.beginPath(); x.roundRect(hx - 18, y - 9, 36, 18, 8); x.fill();
       if (rusty) { x.shadowBlur = 0; x.strokeStyle = '#ff9a4a'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 8, y - 9); x.lineTo(hx - 2, y + 2); x.lineTo(hx + 6, y - 3); x.stroke(); }
+      if (slick) {
+        // wet shine + drips running off the hold
+        x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.85)';
+        x.beginPath(); x.roundRect(hx - 12, y - 6, 16, 4, 2); x.fill();
+        x.fillStyle = '#8fdcff';
+        for (let d = 0; d < 3; d++) {
+          const p = ((now / 700 + d / 3 + i * 0.37) % 1);
+          const dx = hx - 10 + d * 10;
+          x.beginPath(); x.ellipse(dx, y + 10 + p * 26, 2.2, 3.4, 0, 0, Math.PI * 2);
+          x.save(); x.globalAlpha *= 1 - p; x.fill(); x.restore();
+        }
+      }
+      if (next && (rusty || slick)) { x.shadowBlur = 0; x.strokeStyle = '#7dffb0'; x.lineWidth = 3; x.beginPath(); x.roundRect(hx - 22, y - 13, 44, 26, 11); x.stroke(); }
       x.restore();
     }
   }
