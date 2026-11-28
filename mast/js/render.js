@@ -62,6 +62,7 @@ export function createRenderer(canvas, hooks = {}) {
       flyby.push({ side: run.lastEv.side, t: 0, m: hm + 0.6 });
     }
     if (r === 'fall') shake = Math.max(shake, 10);
+    if (r === 'caught') { shake = Math.max(shake, 9); burst(hm, cx, 18, '#ffd27a', 5, 0.8); }
     if (r === 'down') { shake = 22; burst(run.fall.to + 0.2, cx, 40, '#c9925e', 9, 1.5); }
     if (r === 'record') burst(hm + 1, cx, 50, '#ffd84a', 10, 3);
     if (r === 'win') for (let i = 0; i < 6; i++) setTimeout(() => burst(TOP + OFF + 6 + Math.random() * 4, cx + (Math.random() - 0.5) * 500, 40, ['#ffd84a', '#7dffb0', '#ff6a8a', '#8ad8ff'][i % 4], 8, 3), i * 260);
@@ -264,7 +265,7 @@ export function createRenderer(canvas, hooks = {}) {
     if (ev && ev.type === 'gust') lean = (ev.side === 'L' ? 1 : -1) * (26 + Math.sin(now / 60) * 8) * (1 - ev.got / ev.count * 0.7);
     if (ev && ev.type === 'bird') lean = (ev.need === 'L' ? -1 : 1) * 6;
     if (ev && (ev.type === 'slip' || ev.type === 'rust')) jit = Math.sin(now / 25) * 4;
-    if (run.mode === 'falling') rot = (now - run.fall.t0) / 260;
+    if (run.mode === 'falling') rot = run.safe ? Math.sin((now - run.fall.t0) / 45) * 0.12 : (now - run.fall.t0) / 260;
     const side = run.lastSide === 'L' ? -1 : 1;
 
     x.save();

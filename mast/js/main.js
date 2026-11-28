@@ -44,6 +44,7 @@ const fmtTime = (ms) => (ms / 1000).toFixed(1) + ' s';
 
 function fillMenu() {
   $('mRec').textContent = save.best + ' m';
+  $('mSafe').textContent = save.safeBest + ' m';
   $('mTime').textContent = save.bestTime ? fmtTime(save.bestTime) : '—';
   $('mAtt').textContent = save.attempts;
   run = newRun(course); // idle climber at the bottom behind the menu
@@ -58,7 +59,7 @@ function fillPractice() {
     const open = save.reached >= z.from;
     b.disabled = !open;
     b.innerHTML = `<span>${i + 1}. ${z.name.toUpperCase()}</span><small>${open ? z.from + ' m' : 'reach ' + z.from + ' m'}</small>`;
-    b.onclick = () => start(z.from, true);
+    b.onclick = () => start(z.from, 'practice');
     list.appendChild(b);
   });
 }
@@ -81,27 +82,35 @@ $('sReset').onclick = () => {
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
   sfx.unlock();
   const go = b.dataset.go;
-  if (go === 'climb') start(0, false);
-  else if (go === 'restart') start(run.start, run.practice);
+  if (go === 'climb' || go === 'safe') start(0, go);
+  else if (go === 'restart') again();
   else if (go === 'menu') { finishRun(); unpause(); show('menu'); }
   else show(go);
 }));
 $('pauseBtn').addEventListener('click', () => pause());
 $('resume').addEventListener('click', () => { unpause(); show('play'); });
-$('dead').addEventListener('pointerdown', (e) => { if (e.target === $('dead') && clock() - deadAt > 400) start(run.start, run.practice); });
+$('dead').addEventListener('pointerdown', (e) => { if (e.target === $('dead') && clock() - deadAt > 400) again(); });
 
 // ---------------------------------------------------------------- run flow
-function start(from, practice) {
+// kind: 'climb' (one mistake = back to 0), 'safe' (a mistake costs 5 holds), 'practice' (back to section start)
+const kindOf = (r) => (r.safe ? 'safe' : r.practice ? 'practice' : 'climb');
+const again = () => start(run.start, kindOf(run));
+
+function start(from, kind) {
   finishRun();
-  run = newRun(course, from, practice);
-  recordAtStart = practice ? 0 : save.best;
-  if (!practice) save.attempts++;
+  const practice = kind === 'practice', safe = kind === 'safe';
+  run = newRun(course, from, practice, safe);
+  recordAtStart = practice ? 0 : safe ? save.safeBest : save.best;
+  if (kind === 'climb') save.attempts++;
   storage.store(save);
   lastZone = zoneAt(from);
   $('prompt').classList.add('hidden');
-  $('attV').textContent = practice ? 'PRACTICE' : save.attempts;
-  $('recV').textContent = practice ? 'PRACTICE' : (save.best ? '▲ RECORD ' + save.best + ' m' : '');
-  hint(from === 0 && save.attempts <= 3 && !practice ? 'PRESS ← / → FOR THE GREEN HOLD' : '');
+  $('attL').textContent = safe ? 'SLIPS' : 'ATTEMPT';
+  $('attV').textContent = practice ? 'PRACTICE' : safe ? '0' : save.attempts;
+  $('recV').textContent = practice ? 'PRACTICE'
+    : safe ? 'SAFE MODE' + (save.safeBest ? ' · ▲ ' + save.safeBest + ' m' : '')
+    : (save.best ? '▲ RECORD ' + save.best + ' m' : '');
+  hint(from === 0 && save.attempts <= 3 && kind === 'climb' ? 'PRESS ← / → FOR THE GREEN HOLD' : '');
   show('play');
   banner('zoneBanner', 1600, ZONES[lastZone], lastZone);
 }
@@ -111,7 +120,8 @@ function finishRun() {
   if (run.saved) return;
   run.saved = true;
   save.reached = Math.max(save.reached, run.maxH);
-  if (!run.practice) save.best = Math.max(save.best, Math.min(TOP, run.maxH));
+  if (run.safe) save.safeBest = Math.max(save.safeBest, Math.min(TOP, run.maxH));
+  else if (!run.practice) save.best = Math.max(save.best, Math.min(TOP, run.maxH));
   storage.store(save);
 }
 
@@ -186,9 +196,13 @@ function handle(r, now) {
   }
   if (r === 'save') sfx.save();
   if (r === 'fall') {
-    sfx.fall();
     save.falls++;
-    finishRun();
+    if (run.safe) sfx.slide();
+    else { sfx.fall(); finishRun(); }
+  }
+  if (r === 'caught') {
+    $('attV').textContent = run.slips;
+    hint(`${CAUSE[run.cause] || 'SLIPPED'} · −${run.fall.from - run.fall.to} m`);
   }
   if (r === 'down') {
     sfx.thud();
@@ -197,19 +211,27 @@ function handle(r, now) {
     $('dTitle').textContent = run.practice ? 'BACK TO THE START' : 'YOU FELL';
     $('dCause').textContent = CAUSE[run.cause] || '';
     $('dHeight').textContent = h + ' m';
+    $('dFill').style.width = (h / TOP * 100) + '%';
+    $('dRecMark').style.display = run.practice || !recordAtStart ? 'none' : '';
+    $('dRecMark').style.left = (recordAtStart / TOP * 100) + '%';
+    $('dPct').textContent = Math.floor(h / TOP * 100) + '% OF THE TOWER';
     $('dRec').textContent = run.practice ? 'PRACTICE: ' + ZONES[zoneAt(run.start)].name.toUpperCase()
       : h > recordAtStart ? 'NEW RECORD!' : `RECORD ${save.best} m · ${Math.max(0, save.best - h)} m SHORT`;
     show('dead');
   }
   if (r === 'win') {
     sfx.win();
-    if (!run.practice) {
+    if (run.safe) {
+      save.safeWins++;
+      if (!save.safeBestTime || run.time < save.safeBestTime) { save.safeBestTime = run.time; run.newBestTime = true; }
+    } else if (!run.practice) {
       save.wins++;
       if (!save.bestTime || run.time < save.bestTime) { save.bestTime = run.time; run.newBestTime = true; }
     }
     finishRun();
     $('wTime').textContent = fmtTime(run.time);
-    $('wInfo').textContent = run.practice ? 'PRACTICE RUN' : (run.newBestTime ? 'NEW BEST TIME! · ' : `BEST ${fmtTime(save.bestTime)} · `) + `ATTEMPT ${save.attempts}`;
+    $('wInfo').textContent = run.practice ? 'PRACTICE RUN'
+      : run.safe ? `SAFE MODE · ${run.slips} SLIP${run.slips === 1 ? '' : 'S'}` + (run.newBestTime ? ' · NEW BEST TIME!' : ` · BEST ${fmtTime(save.safeBestTime)}`) : (run.newBestTime ? 'NEW BEST TIME! · ' : `BEST ${fmtTime(save.bestTime)} · `) + `ATTEMPT ${save.attempts}`;
     setTimeout(() => { if (screen === 'play') show('win'); }, 1600);
   }
 }
@@ -218,11 +240,11 @@ initInput((k, t) => {
   sfx.unlock();
   const now = clock();
   if (screen === 'play') handle(press(run, k, now), now);
-  else if (screen === 'dead' && (k === 'L' || k === 'R') && now - deadAt > 400) start(run.start, run.practice);
+  else if (screen === 'dead' && (k === 'L' || k === 'R') && now - deadAt > 400) again();
 }, (cmd) => {
   if (cmd === 'pause') { if (screen === 'play') pause(); else if (screen === 'pause') { unpause(); show('play'); } }
-  if (cmd === 'restart' && (screen === 'play' || screen === 'dead' || screen === 'win' || screen === 'pause')) { unpause(); start(run.start, run.practice); }
-  if (cmd === 'enter') { sfx.unlock(); if (screen === 'menu') start(0, false); else if (screen === 'dead' || screen === 'win') start(run.start, run.practice); }
+  if (cmd === 'restart' && (screen === 'play' || screen === 'dead' || screen === 'win' || screen === 'pause')) { unpause(); again(); }
+  if (cmd === 'enter') { sfx.unlock(); if (screen === 'menu') start(0, 'climb'); else if (screen === 'dead' || screen === 'win') again(); }
 });
 
 // ---------------------------------------------------------------- loop
@@ -256,15 +278,24 @@ function frame(t) {
     const shownH = Math.max(0, Math.round(renderer.height));
     setText('altV', String(shownH));
     setText('hpsV', String(speed(run, now)));
-    setText('timeV', run.t0 === null ? '0.0' : ((run.mode === 'won' ? run.time : (run.mode === 'climb' || run.mode === 'event') ? now - run.t0 : (run.fall ? run.fall.t0 - run.t0 : 0)) / 1000).toFixed(1));
+    setText('timeV', run.t0 === null ? '0.0' : ((run.mode === 'won' ? run.time : (run.mode === 'climb' || run.mode === 'event' || run.safe) ? now - run.t0 : (run.fall ? run.fall.t0 - run.t0 : 0)) / 1000).toFixed(1));
     setText('zoneV', ZONES[zoneAt(run.h)].name.toUpperCase());
-    $('barFill').style.height = (Math.min(1, shownH / TOP) * 100) + '%';
+    const pct = Math.min(1, shownH / TOP) * 100;
+    $('barFill').style.width = pct + '%';
+    setText('progPct', Math.floor(pct) + '%');
     const rec = run.practice ? 0 : recordAtStart;
     $('barRec').style.display = rec > 0 ? '' : 'none';
-    $('barRec').style.bottom = (rec / TOP * 100) + '%';
+    $('barRec').style.left = (rec / TOP * 100) + '%';
     if (run.mode === 'event') $('pBar').style.width = Math.max(0, 100 - (now - run.ev.t0) / run.ev.window * 100) + '%';
   }
   requestAnimationFrame(frame);
+}
+
+// section marks on the progress bar
+for (const z of ZONES.slice(1)) {
+  const b = document.createElement('b');
+  b.style.left = (z.from / TOP * 100) + '%';
+  $('progTrack').appendChild(b);
 }
 
 show('menu');

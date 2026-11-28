@@ -5,9 +5,11 @@ import { eventWindow, gustPresses } from './course.js';
 
 const GRACE = 90; // ms: a press of the wrong key right as an event starts is forgiven
 
-export function newRun(course, start = 0, practice = false) {
+export const SAFE_DROP = 5; // safe mode: a mistake costs this many holds
+
+export function newRun(course, start = 0, practice = false, safe = false) {
   return {
-    course, h: start, start, practice,
+    course, h: start, start, practice, safe, slips: 0,
     mode: 'climb', // climb | event | falling | down | won
     ev: null, done: new Set(), t0: null, time: 0,
     presses: [], fall: null, cause: '', maxH: start, lastSide: 'R',
@@ -33,10 +35,10 @@ function startEvent(run, now) {
 }
 
 function startFall(run, now, cause) {
-  const to = run.practice ? run.start : 0;
+  const to = run.safe ? Math.max(run.start, run.h - SAFE_DROP) : run.practice ? run.start : 0;
   run.mode = 'falling';
   run.cause = cause;
-  run.fall = { from: run.h, to, t0: now, dur: 650 + (run.h - to) * 1.7 };
+  run.fall = { from: run.h, to, t0: now, dur: run.safe ? 420 : 650 + (run.h - to) * 1.7 };
   run.ev = null;
   return 'fall';
 }
@@ -80,10 +82,17 @@ export function press(run, key, now) {
   return 'ignore';
 }
 
-/** Advance timers. Returns 'fall' when an event ran out, 'down' when a fall ends. */
+/** Advance timers. Returns 'fall' when an event ran out, 'down' when a fall ends,
+ *  'caught' when a safe-mode slide ends and the climb goes on. */
 export function update(run, now) {
   if (run.mode === 'event' && now - run.ev.t0 > run.ev.window) return startFall(run, now, run.ev.type);
   if (run.mode === 'falling' && now - run.fall.t0 >= run.fall.dur) {
+    if (run.safe) {
+      run.h = run.fall.to;
+      run.slips++;
+      run.mode = 'climb';
+      return 'caught';
+    }
     run.mode = 'down';
     return 'down';
   }
