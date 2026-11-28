@@ -115,3 +115,16 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 - Volume is capped by the phone's media volume – turn it up before bed.
 - Later: `npx cap init` + `npx cap add android` with `webDir: "."` turns
   this into a real Android app with true background alarms.
+
+## Mast (game in `mast/`)
+
+A hard side-view climbing game: climb a 600 m radio tower by pressing ← / →
+for the glowing hold. There's no speed limit, and one wrong press drops you all
+the way to the ground. Things go wrong even when you do everything right
+(SLIP → ↑, rusty rung breaks → ↓, gusts and birds → lean away). The tower
+is the same every attempt, so it can be learned. It has five sections, a
+practice mode, and saves your record height and best time.
+
+Open `/mast/` (e.g. `https://mauricestuder.github.io/wakeup/mast/`).
+Touch buttons show up on phones. `node mast/tools/verify.mjs` checks that
+the tower can be climbed and that every event can kill you.
