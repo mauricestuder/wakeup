@@ -78,6 +78,13 @@ export function fall() {
   tone(500, 'sine', 0.1, 1.2, 0, 120);
 }
 
+/** Safe mode: short scrape down the ladder, then a clank when you catch a rung. */
+export function slide() {
+  noise(220, 0.4, 0.35, 0.4, 0, 'bandpass', 1800);
+  tone(140, 'square', 0.08, 0.12, 0.42, 90);
+  tone(880, 'triangle', 0.06, 0.15, 0.42);
+}
+
 export function thud() { tone(70, 'sine', 0.6, 0.45, 0, 35); noise(300, 0.7, 0.5, 0.3, 0, 'lowpass'); }
 
 export function heartbeat(loud) {
