@@ -37,7 +37,7 @@ export function createRenderer(canvas, hooks = {}) {
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     cx = LW > 1150 ? LW * 0.42 : LW / 2;
-    anchorY = LH * (LH > LW * 1.2 ? 0.5 : 0.6); // portrait: leave room for touch buttons
+    anchorY = LH * (LH > LW * 1.2 ? 0.57 : 0.6); // portrait: leave room for touch buttons
   }
 
   const sy = (m) => anchorY - (m - (dh + OFF)) * RUNG; // screen y of a world height in metres
@@ -265,6 +265,65 @@ export function createRenderer(canvas, hooks = {}) {
     }
   }
 
+  // Warnings for every encounter on screen above you, so nothing comes as a surprise.
+  // They show the type (and for gust/bird the side it comes from), never which side the hold is on.
+  const WARN = 12;
+  function warnings(run, now) {
+    if (run.mode === 'falling' || run.mode === 'down') return;
+    const c = run.course, look = ZONES[zoneAt(run.h)].look + (flash > 0.3 ? 4 : 0);
+    for (let k = WARN; k >= 1; k--) {
+      const i = run.h + k, e = c.events[i];
+      if (i > TOP || !e || run.done.has(i)) continue;
+      const y = sy(i + OFF), sd = e.side === 'L' ? -1 : 1;
+      x.save();
+      x.globalAlpha = clamp(1.15 - k * 0.04, 0.6) * (0.85 + 0.15 * Math.sin(now / 120));
+      if (e.type === 'gust') {
+        // wind swirls blowing in toward the tower from its side
+        const bx = cx + sd * (HW + 70);
+        x.strokeStyle = '#dff4ff'; x.lineWidth = 6; x.lineCap = 'round';
+        x.shadowColor = '#9fd8ff'; x.shadowBlur = 12;
+        for (let n = 0; n < 3; n++) {
+          const off = ((now / 260 + n / 3) % 1) * 30;
+          const yy = y - 22 + n * 22, len = 80 - n * 14;
+          x.beginPath();
+          x.moveTo(bx + sd * (40 - off), yy);
+          x.lineTo(bx - sd * (len - 40 + off), yy);
+          x.arc(bx - sd * (len - 40 + off), yy - 7, 7, Math.PI / 2, sd > 0 ? Math.PI * 1.6 : -Math.PI * 0.6, sd > 0);
+          x.stroke();
+        }
+        // arrow pointing the way the wind pushes
+        const ax = cx + sd * (HW + 6);
+        x.fillStyle = '#dff4ff';
+        x.beginPath(); x.moveTo(ax - sd * 30, y); x.lineTo(ax, y - 18); x.lineTo(ax, y + 18); x.fill();
+      } else if (e.type === 'bird') {
+        // a bird perched on the outer rail on its side, bobbing, watching you
+        const bx = cx + sd * (HW + 34), by = y - 8 + Math.abs(Math.sin(now / 180 + i)) * -5;
+        x.translate(bx, by); x.scale(-sd * 1.6, 1.6);
+        x.fillStyle = 'rgba(255,90,60,.28)'; x.beginPath(); x.arc(2, -4, 26 + Math.sin(now / 120) * 3, 0, 7); x.fill();
+        x.shadowColor = '#ff7a5a'; x.shadowBlur = 16;
+        x.fillStyle = '#1a1218';
+        x.beginPath(); x.ellipse(0, 0, 16, 11, -0.3, 0, 7); x.fill();
+        x.beginPath(); x.arc(12, -12, 7, 0, 7); x.fill();
+        x.beginPath(); x.moveTo(-12, 2); x.lineTo(-28, 10); x.lineTo(-10, 8); x.fill();
+        x.fillStyle = '#d9a04a'; x.beginPath(); x.moveTo(17, -13); x.lineTo(28, -9); x.lineTo(17, -8); x.fill();
+        x.fillStyle = '#ff5a3c'; x.beginPath(); x.arc(14, -14, 2, 0, 7); x.fill();
+        x.strokeStyle = '#d9a04a'; x.lineWidth = 2; x.shadowBlur = 0;
+        x.beginPath(); x.moveTo(-3, 10); x.lineTo(-3, 16); x.moveTo(4, 10); x.lineTo(4, 16); x.stroke();
+      } else if (k > look) {
+        // hold not visible yet: mark the height on the ladder
+        x.translate(cx, y);
+        if (e.type === 'slip') {
+          x.fillStyle = '#5cc8ff'; x.shadowColor = '#9fe4ff'; x.shadowBlur = 14;
+          x.beginPath(); x.moveTo(0, -14); x.quadraticCurveTo(11, 2, 0, 10); x.quadraticCurveTo(-11, 2, 0, -14); x.fill();
+        } else {
+          x.fillStyle = '#b0552a'; x.shadowColor = '#ff7a2a'; x.shadowBlur = 12;
+          x.beginPath(); x.moveTo(-12, -6); x.lineTo(4, -10); x.lineTo(12, 2); x.lineTo(-2, 9); x.lineTo(-10, 4); x.fill();
+        }
+      }
+      x.restore();
+    }
+  }
+
   // two straight segments with the joint pushed outward (knee / elbow)
   function limb(ax, ay, bx, by, out, w) {
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
@@ -431,6 +490,7 @@ export function createRenderer(canvas, hooks = {}) {
     tower(run, now);
     recordLine(st.record);
     holds(run, now);
+    warnings(run, now);
     climber(run, now);
     bird(run, now);
     particles(dt);
