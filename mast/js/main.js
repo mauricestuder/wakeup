@@ -1,0 +1,274 @@
+import { buildCourse, TOP, ZONES, zoneAt } from './course.js';
+import { newRun, press, update, speed } from './game.js';
+import { createRenderer } from './render.js';
+import { initInput } from './input.js';
+import * as sfx from './audio.js';
+import * as storage from './save.js';
+
+const $ = (id) => document.getElementById(id);
+const course = buildCourse();
+const save = storage.load();
+sfx.setVolume(save.settings.volume);
+
+let screen = 'menu';
+let run = newRun(course);
+let recordAtStart = save.best;
+let pausedAt = 0, pausedTotal = 0;
+let deadAt = 0;
+let lastZone = 0, nextBeat = 0;
+let bannerTimers = {};
+
+const clock = () => performance.now() - pausedTotal;
+const renderer = createRenderer($('game'), { thunder: () => screen === 'play' && sfx.thunder() });
+
+// ---------------------------------------------------------------- screens
+const SCREENS = ['menu', 'howto', 'practice', 'settings', 'pause', 'dead', 'win'];
+function show(name) {
+  screen = name;
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
+  const inGame = name === 'play' || name === 'pause' || name === 'dead' || name === 'win';
+  $('hud').classList.toggle('hidden', !inGame);
+  updatePads();
+  if (name === 'menu') fillMenu();
+  if (name === 'practice') fillPractice();
+  if (name === 'settings') fillSettings();
+}
+
+function updatePads() {
+  const t = save.settings.touch;
+  const want = t === 'on' || (t === 'auto' && matchMedia('(pointer: coarse)').matches);
+  $('pads').classList.toggle('hidden', !(want && screen === 'play'));
+}
+
+const fmtTime = (ms) => (ms / 1000).toFixed(1) + ' s';
+
+function fillMenu() {
+  $('mRec').textContent = save.best + ' m';
+  $('mTime').textContent = save.bestTime ? fmtTime(save.bestTime) : '—';
+  $('mAtt').textContent = save.attempts;
+  run = newRun(course); // idle climber at the bottom behind the menu
+}
+
+function fillPractice() {
+  const list = $('zoneList');
+  list.innerHTML = '';
+  ZONES.forEach((z, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    const open = save.reached >= z.from;
+    b.disabled = !open;
+    b.innerHTML = `<span>${i + 1}. ${z.name.toUpperCase()}</span><small>${open ? z.from + ' m' : 'reach ' + z.from + ' m'}</small>`;
+    b.onclick = () => start(z.from, true);
+    list.appendChild(b);
+  });
+}
+
+function fillSettings() {
+  $('sVol').value = save.settings.volume;
+  $('sShake').checked = save.settings.shake;
+  $('sTouch').value = save.settings.touch;
+}
+$('sVol').oninput = (e) => { save.settings.volume = +e.target.value; sfx.setVolume(save.settings.volume); storage.store(save); };
+$('sShake').onchange = (e) => { save.settings.shake = e.target.checked; storage.store(save); };
+$('sTouch').onchange = (e) => { save.settings.touch = e.target.value; storage.store(save); updatePads(); };
+$('sReset').onclick = () => {
+  if (!confirm('Reset your record, best time and all stats?')) return;
+  storage.reset();
+  Object.assign(save, storage.load());
+  fillSettings();
+};
+
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+  sfx.unlock();
+  const go = b.dataset.go;
+  if (go === 'climb') start(0, false);
+  else if (go === 'restart') start(run.start, run.practice);
+  else if (go === 'menu') { finishRun(); unpause(); show('menu'); }
+  else show(go);
+}));
+$('pauseBtn').addEventListener('click', () => pause());
+$('resume').addEventListener('click', () => { unpause(); show('play'); });
+$('dead').addEventListener('pointerdown', (e) => { if (e.target === $('dead') && clock() - deadAt > 400) start(run.start, run.practice); });
+
+// ---------------------------------------------------------------- run flow
+function start(from, practice) {
+  finishRun();
+  run = newRun(course, from, practice);
+  recordAtStart = practice ? 0 : save.best;
+  if (!practice) save.attempts++;
+  storage.store(save);
+  lastZone = zoneAt(from);
+  $('prompt').classList.add('hidden');
+  $('attV').textContent = practice ? 'PRACTICE' : save.attempts;
+  $('recV').textContent = practice ? 'PRACTICE' : (save.best ? '▲ RECORD ' + save.best + ' m' : '');
+  hint(from === 0 && save.attempts <= 3 && !practice ? 'PRESS ← / → FOR THE GREEN HOLD' : '');
+  show('play');
+  banner('zoneBanner', 1600, ZONES[lastZone], lastZone);
+}
+
+/** Store stats from the run in progress (called on fall, win, quit). */
+function finishRun() {
+  if (run.saved) return;
+  run.saved = true;
+  save.reached = Math.max(save.reached, run.maxH);
+  if (!run.practice) save.best = Math.max(save.best, Math.min(TOP, run.maxH));
+  storage.store(save);
+}
+
+function pause() {
+  if (screen !== 'play') return;
+  pausedAt = performance.now();
+  show('pause');
+}
+function unpause() {
+  if (pausedAt) { pausedTotal += performance.now() - pausedAt; pausedAt = 0; }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+function hint(text) {
+  $('hint').textContent = text;
+  $('hint').classList.toggle('hidden', !text);
+}
+
+function banner(id, ms, zone, zi) {
+  if (zone) { $('zoneNum').textContent = `SECTION ${zi + 1} / ${ZONES.length}`; $('zoneName').textContent = zone.name.toUpperCase(); }
+  const el = $(id);
+  el.classList.add('show');
+  clearTimeout(bannerTimers[id]);
+  bannerTimers[id] = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+const EV_TEXT = {
+  slip: ['SLIP!', 'CATCH YOURSELF'],
+  rust: ['RUNG BREAKS!', 'GRAB THE ONE BELOW'],
+  gust: ['GUST!', 'HOLD ON'],
+  bird: ['BIRD!', 'DODGE'],
+};
+const ARROW = { L: '←', R: '→', U: '↑', D: '↓' };
+const CAUSE = {
+  wrong: 'WRONG HOLD', slip: 'YOU SLIPPED', rust: 'THE RUNG BROKE', gust: 'BLOWN OFF', bird: 'HIT BY A BIRD',
+};
+
+function handle(r, now) {
+  if (!r || r === 'ignore') return;
+  renderer.onResult(r, run);
+  const lvl = run.h / TOP;
+  if (r === 'grab' || r === 'event' || r === 'win') {
+    sfx.grab(lvl);
+    save.holds++;
+    if ($('hint').textContent) hint('');
+    if (!run.practice && recordAtStart > 0 && !run.recordPassed && run.h > recordAtStart) {
+      run.recordPassed = true;
+      sfx.record();
+      renderer.onResult('record', run);
+      banner('recBanner', 1800);
+    }
+    const z = zoneAt(run.h);
+    if (z !== lastZone && run.h === ZONES[z].from + 1) { lastZone = z; sfx.zone(); banner('zoneBanner', 2200, ZONES[z], z); }
+  }
+  if (r === 'event') {
+    const ev = run.ev, [t, s] = EV_TEXT[ev.type];
+    sfx.alarm(ev.type);
+    $('pT').textContent = t; $('pS').textContent = s; $('pK').textContent = ARROW[ev.need];
+    $('pN').textContent = ev.count > 1 ? '×' + ev.count : '';
+    $('pN').classList.toggle('hidden', ev.count <= 1);
+    const p = $('prompt'); p.classList.remove('hidden', 'pop'); void p.offsetWidth; p.classList.add('pop');
+    document.querySelectorAll('.mid').forEach((m) => m.classList.toggle('want', m.dataset.pad === ev.need));
+  }
+  if (r === 'progress') {
+    sfx.progress();
+    const left = run.ev.count - run.ev.got;
+    $('pN').textContent = '×' + left;
+  }
+  if (r === 'save' || r === 'fall' || r === 'win') {
+    $('prompt').classList.add('hidden');
+    document.querySelectorAll('.mid').forEach((m) => m.classList.remove('want'));
+  }
+  if (r === 'save') sfx.save();
+  if (r === 'fall') {
+    sfx.fall();
+    save.falls++;
+    finishRun();
+  }
+  if (r === 'down') {
+    sfx.thud();
+    deadAt = now;
+    const h = run.fall.from;
+    $('dTitle').textContent = run.practice ? 'BACK TO THE START' : 'YOU FELL';
+    $('dCause').textContent = CAUSE[run.cause] || '';
+    $('dHeight').textContent = h + ' m';
+    $('dRec').textContent = run.practice ? 'PRACTICE: ' + ZONES[zoneAt(run.start)].name.toUpperCase()
+      : h > recordAtStart ? 'NEW RECORD!' : `RECORD ${save.best} m · ${Math.max(0, save.best - h)} m SHORT`;
+    show('dead');
+  }
+  if (r === 'win') {
+    sfx.win();
+    if (!run.practice) {
+      save.wins++;
+      if (!save.bestTime || run.time < save.bestTime) { save.bestTime = run.time; run.newBestTime = true; }
+    }
+    finishRun();
+    $('wTime').textContent = fmtTime(run.time);
+    $('wInfo').textContent = run.practice ? 'PRACTICE RUN' : (run.newBestTime ? 'NEW BEST TIME! · ' : `BEST ${fmtTime(save.bestTime)} · `) + `ATTEMPT ${save.attempts}`;
+    setTimeout(() => { if (screen === 'play') show('win'); }, 1600);
+  }
+}
+
+initInput((k, t) => {
+  sfx.unlock();
+  const now = clock();
+  if (screen === 'play') handle(press(run, k, now), now);
+  else if (screen === 'dead' && (k === 'L' || k === 'R') && now - deadAt > 400) start(run.start, run.practice);
+}, (cmd) => {
+  if (cmd === 'pause') { if (screen === 'play') pause(); else if (screen === 'pause') { unpause(); show('play'); } }
+  if (cmd === 'restart' && (screen === 'play' || screen === 'dead' || screen === 'win' || screen === 'pause')) { unpause(); start(run.start, run.practice); }
+  if (cmd === 'enter') { sfx.unlock(); if (screen === 'menu') start(0, false); else if (screen === 'dead' || screen === 'win') start(run.start, run.practice); }
+});
+
+// ---------------------------------------------------------------- loop
+let last = performance.now();
+let shown = {};
+function setText(id, v) { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } }
+
+function adrenaline() {
+  if (screen !== 'play' || run.mode === 'down') return 0;
+  let a = 0;
+  if (!run.practice && recordAtStart > 25) a = Math.max(0, 1 - Math.max(0, recordAtStart - run.h) / 40);
+  return Math.max(a, Math.min(1, Math.max(0, (run.h - 430) / 170)));
+}
+
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000);
+  last = t;
+  const now = clock();
+  if (screen === 'play') handle(update(run, now), now);
+
+  const adren = adrenaline();
+  renderer.draw(run, screen === 'pause' ? pausedAt - pausedTotal : now, screen === 'pause' ? 0 : dt, { record: recordAtStart, adren, shake: save.settings.shake });
+  sfx.wind(run.h / TOP, run.mode === 'event' && run.ev.type === 'gust');
+
+  if (screen === 'play' && adren > 0.15 && run.mode !== 'falling' && now > nextBeat) {
+    sfx.heartbeat(0.4 + adren * 0.6);
+    nextBeat = now + 60000 / (75 + adren * 105);
+  }
+
+  if (screen === 'play' || screen === 'dead' || screen === 'win') {
+    const shownH = Math.max(0, Math.round(renderer.height));
+    setText('altV', String(shownH));
+    setText('hpsV', String(speed(run, now)));
+    setText('timeV', run.t0 === null ? '0.0' : ((run.mode === 'won' ? run.time : (run.mode === 'climb' || run.mode === 'event') ? now - run.t0 : (run.fall ? run.fall.t0 - run.t0 : 0)) / 1000).toFixed(1));
+    setText('zoneV', ZONES[zoneAt(run.h)].name.toUpperCase());
+    $('barFill').style.height = (Math.min(1, shownH / TOP) * 100) + '%';
+    const rec = run.practice ? 0 : recordAtStart;
+    $('barRec').style.display = rec > 0 ? '' : 'none';
+    $('barRec').style.bottom = (rec / TOP * 100) + '%';
+    if (run.mode === 'event') $('pBar').style.width = Math.max(0, 100 - (now - run.ev.t0) / run.ev.window * 100) + '%';
+  }
+  requestAnimationFrame(frame);
+}
+
+show('menu');
+requestAnimationFrame(frame);
+
+// Test hook: ?debug exposes the run so automated checks can play the tower.
+if (location.search.includes('debug')) window.__mast = { get run() { return run; }, get screen() { return screen; }, save };
