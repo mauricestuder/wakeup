@@ -198,9 +198,11 @@ const SOUNDS = {
   riser: (t, e) => riserNoise(t, SPB * 4 * e.bars, 0.35),
   pad: (t, e) => e.notes.forEach(m => { tone('sawtooth', midi(m), midi(m), t, e.len || SPB * 4, 0.022, 1200, 1);
     tone('sawtooth', midi(m) * 1.006, midi(m) * 1.006, t, e.len || SPB * 4, 0.018, 1100, 1); }),
-  pluck: (t, e) => tone('triangle', midi(e.m), midi(e.m), t, 0.22, 0.09, 2600),
+  pluck: (t, e) => tone('triangle', midi(e.m), midi(e.m), t, 0.22, 0.06, 2600),
   sub: (t, e) => tone('sine', midi(e.m), midi(e.m), t, e.len, 0.55),
   wob: (t, e) => wobble(t, e.m, e.len, e.rate, e.g || 0.3),
+  hitbass: (t, e) => { tone('sine', 220, 45, t, 0.32, 1.1); tone('sine', midi(e.m - 12), midi(e.m - 12), t, 0.3, 0.7);
+    tone('sawtooth', midi(e.m), midi(e.m), t, 0.22, 0.35, 900, 3); tone('square', 1400, 300, t, 0.015, 0.3); },
 };
 
 function buildSong() {
@@ -244,6 +246,8 @@ function buildSong() {
     if (bar === 14 || bar === 24) push(bar, 0, 'riser', { bars: 2 });
     if (bar === 16 || bar === 26 || bar === 34) { push(bar, 0, 'crash'); push(bar, 0, 'impact'); }
   }
+  // a heavy bass hit on every moment you have to press
+  for (const n of notes) ev.push({ t: n.t, k: 'hitbass', m: (PROG[Math.floor(n.t / SPB / 4) % 4].r % 12) + 36 });
   return ev.sort((a, b) => a.t - b.t);
 }
 events = buildSong();
@@ -321,7 +325,8 @@ function startRun() {
 // every enemy glides in at the same constant speed; its front edge touches the line exactly on its beat
 const SPEED = 300; // px per second
 const enemyPos = (e, t) => {
-  const d = R0 + KIND[e.kind].size + Math.max(0, e.t - t) * SPEED;
+  // centre crosses the black line exactly on the beat, then keeps going into you
+  const d = Math.max(0, R0 + (e.t - t) * SPEED);
   return { x: CX + SIDE[e.side][0] * d, y: CY + SIDE[e.side][1] * d, lift: 0 };
 };
 
@@ -656,7 +661,7 @@ function frame() {
 
   // enemies, far first
   const vis = [];
-  for (const e of enemies) if (e.st === 'alive' && (e.t - t) * SPEED < EDGE[e.side] + 40 && e.t - t > -0.6) vis.push(e);
+  for (const e of enemies) if ((e.st === 'alive' || (e.st === 'hit' && e.kind !== 'x')) && (e.t - t) * SPEED < EDGE[e.side] + 40 && R0 + (e.t - t) * SPEED > 4) vis.push(e);
   vis.sort((p, q) => q.t - p.t);
   for (const e of vis) drawEnemy(e, t, nowS);
 
