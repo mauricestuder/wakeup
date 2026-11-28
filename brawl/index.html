@@ -58,7 +58,7 @@
 <script>
 'use strict';
 // ================= constants =================
-const W = 1280, H = 720, CX = W / 2, CY = H / 2 + 10, R0 = 58;
+const W = 1280, H = 720, CX = W / 2, CY = H / 2 + 10, R0 = 84;
 const BPM = 140, SPB = 60 / BPM;
 const WIN = { perfect: 0.035, great: 0.070, good: 0.110 };
 const VAL = { perfect: 100, great: 70, good: 30 };
@@ -75,20 +75,19 @@ const TAU = Math.PI * 2;
 // ================= chart =================
 // token = beat + enemy + side.  g grunt (sword), d drone (gun, 2 shots), b brute (hammer), x bomb (dodge).  ? = random side
 const PATTERNS = [
-  [2, 4, '0gL 2gR'],                                   // intro: sword
-  [4, 6, '0gL 1gR 2gL 3gR|0gU 1gD 2gU 3gD'],
-  [6, 8, '0dL 2dR|0dU 2dD'],                           // drones (gun: 2 shots)
-  [8, 10, '0bU 2bD|0bU 1gL 2bD 3gR'],                  // brutes (hammer)
-  [10, 12, '0xL 2xR|0xU 1gD 2xD 3gU'],                 // bombs (dodge)
-  [12, 15, '0gL 1gU 2gR 3gD'],                         // build: clockwise
-  [15, 16, '0gL 1gU 2gR'],
+  [2, 4, '0gL|0gR'],                                   // intro: sword, one per bar
+  [4, 6, '0gL 2gR|0gU 2gD'],
+  [6, 8, '0dL|0dR'],                                   // drones (gun: 2 shots)
+  [8, 10, '0bU|0bD'],                                  // brutes (hammer)
+  [10, 12, '0xL|0xR'],                                 // bombs (dodge)
+  [12, 16, '0gL 2gR|0gU 2dD|0bU 2gL|0xR 2gR'],         // build: everything mixed, slow
   [16, 24, '0bU 1gL 2dR 3gL|0bD 1gR 2xL 3gR'],         // drop
   [24, 26, '0xL 2xR|0xU 2xD'],                         // break
   [26, 34, '0bU 1dL 2gR 3gL|0bD 1gR 2dL 3xR'],         // drop 2
   [34, 35, '0bU'],                                     // final smash
 ];
 const SONG_BARS = 37;
-const HOPS = 4;                                          // every enemy hops in on the last 4 beats
+const HOPS = 4;
 const isDrop = bar => (bar >= 16 && bar < 24) || (bar >= 26 && bar < 34);
 
 function mulberry32(a) {
@@ -312,16 +311,11 @@ function startRun() {
   showOv(null);
 }
 
-// enemies hop one step per beat and land on the ring exactly on their hit beat
-const HOP_T = 0.4; // fraction of a beat spent in the air
+// every enemy glides in at the same constant speed; its front edge touches the line exactly on its beat
+const SPEED = 300; // px per second
 const enemyPos = (e, t) => {
-  const r0 = R0 + KIND[e.kind].size;
-  if (e.st !== 'alive') return { x: CX + SIDE[e.side][0] * r0, y: CY + SIDE[e.side][1] * r0, lift: 0 };
-  const bl = Math.max(0, (e.t - t) / SPB), fl = Math.floor(bl), fr = bl - fl;
-  const k = Math.min(1, fr / HOP_T), e2 = k * k * (3 - 2 * k);
-  const steps = Math.min(HOPS + 0.5, fl + e2), stepPx = (EDGE[e.side] - r0) / HOPS;
-  const d = r0 + steps * stepPx, lift = fr < HOP_T && bl > 0 ? Math.sin(fr / HOP_T * Math.PI) * 14 : 0;
-  return { x: CX + SIDE[e.side][0] * d, y: CY + SIDE[e.side][1] * d, lift };
+  const d = R0 + KIND[e.kind].size + Math.max(0, e.t - t) * SPEED;
+  return { x: CX + SIDE[e.side][0] * d, y: CY + SIDE[e.side][1] * d, lift: 0 };
 };
 
 function burst(x, y, col, n, sp) {
@@ -593,9 +587,11 @@ function frame() {
     ctx.strokeStyle = g; ctx.lineWidth = 52; ctx.beginPath(); ctx.moveTo(CX + d[0] * R0, CY + d[1] * R0); ctx.lineTo(CX + d[0] * L, CY + d[1] * L); ctx.stroke();
   }
   // hit ring
-  ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(CX, CY, R0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(CX, CY, R0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 + pulse * 2; ctx.shadowColor = `hsl(${hue},100%,75%)`; ctx.shadowBlur = 18 + pulse * 16;
+  ctx.beginPath(); ctx.arc(CX, CY, R0, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
   for (const sd of 'LURD') { const d = SIDE[sd]; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '700 14px Segoe UI, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(ARROW[sd], CX + d[0] * (R0 - 14), CY + d[1] * (R0 - 14) + 5); }
+    ctx.fillText(ARROW[sd], CX + d[0] * (R0 - 20), CY + d[1] * (R0 - 20) + 5); }
 
   // shockwave rings
   for (const r of S.rings) {
@@ -606,7 +602,7 @@ function frame() {
 
   // enemies, far first
   const vis = [];
-  for (const e of enemies) if (e.st === 'alive' && e.t - t < e.at + SPB * 0.6 && e.t - t > -0.6) vis.push(e);
+  for (const e of enemies) if (e.st === 'alive' && (e.t - t) * SPEED < EDGE[e.side] + 40 && e.t - t > -0.6) vis.push(e);
   vis.sort((p, q) => q.t - p.t);
   for (const e of vis) drawEnemy(e, t, nowS);
 
