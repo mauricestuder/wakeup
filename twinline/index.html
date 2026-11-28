@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twinline</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; color: #e8f1ff;
+    font-family: 'Segoe UI', system-ui, Arial, sans-serif; user-select: none; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  .ov { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 8px; background: rgba(5, 6, 10, .82); }
+  .ov.soft { background: linear-gradient(transparent 30%, rgba(5, 6, 10, .9)); justify-content: flex-end; padding-bottom: 12vh; }
+  .hide { display: none; }
+  h1 { margin: 0; font-size: 72px; letter-spacing: .35em; font-weight: 800; padding-left: .35em;
+    background: linear-gradient(90deg, #39d0ff, #ff4fd8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { margin: 0; font-size: 56px; letter-spacing: .2em; }
+  p { margin: 4px 0; color: #9fb0c8; font-size: 17px; }
+  .big { font-size: 120px; font-weight: 900; line-height: 1; }
+  kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border: 1px solid #4a5670; border-bottom-width: 3px;
+    border-radius: 5px; color: #fff; font: 600 15px 'Segoe UI', system-ui, sans-serif; }
+  .l { color: #39d0ff; } .r { color: #ff4fd8; }
+  .go { margin-top: 18px; font-size: 22px; color: #fff; animation: blink 1.1s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .row { display: flex; gap: 26px; justify-content: center; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+
+<div id="title" class="ov">
+  <h1>TWINLINE</h1>
+  <p>Two lines. Two hands. One beat.</p>
+  <p style="margin-top:18px"><span class="l">Left line</span>: <kbd>A</kbd> turn left · <kbd>D</kbd> turn right</p>
+  <p><span class="r">Right line</span>: <kbd>←</kbd> turn left · <kbd>→</kbd> turn right</p>
+  <p>Turn exactly when your line hits a corner. Wrong key, off-beat or missed corner = crash.</p>
+  <p><kbd>R</kbd> instant restart · <kbd>Esc</kbd> menu · <kbd>[</kbd> <kbd>]</kbd> timing offset</p>
+  <p id="tBest" style="margin-top:14px;color:#fff"></p>
+  <div class="go">Press SPACE</div>
+</div>
+
+<div id="dead" class="ov soft hide">
+  <h2 style="color:#ff5468">CRASH</h2>
+  <p id="dMsg"></p>
+  <div class="big" id="dPct"></div>
+  <p id="dBest"></p>
+  <div class="go"><kbd>R</kbd> retry · <kbd>Esc</kbd> menu</div>
+</div>
+
+<div id="done" class="ov hide">
+  <h2>CLEAR</h2>
+  <div class="big" id="rRank"></div>
+  <div class="row"><span id="rAcc"></span><span id="rCombo"></span></div>
+  <div class="row" id="rCounts"></div>
+  <p id="rBest"></p>
+  <div class="go"><kbd>R</kbd> retry · <kbd>Esc</kbd> menu</div>
+</div>
+
+<script>
+'use strict';
+// ================= constants =================
+const W = 1280, H = 720, LANE_W = W / 2, MAXX = 280, SPEED = 260, HEAD_Y = H * 0.7;
+const BPM = 120, SPB = 60 / BPM;
+const WIN = { perfect: 0.035, great: 0.070, good: 0.110 };
+const VAL = { perfect: 100, great: 70, good: 30 };
+const COL = { perfect: '#ffffff', great: '#6dff8e', good: '#ffd34d' };
+const LANE_COL = ['#39d0ff', '#ff4fd8'];
+const AUTO = new URLSearchParams(location.search).has('autoplay');
+
+// ================= chart (beats inside each bar) =================
+// [fromBar, toBar (exclusive), left-hand beats, right-hand beats]
+const SECTIONS = [
+  [2, 4, [0, 2], []],                                   // left hand alone
+  [4, 6, [0, 1, 2, 3], []],
+  [6, 8, [], [0, 2]],                                   // right hand alone
+  [8, 10, [], [0, 1, 2, 2.5, 3]],
+  [10, 12, [0, 1, 2, 3], [0, 1, 2, 3]],                 // both, together
+  [12, 16, [0, 2], [0.5, 1.5, 2.5, 3.5]],               // both, offbeats
+  [16, 18, [0, 4 / 3, 8 / 3], [0, 1, 2, 3]],            // 3 against 4
+  [18, 20, [0, 1, 2, 3], [0, 4 / 3, 8 / 3]],            // 4 against 3
+  [20, 22, [0, 1.5, 3], [0, .5, 1, 1.5, 2, 2.5, 3, 3.5]],
+  [22, 24, [.5, 1.5, 2.5, 3.5], [0, .5, 1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75]],
+  [24, 26, [0, 1, 2, 3], [.5, 1.5, 2.5, 3.5]],          // hands alternate
+  [26, 28, [0, 1, 2, 3], [0, .25, .5, .75, 1, 1.5, 2, 2.25, 2.5, 2.75, 3, 3.5]],
+  [28, 29, [0], [0]],
+];
+const SONG_BARS = 30;
+
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function buildChart() {
+  const hands = [{ notes: [] }, { notes: [] }];
+  for (const [a, b, L, R] of SECTIONS) for (let bar = a; bar < b; bar++) {
+    for (const x of L) hands[0].notes.push({ t: (bar * 4 + x) * SPB, bar, j: 0 });
+    for (const x of R) hands[1].notes.push({ t: (bar * 4 + x) * SPB, bar, j: 0 });
+  }
+  const rnd = mulberry32(2011);
+  for (const hand of hands) {
+    const ns = hand.notes.sort((p, q) => p.t - q.t);
+    ns.forEach((n, i) => { n.i = i; n.j = ns.filter(m => m.bar === n.bar && m.t < n.t).length; });
+    // Track vertices: heading 0 = up, -1 = left, +1 = right. Never down.
+    const v = [{ t: -20, x: 0, y: -20 * SPEED, h: 0 }];
+    for (let i = 0; i < ns.length; i++) {
+      const n = ns[i], a = v[v.length - 1], d = (n.t - a.t) * SPEED;
+      const x = a.x + a.h * d, y = a.y + (a.h === 0 ? d : 0);
+      let dir;
+      if (a.h === 0) {
+        const len = ((ns[i + 1] ? ns[i + 1].t : n.t + 1.5) - n.t) * SPEED;
+        const okL = x - len >= -MAXX, okR = x + len <= MAXX;
+        if (okL && okR) dir = rnd() < 0.5 ? 'L' : 'R';
+        else if (okL || okR) dir = okL ? 'L' : 'R';
+        else dir = x > 0 ? 'L' : 'R';
+      } else dir = a.h === -1 ? 'R' : 'L';
+      const h = a.h === 0 ? (dir === 'L' ? -1 : 1) : 0;
+      Object.assign(n, { x, y, dir });
+      v.push({ t: n.t, x, y, h });
+    }
+    hand.v = v;
+  }
+  return hands;
+}
+const chart = buildChart();
+const LAST_T = Math.max(...chart.map(h => h.notes[h.notes.length - 1].t));
+const TOTAL = chart[0].notes.length + chart[1].notes.length;
+
+function posAt(hand, t) {
+  const v = hand.v; let lo = 0, hi = v.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (v[m].t <= t) lo = m; else hi = m - 1; }
+  const a = v[lo], d = Math.max(0, t - a.t) * SPEED;
+  return { x: a.x + a.h * d, y: a.y + (a.h === 0 ? d : 0) };
+}
+
+// ================= audio =================
+let ac = null, master = null, bus = null, noiseBuf = null, startTime = 0, events = [], evIdx = 0;
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+const PROG = [ // Am F C G
+  { r: 45, t: [57, 60, 64] }, { r: 41, t: [57, 60, 65] }, { r: 48, t: [55, 60, 64] }, { r: 43, t: [55, 59, 62] },
+];
+
+function initAudio() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state === 'suspended') ac.resume();
+}
+
+function tone(type, f0, f1, t, dur, g, cut) {
+  const o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.006);
+  a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node = o;
+  if (cut) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(cut, t);
+    f.frequency.exponentialRampToValueAtTime(cut * 0.25, t + dur); f.Q.value = 6; o.connect(f); node = f; }
+  node.connect(a); a.connect(bus); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(t, dur, freq, type, g) {
+  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+  const a = ac.createGain(); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(a); a.connect(bus); s.start(t); s.stop(t + dur + 0.02);
+}
+const SOUNDS = {
+  click: (t, e) => tone('sine', e.hi ? 1760 : 1175, e.hi ? 1760 : 1175, t, 0.05, 0.25),
+  kick: t => tone('sine', 160, 38, t, 0.32, 0.9),
+  snare: t => { noise(t, 0.16, 1900, 'bandpass', 0.5); tone('triangle', 230, 140, t, 0.08, 0.25); },
+  hat: (t, e) => noise(t, e.open ? 0.12 : 0.035, 8500, 'highpass', e.g || 0.14),
+  crash: t => noise(t, 1.8, 5000, 'highpass', 0.35),
+  pad: (t, e) => e.notes.forEach(m => tone('triangle', midi(m), midi(m), t, SPB * 4, 0.035)),
+  bass: (t, e) => tone('sawtooth', midi(e.m), midi(e.m), t, 0.24, 0.3, 900),
+  lead: (t, e) => { tone('square', midi(e.m), midi(e.m), t, 0.18, 0.09, 3200); tone('sine', midi(e.m + 12), midi(e.m + 12), t, 0.12, 0.05); },
+};
+
+function buildSong() {
+  const ev = [], at = (bar, beat) => (bar * 4 + beat) * SPB;
+  for (let bar = 0; bar < SONG_BARS - 1; bar++) {
+    const ch = PROG[bar % 4];
+    if (bar < 2) for (let b = 0; b < 4; b++) ev.push({ t: at(bar, b), k: 'click', hi: b === 0 });
+    const drums = bar >= 2 && bar < 28;
+    if (drums) {
+      ev.push({ t: at(bar, 0), k: 'kick' }, { t: at(bar, 2), k: 'kick' });
+      if (bar >= 10) ev.push({ t: at(bar, 2.5), k: 'kick' });
+      if (bar >= 6) ev.push({ t: at(bar, 1), k: 'snare' }, { t: at(bar, 3), k: 'snare' });
+      ev.push({ t: at(bar, 0), k: 'pad', notes: ch.t });
+    }
+    const step = bar >= 20 && bar < 28 ? 0.25 : 0.5;
+    if (bar < 28) for (let b = 0; b < 4; b += step) ev.push({ t: at(bar, b), k: 'hat', open: b % 1 === 0.5 && step === 0.5 && bar >= 10, g: b % 1 ? 0.1 : 0.15 });
+    if (bar === 28) ev.push({ t: at(bar, 0), k: 'crash' }, { t: at(bar, 0), k: 'kick' }, { t: at(bar, 0), k: 'pad', notes: ch.t });
+  }
+  // the notes you play are the bass (left) and the melody (right)
+  const SHAPE = [0, 1, 2, 3, 2, 1, 3, 4];
+  for (const n of chart[0].notes) { const r = PROG[n.bar % 4].r; ev.push({ t: n.t, k: 'bass', m: n.j % 2 ? r + 12 : r }); }
+  for (const n of chart[1].notes) {
+    const ct = PROG[n.bar % 4].t, pool = [ct[0], ct[1], ct[2], ct[0] + 12, ct[1] + 12];
+    ev.push({ t: n.t, k: 'lead', m: pool[SHAPE[(n.j + n.bar) % SHAPE.length]] + 12 });
+  }
+  return ev.sort((a, b) => a.t - b.t);
+}
+events = buildSong();
+
+function schedule() {
+  if (!ac || !bus || S.mode !== 'play') return;
+  while (evIdx < events.length && startTime + events[evIdx].t < ac.currentTime + 0.2) {
+    const e = events[evIdx++], t = startTime + e.t;
+    if (t >= ac.currentTime - 0.01) SOUNDS[e.k](Math.max(t, ac.currentTime), e);
+  }
+}
+setInterval(schedule, 20);
+
+function stopBus() {
+  if (!bus) return;
+  const b = bus; bus = null;
+  b.gain.setTargetAtTime(0, ac.currentTime, 0.04);
+  setTimeout(() => b.disconnect(), 400);
+}
+
+// Song time for an event timestamp (performance.now() timebase), using the audio output clock.
+function songTime(perfMs) {
+  if (!ac) return -99;
+  let ct = null;
+  if (ac.getOutputTimestamp) {
+    const ts = ac.getOutputTimestamp();
+    if (ts.performanceTime > 0) ct = ts.contextTime + (perfMs - ts.performanceTime) / 1000;
+  }
+  if (ct === null) ct = ac.currentTime - (ac.outputLatency || ac.baseLatency || 0) - (performance.now() - perfMs) / 1000;
+  return ct - startTime;
+}
+
+// ================= save =================
+const save = (() => {
+  const d = { offset: 0, bestAcc: null, bestRank: null, bestPct: 0 };
+  try { return { ...d, ...JSON.parse(localStorage.getItem('twinline') || '{}') }; } catch { return d; }
+})();
+const persist = () => { if (AUTO) return; try { localStorage.setItem('twinline', JSON.stringify(save)); } catch { /* blocked */ } };
+
+// ================= game =================
+const S = { mode: 'title', idx: [0, 0], combo: 0, maxCombo: 0, sum: 0, n: 0,
+  counts: { perfect: 0, great: 0, good: 0 }, errs: [], deadT: 0, msg: '', flash: [0, 0] };
+const keysDown = new Set();
+window.__tl = { S, chart, LAST_T };
+
+function startRun() {
+  initAudio(); stopBus();
+  bus = ac.createGain(); bus.connect(master);
+  startTime = ac.currentTime + 0.3; evIdx = 0;
+  Object.assign(S, { mode: 'play', idx: [0, 0], combo: 0, maxCombo: 0, sum: 0, n: 0,
+    counts: { perfect: 0, great: 0, good: 0 }, errs: [], msg: '' });
+  for (const h of chart) for (const n of h.notes) { n.res = null; n.dt = 0; }
+  showOv(null);
+}
+
+function judge(h, n, dt) {
+  const a = Math.abs(dt);
+  const res = a <= WIN.perfect ? 'perfect' : a <= WIN.great ? 'great' : 'good';
+  n.res = res; n.dt = dt; S.idx[h]++;
+  S.counts[res]++; S.sum += VAL[res]; S.n++;
+  S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  S.errs.push({ dt, at: performance.now(), res });
+  if (S.errs.length > 30) S.errs.shift();
+  S.flash[h] = performance.now();
+}
+
+function press(h, dir, t) {
+  const n = chart[h].notes[S.idx[h]];
+  if (!n) return crash('extra press', t);
+  const dt = t - n.t;
+  if (dt < -WIN.good) return crash(`too early (${Math.round(-dt * 1000)} ms)`, t);
+  if (dt > WIN.good) return crash('missed a corner', t);
+  if (dir !== n.dir) return crash('wrong way', t);
+  judge(h, n, dt);
+}
+
+function crash(msg, t) {
+  S.mode = 'dead'; S.msg = msg; S.deadT = Math.min(t, songTime(performance.now()));
+  stopBus();
+  const pct = Math.max(0, Math.min(100, Math.floor(S.n / TOTAL * 100)));
+  const best = pct > save.bestPct; if (best) { save.bestPct = pct; persist(); }
+  $('dMsg').textContent = msg[0].toUpperCase() + msg.slice(1);
+  $('dPct').textContent = pct + '%';
+  $('dBest').textContent = best ? 'New best progress!' : `Best: ${save.bestPct}%`;
+  showOv('dead');
+}
+
+function finish() {
+  S.mode = 'done';
+  const acc = S.sum / S.n;
+  const rank = S.counts.perfect === TOTAL ? 'SS' : acc >= 97 ? 'S' : acc >= 93 ? 'A' : acc >= 85 ? 'B' : 'C';
+  const best = save.bestAcc === null || acc > save.bestAcc;
+  if (best) { save.bestAcc = acc; save.bestRank = rank; }
+  save.bestPct = 100; persist();
+  $('rRank').textContent = rank;
+  $('rRank').style.color = { SS: '#fff', S: '#ffd34d', A: '#6dff8e', B: '#39d0ff', C: '#ff4fd8' }[rank];
+  $('rAcc').textContent = `Accuracy ${acc.toFixed(2)}%`;
+  $('rCombo').textContent = `Max combo ${S.maxCombo}`;
+  $('rCounts').innerHTML = `<span style="color:${COL.perfect}">Perfect ${S.counts.perfect}</span>` +
+    `<span style="color:${COL.great}">Great ${S.counts.great}</span><span style="color:${COL.good}">Good ${S.counts.good}</span>`;
+  $('rBest').textContent = best ? 'New best!' : `Best: ${save.bestRank} · ${save.bestAcc.toFixed(2)}%`;
+  showOv('done');
+  window.__tl.result = { acc, rank };
+}
+
+const $ = id => document.getElementById(id);
+function showOv(id) {
+  for (const o of ['title', 'dead', 'done']) $(o).classList.toggle('hide', o !== id);
+  if (id === 'title') $('tBest').textContent = save.bestAcc !== null
+    ? `Best: ${save.bestRank} · ${save.bestAcc.toFixed(2)}%` : save.bestPct ? `Best progress: ${save.bestPct}%` : '';
+}
+showOv('title');
+
+const KEYMAP = { KeyA: [0, 'L'], KeyD: [0, 'R'], ArrowLeft: [1, 'L'], ArrowRight: [1, 'R'] };
+addEventListener('keydown', e => {
+  const k = e.code;
+  if (k.startsWith('Arrow') || k === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (KEYMAP[k]) keysDown.add(k);
+  if (k === 'BracketLeft' || k === 'BracketRight') { save.offset += k === 'BracketLeft' ? -5 : 5; persist(); return; }
+  if (k === 'KeyR') return startRun();
+  if (k === 'Escape') { stopBus(); S.mode = 'title'; return showOv('title'); }
+  if (S.mode !== 'play') { if (k === 'Space' || k === 'Enter') startRun(); return; }
+  if (KEYMAP[k] && !AUTO) press(KEYMAP[k][0], KEYMAP[k][1], songTime(e.timeStamp) - save.offset / 1000);
+});
+addEventListener('keyup', e => keysDown.delete(e.code));
+
+// ================= render =================
+const cv = $('c'), ctx = cv.getContext('2d');
+let scale = 1;
+function fit() {
+  scale = Math.min(innerWidth / W, innerHeight / H);
+  const dpr = devicePixelRatio || 1;
+  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
+  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+}
+addEventListener('resize', fit); fit();
+
+function drawLane(i, t) {
+  const hand = chart[i], col = LANE_COL[i], cx = LANE_W * i + LANE_W / 2, head = posAt(hand, t);
+  const X = wx => cx + wx, Y = wy => HEAD_Y - (wy - head.y);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(LANE_W * i, 0, LANE_W, H); ctx.clip();
+  const ta = t - 3, tb = t + 7;
+  const path = (from, to) => {
+    const p = [posAt(hand, from)];
+    for (const v of hand.v) if (v.t > from && v.t < to) p.push(v);
+    p.push(posAt(hand, to));
+    ctx.beginPath(); p.forEach((q, k) => k ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y)));
+  };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // future track
+  path(t, tb); ctx.strokeStyle = col; ctx.globalAlpha = 0.28; ctx.lineWidth = 14; ctx.stroke();
+  ctx.globalAlpha = 0.9; ctx.lineWidth = 2; ctx.stroke();
+  // trail
+  path(ta, t); ctx.globalAlpha = 1; ctx.lineWidth = 7; ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.stroke();
+  ctx.shadowBlur = 0;
+  // corners
+  for (const n of hand.notes) {
+    if (n.t < ta || n.t > tb) continue;
+    const x = X(n.x), y = Y(n.y);
+    if (n.res) {
+      ctx.fillStyle = COL[n.res]; ctx.globalAlpha = Math.max(0.15, 1 - (t - n.t) * 1.5);
+      ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.fill();
+    } else {
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke();
+      if (n.i === S.idx[i] && S.mode === 'play') {
+        const r = 7 + Math.max(0, n.t - t) * 70;
+        ctx.strokeStyle = col; ctx.globalAlpha = Math.min(1, 1.6 - (n.t - t)); ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+      }
+    }
+  }
+  // head
+  ctx.globalAlpha = 1;
+  const hx = X(head.x), hy = HEAD_Y, dead = S.mode === 'dead';
+  const fl = Math.max(0, 1 - (performance.now() - S.flash[i]) / 160);
+  ctx.fillStyle = dead ? '#ff5468' : '#fff'; ctx.shadowColor = dead ? '#ff5468' : col; ctx.shadowBlur = 25 + fl * 30;
+  ctx.beginPath(); ctx.arc(hx, hy, 9 + fl * 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  // key hints
+  const keys = i ? [['ArrowLeft', '←'], ['ArrowRight', '→']] : [['KeyA', 'A'], ['KeyD', 'D']];
+  keys.forEach(([code, label], k) => {
+    const bx = cx + (k ? 14 : -58), by = H - 70, on = keysDown.has(code);
+    ctx.fillStyle = on ? col : 'rgba(255,255,255,.06)'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx, by, 44, 40, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = on ? '#05060a' : '#fff'; ctx.font = '600 20px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, bx + 22, by + 27);
+  });
+  ctx.restore();
+}
+
+function drawHud(t) {
+  // progress
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, 0, W, 4);
+  const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, LANE_COL[0]); g.addColorStop(1, LANE_COL[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W * Math.max(0, Math.min(1, t / LAST_T)), 4);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  if (S.combo > 1) { ctx.font = '800 44px Segoe UI, sans-serif'; ctx.fillText(S.combo, W / 2, 62);
+    ctx.font = '600 13px Segoe UI, sans-serif'; ctx.fillStyle = '#9fb0c8'; ctx.fillText('COMBO', W / 2, 80); }
+  ctx.font = '700 22px Segoe UI, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+  ctx.fillText((S.n ? S.sum / S.n : 100).toFixed(2) + '%', W - 20, 40);
+  ctx.textAlign = 'left'; ctx.font = '13px Segoe UI, sans-serif'; ctx.fillStyle = '#6f7d96';
+  ctx.fillText(`offset ${save.offset > 0 ? '+' : ''}${save.offset} ms  [ ]${AUTO ? '   AUTOPLAY' : ''}`, 16, H - 14);
+  // count-in
+  if (S.mode === 'play' && t < 4) { const b = Math.floor(t / SPB);
+    if (b >= 4 && b < 8) { ctx.textAlign = 'center'; ctx.font = '800 90px Segoe UI, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.fillText(8 - b, W / 2, H / 2 - 120); } }
+  // hit error bar
+  const ex = W / 2, ey = H - 30, ew = 150;
+  ctx.fillStyle = 'rgba(255,211,77,.25)'; ctx.fillRect(ex - ew, ey - 3, ew * 2, 6);
+  ctx.fillStyle = 'rgba(109,255,142,.35)'; ctx.fillRect(ex - ew * WIN.great / WIN.good, ey - 3, ew * 2 * WIN.great / WIN.good, 6);
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(ex - ew * WIN.perfect / WIN.good, ey - 3, ew * 2 * WIN.perfect / WIN.good, 6);
+  const now = performance.now();
+  for (const e of S.errs) {
+    const a = 1 - (now - e.at) / 4000; if (a <= 0) continue;
+    ctx.globalAlpha = a; ctx.fillStyle = COL[e.res]; ctx.fillRect(ex + e.dt / WIN.good * ew - 1.5, ey - 12, 3, 24);
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#6f7d96'; ctx.font = '11px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('early', ex - ew - 22, ey + 4); ctx.fillText('late', ex + ew + 20, ey + 4);
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  let t = S.mode === 'play' ? songTime(performance.now()) : S.mode === 'dead' ? S.deadT : S.mode === 'done' ? LAST_T + 1.2 : -1;
+  if (S.mode === 'play') {
+    const tj = t - save.offset / 1000;
+    for (let h = 0; h < 2; h++) {
+      const n = chart[h].notes[S.idx[h]];
+      if (!n) continue;
+      if (AUTO && t >= n.t) judge(h, n, 0);
+      else if (!AUTO && tj > n.t + WIN.good) { crash('missed a corner', n.t + WIN.good); t = S.deadT; break; }
+    }
+    if (S.mode === 'play' && S.idx[0] >= chart[0].notes.length && S.idx[1] >= chart[1].notes.length && t > LAST_T + 1.2) finish();
+  }
+  // background with beat pulse
+  const beat = t / SPB, pulse = S.mode === 'play' && t > 0 ? Math.pow(1 - (beat - Math.floor(beat)), 4) : 0;
+  ctx.fillStyle = `rgb(${5 + pulse * 10},${6 + pulse * 10},${10 + pulse * 18})`; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+  const off = (t * SPEED) % 80;
+  for (let y = -80 + off; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  drawLane(0, t); drawLane(1, t);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(W / 2 - 1, 0, 2, H);
+  drawHud(t);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
