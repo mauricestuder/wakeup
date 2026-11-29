@@ -17,6 +17,7 @@ let pausedAt = 0, pausedTotal = 0;
 let deadAt = 0;
 let lastZone = 0, nextBeat = 0;
 let bannerTimers = {};
+let cineAt = 0; // finishing cutscene start (0 = none)
 
 const clock = () => performance.now() - pausedTotal;
 const renderer = createRenderer($('game'), { thunder: () => screen === 'play' && sfx.thunder() });
@@ -37,7 +38,7 @@ function show(name) {
 function updatePads() {
   const t = save.settings.touch;
   const want = t === 'on' || (t === 'auto' && matchMedia('(pointer: coarse)').matches);
-  $('pads').classList.toggle('hidden', !(want && screen === 'play'));
+  $('pads').classList.toggle('hidden', !(want && screen === 'play' && !cineAt));
 }
 
 const fmtTime = (ms) => (ms / 1000).toFixed(1) + ' s';
@@ -97,6 +98,7 @@ const kindOf = (r) => (r.safe ? 'safe' : r.practice ? 'practice' : 'climb');
 const again = () => start(run.start, kindOf(run));
 
 function start(from, kind) {
+  endCine(false);
   finishRun();
   const practice = kind === 'practice', safe = kind === 'safe';
   run = newRun(course, from, practice, safe);
@@ -183,7 +185,7 @@ function handle(r, now) {
     $('pN').textContent = ev.count > 1 ? '×' + ev.count : '';
     $('pN').classList.toggle('hidden', ev.count <= 1);
     const p = $('prompt'); p.classList.remove('hidden', 'pop'); void p.offsetWidth; p.classList.add('pop');
-    document.querySelectorAll('.mid').forEach((m) => m.classList.toggle('want', m.dataset.pad === ev.need));
+    document.querySelectorAll('[data-pad]').forEach((m) => m.classList.toggle('want', m.dataset.pad === ev.need));
   }
   if (r === 'progress') {
     sfx.progress();
@@ -192,7 +194,7 @@ function handle(r, now) {
   }
   if (r === 'save' || r === 'fall' || r === 'win') {
     $('prompt').classList.add('hidden');
-    document.querySelectorAll('.mid').forEach((m) => m.classList.remove('want'));
+    document.querySelectorAll('[data-pad]').forEach((m) => m.classList.remove('want'));
   }
   if (r === 'save') sfx.save();
   if (r === 'fall') {
@@ -232,18 +234,42 @@ function handle(r, now) {
     $('wTime').textContent = fmtTime(run.time);
     $('wInfo').textContent = run.practice ? 'PRACTICE RUN'
       : run.safe ? `SAFE MODE · ${run.slips} SLIP${run.slips === 1 ? '' : 'S'}` + (run.newBestTime ? ' · NEW BEST TIME!' : ` · BEST ${fmtTime(save.safeBestTime)}`) : (run.newBestTime ? 'NEW BEST TIME! · ' : `BEST ${fmtTime(save.bestTime)} · `) + `ATTEMPT ${save.attempts}`;
-    setTimeout(() => { if (screen === 'play') show('win'); }, 1600);
+    startCine(now);
   }
 }
+
+// ---------------------------------------------------------------- finishing cutscene
+const CINE_MS = 6800;
+function startCine(now) {
+  cineAt = now;
+  $('cineSub').textContent = run.practice ? 'PRACTICE RUN' : run.safe ? 'SAFE MODE' : 'ATTEMPT ' + save.attempts;
+  $('cine').classList.remove('hidden');
+  void $('cine').offsetWidth;
+  $('cine').classList.add('on');
+  $('hud').classList.add('fade');
+  updatePads();
+}
+function endCine(toWin = true) {
+  if (!cineAt) return;
+  cineAt = 0;
+  $('cine').classList.remove('on');
+  $('cine').classList.add('hidden');
+  $('hud').classList.remove('fade');
+  if (toWin && screen === 'play') show('win');
+  else updatePads();
+}
+$('cine').addEventListener('pointerdown', () => { if (clock() - cineAt > 600) endCine(); });
 
 initInput((k, t) => {
   sfx.unlock();
   const now = clock();
+  if (cineAt) { if (now - cineAt > 600) endCine(); return; }
   if (screen === 'play') handle(press(run, k, now), now);
   else if (screen === 'dead' && (k === 'L' || k === 'R') && now - deadAt > 400) again();
 }, (cmd) => {
   if (cmd === 'pause') { if (screen === 'play') pause(); else if (screen === 'pause') { unpause(); show('play'); } }
   if (cmd === 'restart' && (screen === 'play' || screen === 'dead' || screen === 'win' || screen === 'pause')) { unpause(); again(); }
+  if (cmd === 'enter' && cineAt) { endCine(); return; }
   if (cmd === 'enter') { sfx.unlock(); if (screen === 'menu') start(0, 'climb'); else if (screen === 'dead' || screen === 'win') again(); }
 });
 
@@ -264,6 +290,7 @@ function frame(t) {
   last = t;
   const now = clock();
   if (screen === 'play') handle(update(run, now), now);
+  if (cineAt && now - cineAt > CINE_MS) endCine();
 
   const adren = adrenaline();
   renderer.draw(run, screen === 'pause' ? pausedAt - pausedTotal : now, screen === 'pause' ? 0 : dt, { record: recordAtStart, adren, shake: save.settings.shake });

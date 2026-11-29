@@ -69,18 +69,34 @@
     .pad { position: absolute; top: 0; bottom: 0; width: 50%; }
     .pad[data-pad="L"] { left: 0; } .pad[data-pad="R"] { right: 0; }
     .pad .ring { position: absolute; bottom: max(30px, env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%;
-      border: 4px solid rgba(255,255,255,.45); background: rgba(255,255,255,.06); display: grid; place-items: center; font-size: 56px; font-weight: 900; color: rgba(255,255,255,.7); }
+      display: grid; place-items: center; color: rgba(255,255,255,.85);
+      background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.22), rgba(255,255,255,.05) 62%, rgba(0,0,0,.12));
+      border: 2px solid rgba(255,255,255,.45); box-shadow: inset 0 0 0 7px rgba(255,255,255,.05), inset 0 -10px 20px rgba(0,0,0,.25), 0 10px 28px rgba(0,0,0,.35);
+      backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: transform .08s, background .12s, border-color .12s, box-shadow .12s; }
+    .pad .ring svg, .mid svg { width: 46%; height: 46%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+    .pad .ring::after, .mid::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid var(--green); opacity: 0; pointer-events: none; }
+    .pad.tap .ring::after, .mid.tap::after { animation: ripple .35s ease-out; }
+    @keyframes ripple { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
     .pad[data-pad="L"] .ring { left: 30px; } .pad[data-pad="R"] .ring { right: 30px; }
-    .pad.down .ring { background: rgba(125,255,176,.35); border-color: var(--green); }
-    .mid { position: absolute; left: 50%; transform: translateX(-50%); width: 84px; height: 84px; border-radius: 22px;
-      border: 4px solid rgba(255,255,255,.45); background: rgba(20,16,30,.5); font-size: 42px; font-weight: 900; display: grid; place-items: center; color: rgba(255,255,255,.8); }
+    .pad.down .ring { transform: scale(.9); color: #fff; border-color: var(--green);
+      background: radial-gradient(circle at 50% 40%, rgba(125,255,176,.55), rgba(125,255,176,.15) 70%); box-shadow: 0 0 28px rgba(125,255,176,.6); }
+    .mid { position: absolute; left: 50%; transform: translateX(-50%); width: 84px; height: 84px; border-radius: 24px;
+      display: grid; place-items: center; align-content: center; gap: 0; color: rgba(255,255,255,.85);
+      background: linear-gradient(rgba(255,255,255,.16), rgba(20,16,30,.45)); border: 2px solid rgba(255,255,255,.4);
+      box-shadow: inset 0 -8px 16px rgba(0,0,0,.3), 0 8px 22px rgba(0,0,0,.35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+      transition: transform .08s, background .12s, box-shadow .12s; }
+    .mid svg { width: 38px; height: 38px; flex: none; }
+    .mid span { font-size: 10px; font-weight: 900; letter-spacing: 2px; opacity: .8; margin-top: -2px; }
     .mid[data-pad="U"] { bottom: calc(max(30px, env(safe-area-inset-bottom)) + 96px); }
     .mid[data-pad="D"] { bottom: max(30px, env(safe-area-inset-bottom)); }
-    .mid.down { background: rgba(255,74,58,.5); border-color: var(--red); }
-    .mid.want { border-color: #fff; box-shadow: 0 0 24px #fff; color: #fff; }
+    .mid.down { background: linear-gradient(rgba(255,120,90,.7), rgba(255,74,58,.45)); border-color: var(--red); box-shadow: 0 0 26px rgba(255,74,58,.6); }
+    .mid.down:not(.want) { filter: brightness(1.1); }
+    /* during an event the button you need pulses */
+    .mid.want, .pad.want .ring { border-color: #fff; color: #fff; animation: want .5s ease-in-out infinite alternate; }
+    @keyframes want { from { box-shadow: 0 0 10px rgba(255,255,255,.5), 0 0 0 0 rgba(255,90,60,.0); } to { box-shadow: 0 0 34px #fff, 0 0 0 8px rgba(255,90,60,.45); } }
     /* wide screens: ↑ sits next to the → ring, ↓ next to the ← ring, so the climber stays clear */
     @media (min-aspect-ratio: 4/3) {
-      .mid { transform: none; width: 76px; height: 76px; font-size: 36px; }
+      .mid { transform: none; width: 76px; height: 76px; }
       .mid[data-pad="U"] { left: auto; right: 168px; bottom: calc(max(30px, env(safe-area-inset-bottom)) + 22px); }
       .mid[data-pad="D"] { left: 168px; bottom: calc(max(30px, env(safe-area-inset-bottom)) + 22px); }
     }
@@ -94,10 +110,28 @@
       #alt, #stats { top: calc(max(12px, env(safe-area-inset-top)) + 30px); }
       .banner, #recBanner { top: 30%; }
       #hint { bottom: auto; top: 38%; font-size: 15px; }
-      .pad .ring { width: 96px; height: 96px; font-size: 44px; }
-      .mid { width: 68px; height: 68px; font-size: 34px; }
+      .pad .ring { width: 96px; height: 96px; }
+      .mid { width: 68px; height: 68px; border-radius: 20px; }
+      .mid span { font-size: 8px; letter-spacing: 1px; }
+      .mid svg { width: 30px; height: 30px; }
+      #cine .cine-t { top: 12vh; }
+      #cine .cine-t b { font-size: 10vw; letter-spacing: 4px; white-space: nowrap; }
+      #cine .cine-t small { font-size: 11px; letter-spacing: 4px; }
       .mid[data-pad="U"] { bottom: calc(max(30px, env(safe-area-inset-bottom)) + 80px); }
     }
+
+    /* ---------- finishing cutscene ---------- */
+    #hud { transition: opacity .6s; } #hud.fade { opacity: 0; }
+    #cine { position: fixed; inset: 0; z-index: 5; }
+    #cine .bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform 1s ease; }
+    #cine .top { top: 0; transform: translateY(-100%); } #cine .bot { bottom: 0; transform: translateY(100%); }
+    #cine.on .bar { transform: none; }
+    .cine-t { position: absolute; left: 0; right: 0; top: 15vh; text-align: center; font-weight: 900; opacity: 0; transform: translateY(14px); }
+    #cine.on .cine-t { animation: cineT 1.2s 2.6s forwards; }
+    @keyframes cineT { to { opacity: 1; transform: none; } }
+    .cine-t b { display: block; font-size: clamp(40px, 9vh, 84px); letter-spacing: 10px; color: var(--gold); text-shadow: 0 0 30px rgba(255,200,90,.7), 0 4px 0 #6a3a10; }
+    .cine-t small { display: block; font-size: 14px; letter-spacing: 6px; opacity: .85; margin: 6px 0; }
+    .cine-skip { position: absolute; right: 20px; bottom: calc(11vh + 12px); font-size: 12px; letter-spacing: 3px; font-weight: 800; opacity: .55; }
 
     /* ---------- screens ---------- */
     .screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 6, 18, .55); }
@@ -141,10 +175,10 @@
   <canvas id="game"></canvas>
 
   <div id="pads" class="hidden">
-    <div class="pad" data-pad="L"><div class="ring">←</div></div>
-    <div class="pad" data-pad="R"><div class="ring">→</div></div>
-    <div class="mid" data-pad="U">↑</div>
-    <div class="mid" data-pad="D">↓</div>
+    <div class="pad" data-pad="L"><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div></div>
+    <div class="pad" data-pad="R"><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div></div>
+    <div class="mid" data-pad="U"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span>CATCH</span></div>
+    <div class="mid" data-pad="D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span>GRAB</span></div>
   </div>
 
   <div id="hud" class="hidden shadow">
@@ -161,6 +195,12 @@
     <div id="recBanner" class="banner">NEW RECORD</div>
     <div id="zoneBanner" class="banner"><small id="zoneNum"></small><span id="zoneName"></span></div>
     <div id="hint" class="hidden"></div>
+  </div>
+
+  <div id="cine" class="hidden">
+    <i class="bar top"></i><i class="bar bot"></i>
+    <div class="cine-t"><small>600 M · THE TOP</small><b>YOU MADE IT</b><small id="cineSub"></small></div>
+    <div class="cine-skip">TAP TO SKIP</div>
   </div>
 
   <section id="menu" class="screen">
