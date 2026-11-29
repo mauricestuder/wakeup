@@ -116,24 +116,8 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 - Later: `npx cap init` + `npx cap add android` with `webDir: "."` turns
   this into a real Android app with true background alarms.
 
-## Mast (game in `mast/`)
+## Mast
 
-> **Mast now has its own repository: [mauricestuder/mast](https://github.com/mauricestuder/mast)** — play it at https://mauricestuder.github.io/mast/.
-> New work happens there; the copy below stays so the old link keeps working.
-
-A hard climbing game (3D side view or first person, switch with V or 👁): climb a 600 m radio tower by pressing ← / →
-for the green hold. There's no speed limit, and one wrong press drops you all
-the way to the ground. Things go wrong even when you do everything right
-(SLIP → ↑, rusty rung breaks → ↓, gusts and birds → lean away). The tower
-is the same every attempt, so it can be learned. It has five sections, a
-practice mode, a safe mode (a mistake only costs 5 m, with its own record),
-and saves your record height and best time. A progress bar shows how far up you are,
-every encounter is signalled ahead, and reaching the top plays a short sunrise cutscene.
-
-Open `/mast/` (e.g. `https://mauricestuder.github.io/wakeup/mast/`).
-Touch buttons show up on phones, and Settings → Edit button layout lets you drag and resize them. `node mast/tools/verify.mjs` checks that
-the tower can be climbed and that every event can kill you.
-
-The side view is real 3D (Three.js, bundled in `mast/vendor/` so it works offline),
-drawn between a 2D sky layer and 2D effects. On a device too slow for it the game
-switches to the 2D drawing by itself; `?flat` forces 2D, `?3d` keeps 3D.
+Mast has moved to its own repository: **[mauricestuder/mast](https://github.com/mauricestuder/mast)** —
+play it at https://mauricestuder.github.io/mast/. The old address (`/wakeup/mast/`) now forwards there,
+and its service worker removes itself so installed copies pick up the new site.
