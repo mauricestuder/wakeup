@@ -118,8 +118,8 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 
 ## Mast (game in `mast/`)
 
-A hard climbing game (side view or first person, switch with V or 👁): climb a 600 m radio tower by pressing ← / →
-for the glowing hold. There's no speed limit, and one wrong press drops you all
+A hard climbing game (3D side view or first person, switch with V or 👁): climb a 600 m radio tower by pressing ← / →
+for the green hold. There's no speed limit, and one wrong press drops you all
 the way to the ground. Things go wrong even when you do everything right
 (SLIP → ↑, rusty rung breaks → ↓, gusts and birds → lean away). The tower
 is the same every attempt, so it can be learned. It has five sections, a
@@ -130,3 +130,7 @@ every encounter is signalled ahead, and reaching the top plays a short sunrise c
 Open `/mast/` (e.g. `https://mauricestuder.github.io/wakeup/mast/`).
 Touch buttons show up on phones. `node mast/tools/verify.mjs` checks that
 the tower can be climbed and that every event can kill you.
+
+The side view is real 3D (Three.js, bundled in `mast/vendor/` so it works offline),
+drawn between a 2D sky layer and 2D effects. On a device too slow for it the game
+switches to the 2D drawing by itself; `?flat` forces 2D, `?3d` keeps 3D.
