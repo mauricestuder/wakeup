@@ -19,6 +19,7 @@ export function initInput(onKey, onCmd) {
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.classList.add('down');
+      el.classList.remove('tap'); void el.offsetWidth; el.classList.add('tap'); // restart the ripple
       onKey(el.dataset.pad, performance.now());
     });
     const up = () => el.classList.remove('down');

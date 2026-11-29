@@ -28,6 +28,8 @@ export function createRenderer(canvas, hooks = {}) {
   let shake = 0, flash = 0, nextBolt = 0, sway = 0;
   let parts = [], flyby = [];
   let prevMode = 'climb';
+  let lastH = 0, grabT = -1e9;  // climbing animation: when the last hold was grabbed
+  let wonAt = null, zoom = 1;    // finishing cutscene
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -156,8 +158,9 @@ export function createRenderer(canvas, hooks = {}) {
   }
 
   function tower(run, now) {
-    const mLo = Math.max(0, Math.floor(dh + OFF - (LH - anchorY) / RUNG) - 2);
-    const mHi = Math.min(TOP + OFF + 1, Math.ceil(dh + OFF + anchorY / RUNG) + 2);
+    const ext = (1 / zoom - 1) * LH; // the cutscene zooms out: draw more of the tower
+    const mLo = Math.max(0, Math.floor(dh + OFF - (LH - anchorY + ext) / RUNG) - 2);
+    const mHi = Math.min(TOP + OFF + 1, Math.ceil(dh + OFF + (anchorY + ext) / RUNG) + 2);
     const steel = '#241c2a', brace = '#2e2536';
 
     // guy wires, anchored far out on the ground
@@ -168,7 +171,7 @@ export function createRenderer(canvas, hooks = {}) {
     }
 
     if (mHi >= mLo) {
-      const top = sy(mHi), bot = Math.min(LH + 20, sy(mLo));
+      const top = sy(mHi), bot = Math.min(LH + 20 + ext, sy(mLo));
       x.lineCap = 'butt';
       // bracing every 4 m
       x.strokeStyle = brace;
@@ -195,7 +198,7 @@ export function createRenderer(canvas, hooks = {}) {
     const blink = (now % 1500) < 900;
     for (let m = 50; m <= TOP; m += 50) {
       const y = sy(m + OFF);
-      if (y < -30 || y > LH + 30) continue;
+      if (y < -30 - (1 / zoom - 1) * LH || y > LH + 30 + (1 / zoom - 1) * LH) continue;
       x.save(); x.shadowColor = '#ff2020'; x.shadowBlur = blink ? 30 : 6; x.fillStyle = blink ? '#ff3a30' : '#601010';
       x.beginPath(); x.arc(cx - HW, y, 9, 0, 7); x.arc(cx + HW, y, 9, 0, 7); x.fill(); x.restore();
       x.fillStyle = 'rgba(255,255,255,.35)'; x.font = 'bold 16px system-ui, sans-serif'; x.textAlign = 'left';
@@ -351,15 +354,21 @@ export function createRenderer(canvas, hooks = {}) {
     const slipping = ev && ev.type === 'slip';
     const drop = slipping ? 22 + Math.sin(now / 40) * 4 : 0;
     const flail = run.mode === 'falling' || run.mode === 'down';
+    // climbing motion: the new hand reaches up to its hold, the body pulls up after it, a foot steps
+    const climbing = run.mode === 'climb' || run.mode === 'event';
+    const p = climbing ? clamp((now - grabT) / 150) : 1, e = 1 - (1 - p) * (1 - p);
+    const reachY = -(run.h - dh) * RUNG; // where the hold is right now (the camera is still catching up)
+    const breathe = p >= 1 && run.mode === 'climb' ? Math.sin(now / 420) * 2 : 0;
     // hand targets
-    let hU = [side * (HOLDX - 8), 0], hD = [-side * (HOLDX - 8), RUNG];
+    let hU = [side * (HOLDX - 8 + Math.sin(Math.PI * p) * 16), RUNG * (1 - e) + reachY * e], hD = [-side * (HOLDX - 8), RUNG + reachY * 0.3];
     if (slipping) { hU = [side * 70, -10]; hD = [-side * 95, 40 + Math.sin(now / 50) * 20]; }
     if (ev && ev.type === 'rust') { hU = [side * 80, 30 + Math.sin(now / 30) * 10]; hD = [-side * (HOLDX - 8), RUNG]; }
     if (flail) { hU = [-90, -30 + Math.sin(now / 70) * 30]; hD = [90, -20 + Math.cos(now / 70) * 30]; }
-    const sh = 62 + drop; // shoulders
+    const sh = 62 + drop + (1 - e) * 12 + breathe; // shoulders lag behind the reaching hand
     // legs (feet on rungs)
     const hip = sh + 78;
-    let fA = [side * 34, hip + 70], fB = [-side * 34, hip + 25];
+    const step = Math.sin(Math.PI * p);
+    let fA = [side * 34, hip + 70 - breathe], fB = [-side * (34 + step * 14), hip + 25 - step * 26 - breathe];
     if (slipping) { fA = [side * 50, hip + 90]; fB = [-side * 60, hip + 70]; }
     if (flail) { fA = [-60, hip + 70 + Math.sin(now / 80) * 20]; fB = [60, hip + 60]; }
     const knee = (f) => (f[0] >= 0 ? -1 : 1) * 16;
@@ -387,6 +396,69 @@ export function createRenderer(canvas, hooks = {}) {
       x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 3;
       for (const dx of [-80, 95, -60]) { x.beginPath(); x.moveTo(cx + dx, handsY - 20); x.lineTo(cx + dx, handsY + 30); x.stroke(); }
     }
+  }
+
+  // ---------- finishing cutscene ----------
+  // 0–0.7 s pull up over the edge, 0.7–1.3 s stand up, then cheer and plant a flag while the camera pulls back.
+  function finale(now) {
+    const T = (now - wonAt) / 1000;
+    const py = sy(TOP + OFF + 0.5) - 10; // platform floor
+    if (T < 0.7) { // hanging on the edge, pulling up
+      const k = T / 0.7, e = k * k * (3 - 2 * k);
+      figure(cx, py + 150 * (1 - e) + 20, 0.35 + e * 0.15, now, 'pull', e);
+      return;
+    }
+    const st = clamp((T - 0.7) / 0.6);
+    figure(cx - 75 * st, py, 0.5 + st * 0.5, now, T > 1.3 ? 'cheer' : 'stand', T);
+    // flag planted at 1.8 s
+    if (T > 1.8) {
+      const fx = cx - 160, k = clamp((T - 1.8) / 0.25);
+      x.strokeStyle = '#d8d2de'; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(fx, py); x.lineTo(fx, py - 120 * k); x.stroke();
+      if (k >= 1) {
+        x.fillStyle = '#ff8a1f';
+        x.beginPath(); x.moveTo(fx, py - 120);
+        for (let i = 0; i <= 6; i++) x.lineTo(fx + i * 12, py - 120 + Math.sin(now / 110 + i * 0.9) * 5 * (i / 6));
+        for (let i = 6; i >= 0; i--) x.lineTo(fx + i * 12, py - 86 + Math.sin(now / 110 + i * 0.9) * 5 * (i / 6));
+        x.fill();
+      }
+    }
+  }
+
+  // A standing / pulling-up climber seen from behind. feetY = where the feet are, up = 0..1 how straight.
+  function figure(fx, feetY, up, now, pose, k) {
+    x.save(); x.translate(fx, feetY);
+    x.strokeStyle = '#14101a'; x.fillStyle = '#14101a'; x.lineCap = 'round'; x.lineJoin = 'round';
+    const hip = -150 * up, sh = hip - 78;
+    let hl, hr;
+    if (pose === 'pull') { const ey = -(feetY - (sy(TOP + OFF + 0.5) - 10)); hl = [-70, ey]; hr = [70, ey]; }
+    else if (pose === 'stand') { hl = [-34, sh + 70]; hr = [34, sh + 70]; }
+    else { const w = Math.sin(now / 160) * 14; hl = [-64 - w, sh - 66 + w * 0.5]; hr = [64 + w, sh - 66 - w * 0.5]; }
+    // legs
+    if (pose === 'pull') { limb(-6, hip, -40, hip + 90, 16, 12); limb(6, hip, 30, hip + 70, -16, 12); }
+    else { limb(-6, hip, -22, 0, (1 - up) * 50 + 4, 12); limb(6, hip, 22, 0, -(1 - up) * 50 - 4, 12); }
+    x.lineWidth = 16; x.beginPath(); x.moveTo(0, sh); x.lineTo(0, hip); x.stroke();
+    x.fillStyle = '#3d6b8a'; x.beginPath(); x.roundRect(-16, sh + 8, 32, 46, 6); x.fill();
+    x.fillStyle = '#2c5068'; x.fillRect(-16, sh + 30, 32, 5);
+    limb(-10, sh + 4, hl[0], hl[1], 14, 10);
+    limb(10, sh + 4, hr[0], hr[1], -14, 10);
+    x.fillStyle = '#e0a321';
+    for (const h of [hl, hr]) { x.beginPath(); x.arc(h[0], h[1], 7, 0, 7); x.fill(); }
+    x.fillStyle = '#14101a'; x.beginPath(); x.arc(0, sh - 18, 16, 0, 7); x.fill();
+    x.fillStyle = '#ff8a1f'; x.beginPath(); x.arc(0, sh - 21, 17, Math.PI, 0); x.fill(); x.fillRect(-19, sh - 22, 38, 4);
+    x.restore();
+  }
+
+  // sunrise behind the tower while the camera pulls back
+  function dawn(now) {
+    const T = (now - wonAt) / 1000, k = clamp((T - 1.2) / 3.5);
+    if (k <= 0) return;
+    const g = x.createLinearGradient(0, 0, 0, LH);
+    g.addColorStop(0, `rgba(40,60,130,${0.55 * k})`); g.addColorStop(0.6, `rgba(230,120,110,${0.55 * k})`); g.addColorStop(1, `rgba(255,190,120,${0.8 * k})`);
+    x.fillStyle = g; x.fillRect(0, 0, LW, LH);
+    const sunY = LH * (1.05 - 0.22 * k);
+    x.save(); x.shadowColor = '#ffd28a'; x.shadowBlur = 120; x.fillStyle = `rgba(255,226,166,${k})`;
+    x.beginPath(); x.arc(LW * 0.8, sunY, 90, 0, 7); x.fill(); x.restore();
   }
 
   function bird(run, now) {
@@ -471,10 +543,16 @@ export function createRenderer(canvas, hooks = {}) {
     if (run.mode === 'falling' || run.mode === 'down' || prevMode === 'down') dh = target;
     else dh += (target - dh) * Math.min(1, dt * 24);
     prevMode = run.mode;
+    if (run.h !== lastH) { if (run.h > lastH) grabT = now; lastH = run.h; }
+    if (run.mode === 'won') { if (wonAt === null) wonAt = now; } else wonAt = null;
+    const T = wonAt === null ? 0 : (now - wonAt) / 1000;
+    const zk = clamp((T - 2) / 3.2);
+    zoom = 1 - 0.55 * zk * zk * (3 - 2 * zk);
     const f = clamp(dh / TOP);
 
     x.setTransform(s * dpr, 0, 0, s * dpr, 0, 0);
     sky(f, now);
+    if (wonAt !== null) dawn(now);
     farGround(f);
     cloudsBehind();
 
@@ -485,19 +563,20 @@ export function createRenderer(canvas, hooks = {}) {
     const targetSway = ev && ev.type === 'gust' ? (ev.side === 'L' ? 1 : -1) * 0.025 : Math.sin(now / 1800) * 0.004 * f;
     sway += (targetSway - sway) * Math.min(1, dt * 4);
     x.translate(cx, LH); x.rotate(sway); x.translate(-cx, -LH);
+    if (zoom < 1) { const py = sy(TOP + OFF); x.translate(cx, py); x.scale(zoom, zoom); x.translate(-cx, -py); }
 
     nearGround();
     tower(run, now);
     recordLine(st.record);
     holds(run, now);
     warnings(run, now);
-    climber(run, now);
+    if (wonAt !== null) finale(now); else climber(run, now);
     bird(run, now);
     particles(dt);
     x.restore();
 
     cloudsFront();
-    weather(run, now, dt, f);
+    if (wonAt === null || T < 1.2) weather(run, now, dt, f);
     vignette(st.adren, now);
   }
 

@@ -124,7 +124,8 @@ the way to the ground. Things go wrong even when you do everything right
 (SLIP → ↑, rusty rung breaks → ↓, gusts and birds → lean away). The tower
 is the same every attempt, so it can be learned. It has five sections, a
 practice mode, a safe mode (a mistake only costs 5 m, with its own record),
-and saves your record height and best time. A progress bar shows how far up you are.
+and saves your record height and best time. A progress bar shows how far up you are,
+every encounter is signalled ahead, and reaching the top plays a short sunrise cutscene.
 
 Open `/mast/` (e.g. `https://mauricestuder.github.io/wakeup/mast/`).
 Touch buttons show up on phones. `node mast/tools/verify.mjs` checks that
