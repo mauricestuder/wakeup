@@ -23,7 +23,7 @@ const clock = () => performance.now() - pausedTotal;
 const renderer = createRenderer($('game'), { thunder: () => screen === 'play' && sfx.thunder() });
 
 // ---------------------------------------------------------------- screens
-const SCREENS = ['menu', 'howto', 'practice', 'settings', 'pause', 'dead', 'win'];
+const SCREENS = ['menu', 'howto', 'practice', 'settings', 'layout', 'pause', 'dead', 'win'];
 function show(name) {
   screen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
@@ -38,7 +38,60 @@ function show(name) {
 function updatePads() {
   const t = save.settings.touch;
   const want = t === 'on' || (t === 'auto' && matchMedia('(pointer: coarse)').matches);
-  $('pads').classList.toggle('hidden', !(want && screen === 'play' && !cineAt));
+  $('pads').classList.toggle('hidden', !((want && screen === 'play' && !cineAt) || screen === 'layout'));
+  $('pads').classList.toggle('editing', screen === 'layout');
+  applyLayout(screen === 'layout' && editLay ? editLay : undefined);
+}
+
+// ---------------------------------------------------------------- custom button layout
+const PADS = ['L', 'R', 'U', 'D'];
+const padEl = (k) => document.querySelector(`#pads [data-pad="${k}"]`);
+function applyLayout(lay = save.settings.layout) {
+  const pads = $('pads');
+  pads.classList.toggle('custom', !!lay);
+  if (!lay) { for (const k of PADS) padEl(k).style.cssText = ''; return; }
+  pads.style.setProperty('--ps', lay.size);
+  for (const k of PADS) { const el = padEl(k); el.style.setProperty('--x', lay[k][0] * 100 + '%'); el.style.setProperty('--y', lay[k][1] * 100 + '%'); }
+}
+// where the default layout puts each button right now, so editing starts from what you know
+function defaultLayout() {
+  const pads = $('pads'), was = pads.classList.contains('custom');
+  pads.classList.remove('custom');
+  const lay = { size: 1 };
+  for (const k of PADS) {
+    const el = padEl(k); el.style.cssText = '';
+    const r = (el.querySelector('.ring') || el).getBoundingClientRect();
+    lay[k] = [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight];
+  }
+  pads.classList.toggle('custom', was);
+  return lay;
+}
+let editLay = null;
+function openLayout() {
+  show('layout'); // shows the pads first so the default positions can be measured
+  editLay = save.settings.layout ? structuredClone(save.settings.layout) : defaultLayout();
+  $('lSize').value = editLay.size;
+  applyLayout(editLay);
+}
+$('sLayout').onclick = openLayout;
+$('lSize').oninput = (e) => { editLay.size = +e.target.value; applyLayout(editLay); };
+$('lReset').onclick = () => { save.settings.layout = null; applyLayout(null); editLay = defaultLayout(); $('lSize').value = 1; applyLayout(editLay); };
+$('lDone').onclick = () => { save.settings.layout = editLay; storage.store(save); editLay = null; show('settings'); };
+for (const k of PADS) {
+  const el = padEl(k);
+  el.addEventListener('pointerdown', (e) => {
+    if (screen !== 'layout') return;
+    el.setPointerCapture(e.pointerId); el.classList.add('dragging');
+    const move = (ev) => {
+      const half = el.offsetWidth * editLay.size / 2 + 4; // keep the whole button on screen
+      const cl = (v, max) => Math.min(max - half, Math.max(half, v)) / max;
+      editLay[k] = [cl(ev.clientX, innerWidth), cl(ev.clientY, innerHeight)];
+      applyLayout(editLay);
+    };
+    move(e);
+    const up = () => { el.classList.remove('dragging'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
 }
 
 const fmtTime = (ms) => (ms / 1000).toFixed(1) + ' s';
