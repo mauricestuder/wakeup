@@ -128,7 +128,7 @@ and saves your record height and best time. A progress bar shows how far up you 
 every encounter is signalled ahead, and reaching the top plays a short sunrise cutscene.
 
 Open `/mast/` (e.g. `https://mauricestuder.github.io/wakeup/mast/`).
-Touch buttons show up on phones. `node mast/tools/verify.mjs` checks that
+Touch buttons show up on phones, and Settings → Edit button layout lets you drag and resize them. `node mast/tools/verify.mjs` checks that
 the tower can be climbed and that every event can kill you.
 
 The side view is real 3D (Three.js, bundled in `mast/vendor/` so it works offline),
