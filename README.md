@@ -118,6 +118,9 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 
 ## Mast (game in `mast/`)
 
+> **Mast now has its own repository: [mauricestuder/mast](https://github.com/mauricestuder/mast)** — play it at https://mauricestuder.github.io/mast/.
+> New work happens there; the copy below stays so the old link keeps working.
+
 A hard climbing game (3D side view or first person, switch with V or 👁): climb a 600 m radio tower by pressing ← / →
 for the green hold. There's no speed limit, and one wrong press drops you all
 the way to the ground. Things go wrong even when you do everything right
