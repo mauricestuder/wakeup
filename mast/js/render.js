@@ -4,6 +4,8 @@ import { grip } from './grip.js';
 import { TOP, ZONES, zoneAt } from './course.js';
 import { fallHeight } from './game.js';
 import { createFirstPerson } from './fp.js';
+import { createSide3D } from './side3d.js';
+import { createRig } from './rig.js';
 
 export const RUNG = 45;   // pixels per metre (one hold per metre)
 const OFF = 2;            // hold i sits at i + OFF metres, so you start on the ladder
@@ -24,7 +26,23 @@ const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v,
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export function createRenderer(canvas, hooks = {}) {
-  const x = canvas.getContext('2d');
+  const front = canvas.getContext('2d');
+  let x = front;
+  // 3D side view: a WebGL layer between a 2D background (sky, far ground, clouds)
+  // and the 2D foreground (warnings, particles, weather). Falls back to plain 2D.
+  const backCanvas = document.createElement('canvas'), glCanvas = document.createElement('canvas');
+  for (const c of [backCanvas, glCanvas]) { c.setAttribute('aria-hidden', 'true'); canvas.before(c); }
+  const back = backCanvas.getContext('2d');
+  const flat = new URLSearchParams(location.search).has('flat'); // ?flat forces the old 2D drawing
+  const g3 = flat ? null : createSide3D(glCanvas, { RUNG, OFF, TOP, HW, LAD, HOLDX });
+  if (!g3) { backCanvas.remove(); glCanvas.remove(); }
+  const rig = createRig(); rig.setUnit(RUNG);
+  let use3d = false;
+  // safety net: if the 3D view is too slow on this device, fall back to 2D for this session
+  const force3d = new URLSearchParams(location.search).has('3d');
+  let slow3d = false, perfT = 0, perfN = 0;
+  const DEPTH = { '#3d6b8a': 0.72, '#2c5068': 0.76 }; // z of each climber part (m): backpack sticks out towards us
+  const depthOf = (c) => DEPTH[c] ?? 0.42;
   let LW = 1600, LH = 900, s = 1, dpr = 1, cx = 700, anchorY = 560;
   let dh = 0;                  // displayed height (smoothed)
   let shake = 0, flash = 0, nextBolt = 0, sway = 0;
@@ -39,8 +57,11 @@ export function createRenderer(canvas, hooks = {}) {
     const W = window.innerWidth, H = window.innerHeight;
     s = Math.min(H / 900, W / 720);
     LW = W / s; LH = H / s;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    for (const c of g3 ? [canvas, backCanvas, glCanvas] : [canvas]) {
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      c.style.width = W + 'px'; c.style.height = H + 'px';
+    }
+    if (g3) g3.resize(canvas.width, canvas.height);
     cx = LW > 1150 ? LW * 0.42 : LW / 2;
     anchorY = LH * (LH > LW * 1.2 ? 0.57 : 0.6); // portrait: leave room for touch buttons
   }
@@ -330,6 +351,7 @@ export function createRenderer(canvas, hooks = {}) {
     if (run.mode === 'falling') rot = run.safe ? Math.sin((now - run.fall.t0) / 45) * 0.12 : (now - run.fall.t0) / 260;
     const side = run.lastSide === 'L' ? -1 : 1;
 
+    const X0 = x; if (use3d) x = rig;
     x.save();
     x.translate(cx + lean + jit, handsY);
     if (run.mode === 'falling') { x.translate(0, 90); x.rotate(rot); x.translate(0, -90); }
@@ -376,6 +398,7 @@ export function createRenderer(canvas, hooks = {}) {
     x.fillStyle = '#14101a'; x.beginPath(); x.arc(0, sh - 18, 16, 0, 7); x.fill();
     x.fillStyle = '#ff8a1f'; x.beginPath(); x.arc(0, sh - 21, 17, Math.PI, 0); x.fill(); x.fillRect(-19, sh - 22, 38, 4);
     x.restore();
+    x = X0;
 
     if (slipping) {
       x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 3;
@@ -412,6 +435,7 @@ export function createRenderer(canvas, hooks = {}) {
 
   // A standing / pulling-up climber seen from behind. feetY = where the feet are, up = 0..1 how straight.
   function figure(fx, feetY, up, now, pose, k) {
+    const X0 = x; if (use3d) x = rig;
     x.save(); x.translate(fx, feetY);
     x.strokeStyle = '#14101a'; x.fillStyle = '#14101a'; x.lineCap = 'round'; x.lineJoin = 'round';
     const hip = -150 * up, sh = hip - 78;
@@ -432,6 +456,7 @@ export function createRenderer(canvas, hooks = {}) {
     x.fillStyle = '#14101a'; x.beginPath(); x.arc(0, sh - 18, 16, 0, 7); x.fill();
     x.fillStyle = '#ff8a1f'; x.beginPath(); x.arc(0, sh - 21, 17, Math.PI, 0); x.fill(); x.fillRect(-19, sh - 22, 38, 4);
     x.restore();
+    x = X0;
   }
 
   // sunrise behind the tower while the camera pulls back
@@ -537,10 +562,20 @@ export function createRenderer(canvas, hooks = {}) {
 
     const first = st.view === 'fp' && wonAt === null; // the finishing cutscene always plays in side view
 
+    use3d = !!g3 && !first && !slow3d;
+    if (use3d && !force3d && dt > 0 && dt < 0.5 && perfN < 150) {
+      perfT += dt; perfN++;
+      if (perfN === 150 && perfT / perfN > 0.04) { slow3d = true; use3d = false; } // under ~25 fps
+    }
+    if (g3) { glCanvas.style.visibility = use3d ? 'visible' : 'hidden'; backCanvas.style.visibility = use3d ? 'visible' : 'hidden'; }
+
+    // background: on its own layer behind the 3D mast, or straight onto the one canvas
+    x = use3d ? back : front;
     x.setTransform(s * dpr, 0, 0, s * dpr, 0, 0);
     sky(f, now);
     if (wonAt !== null) dawn(now);
     if (!first) { farGround(f); cloudsBehind(); }
+    if (use3d) { x = front; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, canvas.width, canvas.height); x.setTransform(s * dpr, 0, 0, s * dpr, 0, 0); }
 
     x.save();
     if (shake > 0 && st.shake) x.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
@@ -559,12 +594,26 @@ export function createRenderer(canvas, hooks = {}) {
     x.translate(cx, LH); x.rotate(sway); x.translate(-cx, -LH);
     if (zoom < 1) { const py = sy(TOP + OFF); x.translate(cx, py); x.scale(zoom, zoom); x.translate(-cx, -py); }
 
-    nearGround();
-    tower(run, now);
-    recordLine(st.record);
-    holds(run, now);
-    warnings(run, now);
-    if (wonAt !== null) finale(now); else climber(run, now);
+    if (use3d) {
+      const M = x.getTransform(), inv = M.inverse();
+      const plane = (X, Y) => { const p = M.transformPoint(new DOMPoint(cx + X * RUNG, sy(Y))); return [p.x, p.y]; };
+      // climber: the same drawing code, recorded as 3D parts
+      rig.begin((lx, ly) => [(lx - cx) / RUNG, dh + OFF - (ly - anchorY) / RUNG], depthOf);
+      if (wonAt !== null) finale(now); else climber(run, now);
+      g3.frame({ plane, f, now, flash, holds: holdList(run), shapes: rig.shapes() });
+      const proj = (X, Y, Z) => { const p = g3.project(X, Y, Z); if (!p) return null; const q = inv.transformPoint(new DOMPoint(p[0], p[1])); return [q.x, q.y]; };
+      lights3d(now, proj);
+      recordLine(st.record);
+      holdRings(run, now, proj);
+      warnings(run, now);
+    } else {
+      nearGround();
+      tower(run, now);
+      recordLine(st.record);
+      holds(run, now);
+      warnings(run, now);
+      if (wonAt !== null) finale(now); else climber(run, now);
+    }
     bird(run, now);
     particles(dt);
     x.restore();
@@ -572,6 +621,58 @@ export function createRenderer(canvas, hooks = {}) {
     cloudsFront();
     if (wonAt === null || T < 1.2) weather(run, now, dt, f);
     vignette(st.adren, now);
+  }
+
+  // ---------- 3D helpers (2D bits drawn on top of the 3D mast) ----------
+  function holdList(run) {
+    const out = [];
+    if (run.mode === 'falling' || run.mode === 'down' || wonAt !== null) return out;
+    const c = run.course;
+    let look = ZONES[zoneAt(run.h)].look;
+    if (flash > 0.3) look += 4;
+    for (let k = look; k >= 1; k--) {
+      const i = run.h + k;
+      if (i > TOP) continue;
+      const e = c.events[i] && !run.done.has(i) ? c.events[i].type : null;
+      out.push({ i, X: (c.sides[i] === 'L' ? -1 : 1) * HOLDX / RUNG, Y: i + OFF, kind: e === 'rust' ? 'rust' : e === 'slip' ? 'ice' : 'steel',
+        next: k === 1 && run.mode === 'climb', alpha: k === 1 ? 1 : clamp(1.05 - k * 0.13, 0.25) });
+    }
+    return out;
+  }
+
+  // pulsing ring around the hold you need next, so it still pops at a glance
+  function holdRings(run, now, proj) {
+    for (const h of holdList(run)) {
+      if (!h.next) continue;
+      const p = proj(h.X, h.Y, 0.32);
+      if (!p) continue;
+      const k = 0.5 + 0.5 * Math.sin(now / 110), w = 66, hh = 36;
+      x.save();
+      x.strokeStyle = `rgba(125,255,176,${h.kind === 'steel' ? 0.45 + k * 0.5 : 1})`; x.lineWidth = h.kind === 'steel' ? 2.5 : 3.5;
+      x.shadowColor = '#7dffb0'; x.shadowBlur = 10 + k * 10;
+      x.beginPath(); x.roundRect(p[0] - w / 2, p[1] - hh / 2, w, hh, hh / 2); x.stroke();
+      x.restore();
+    }
+  }
+
+  // glow + labels for the aviation lights (the lamps themselves are 3D)
+  function lights3d(now, proj) {
+    const blink = (now % 1500) < 900;
+    if (!blink) return;
+    for (let m = 50; m <= TOP; m += 50) {
+      const y = sy(m + OFF);
+      if (y < -200 / zoom || y > LH + 200 / zoom) continue;
+      x.save(); x.fillStyle = 'rgba(255,60,40,.9)'; x.shadowColor = '#ff2020'; x.shadowBlur = 30;
+      for (const [lx, lz] of g3.legs) {
+        const p = proj(lx, m + OFF, lz + (lz === 0 ? 0.25 : -0.25));
+        if (p) { x.beginPath(); x.arc(p[0], p[1], lz === 0 ? 6 : 4, 0, 7); x.fill(); }
+      }
+      x.restore();
+      const p = proj(HW / RUNG, m + OFF, 0);
+      if (p) { x.fillStyle = 'rgba(255,255,255,.4)'; x.font = 'bold 16px system-ui, sans-serif'; x.textAlign = 'left'; x.fillText(m + ' m', p[0] + 18, p[1] + 5); }
+    }
+    const b = proj(0, g3.YT + 8.6, g3.ZC);
+    if (b) { x.save(); x.fillStyle = 'rgba(255,70,50,.9)'; x.shadowColor = '#ff2020'; x.shadowBlur = 50; x.beginPath(); x.arc(b[0], b[1], 8, 0, 7); x.fill(); x.restore(); }
   }
 
   resize();
