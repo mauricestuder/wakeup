@@ -1,6 +1,7 @@
 // First-person view: you hang on the ladder and look up the mast.
 // A tiny hand-made 3D renderer on Canvas 2D (no library, so the game still works offline).
 // World units are metres: X across the ladder, Y up (hold i sits at i + OFF), Z away from you.
+import { grip } from './grip.js';
 import { TOP, ZONES, zoneAt } from './course.js';
 
 const OFF = 2;
@@ -204,50 +205,17 @@ export function createFirstPerson(x) {
       const rusty = live && c.events[i] && c.events[i].type === 'rust' && !run.done.has(i);
       const slick = live && c.events[i] && c.events[i].type === 'slip' && !run.done.has(i);
       const next = k === 1 && run.mode === 'climb';
-      const p = project(X, y, -0.06);
-      if (!p) continue;
-      const sc = f / p[2]; // pixels per metre at this hold
+      const hw = 0.13, z0 = -0.16; // front face of the grip
+      const q = project(X, y, z0), qa = project(X - hw, y, z0), qb = project(X + hw, y, z0);
+      if (!q || !qa || !qb) continue;
+      const kind = rusty ? 'rust' : slick ? 'ice' : 'steel';
       x.save();
       x.globalAlpha = k <= 1 ? 1 : clamp(1.05 - k * 0.13, 0.25);
-      let col = '#f2ece0', glow = '#ffffff', blur = 10;
-      if (rusty) { col = '#8a4422'; glow = '#ff7a2a'; blur = next ? 26 : 8; }
-      else if (slick) { col = '#5cc8ff'; glow = '#9fe4ff'; blur = next ? 28 : 14 + Math.sin(now / 160 + i) * 4; }
-      else if (next) { col = '#7dffb0'; glow = '#7dffb0'; blur = 30 + Math.sin(now / 90) * 6; }
-      // a chunky peg: underside (we look up at it) then the front face
-      const hw = 0.11, hh = 0.045, dz = 0.1;
-      x.shadowColor = glow; x.shadowBlur = blur;
-      x.fillStyle = col;
-      quad([[X - hw, y - hh, -0.06 - dz], [X + hw, y - hh, -0.06 - dz], [X + hw, y - hh, 0], [X - hw, y - hh, 0]]);
-      x.shadowBlur = 0;
-      x.fillStyle = 'rgba(0,0,0,.25)';
-      quad([[X - hw, y - hh, -0.06 - dz], [X + hw, y - hh, -0.06 - dz], [X + hw, y - hh, 0], [X - hw, y - hh, 0]]);
-      x.fillStyle = col; x.shadowColor = glow; x.shadowBlur = blur;
-      quad([[X - hw, y + hh, -0.06 - dz], [X + hw, y + hh, -0.06 - dz], [X + hw, y - hh, -0.06 - dz], [X - hw, y - hh, -0.06 - dz]]);
-      x.shadowBlur = 0;
-      const q = project(X, y, -0.06 - dz);
-      if (q && rusty) {
-        const u = f / q[2] * 0.01;
-        x.strokeStyle = '#ff9a4a'; x.lineWidth = Math.max(1.5, u * 2);
-        x.beginPath(); x.moveTo(q[0] - 8 * u, q[1] - 5 * u); x.lineTo(q[0] - 2 * u, q[1] + 3 * u); x.lineTo(q[0] + 6 * u, q[1] - 2 * u); x.stroke();
-      }
-      if (q && slick) {
-        const u = f / q[2] * 0.01;
-        x.fillStyle = 'rgba(255,255,255,.85)';
-        x.beginPath(); x.roundRect(q[0] - 9 * u, q[1] - 3 * u, 12 * u, 2.5 * u, u); x.fill();
-        x.fillStyle = '#8fdcff';
-        for (let d = 0; d < 3; d++) {
-          const t = ((now / 700 + d / 3 + i * 0.37) % 1);
-          x.save(); x.globalAlpha *= 1 - t;
-          x.beginPath(); x.ellipse(q[0] + (d - 1) * 7 * u, q[1] + 6 * u + t * 22 * u, 1.8 * u, 2.8 * u, 0, 0, 7); x.fill();
-          x.restore();
-        }
-      }
-      if (q && next && (rusty || slick)) {
-        const u = f / q[2] * 0.01;
-        x.strokeStyle = '#7dffb0'; x.lineWidth = Math.max(2, u * 2.2);
-        x.beginPath(); x.roundRect(q[0] - 16 * u, q[1] - 7 * u, 32 * u, 14 * u, 6 * u); x.stroke();
-      }
-      void sc;
+      // bracket back to the rail, and the underside of the grip (we look up at it)
+      x.strokeStyle = rusty ? '#5a2a12' : '#2f363e';
+      line([side * LAD, y, 0], [X - side * hw * 0.8, y, 0], 0.035);
+      for (const e of [-1, 1]) line([X + e * hw * 0.8, y, 0], [X + e * hw * 0.8, y, z0], 0.032);
+      grip(x, { cx: q[0], cy: q[1], w: Math.abs(qb[0] - qa[0]), h: Math.abs(qb[0] - qa[0]) * 0.34, side, kind, next, now, i });
       x.restore();
     }
   }
