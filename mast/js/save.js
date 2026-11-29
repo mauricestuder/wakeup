@@ -2,7 +2,7 @@ const KEY = 'mast-save-v1';
 
 const DEFAULTS = {
   best: 0, bestTime: 0, attempts: 0, safeBest: 0, safeBestTime: 0, safeWins: 0, falls: 0, holds: 0, reached: 0, wins: 0,
-  settings: { volume: 0.8, shake: true, touch: 'auto' },
+  settings: { volume: 0.8, shake: true, touch: 'auto', view: 'side' },
 };
 
 export function load() {

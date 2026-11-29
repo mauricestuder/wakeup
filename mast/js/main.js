@@ -69,7 +69,19 @@ function fillSettings() {
   $('sVol').value = save.settings.volume;
   $('sShake').checked = save.settings.shake;
   $('sTouch').value = save.settings.touch;
+  $('sView').value = save.settings.view;
 }
+function setView(v) {
+  save.settings.view = v === 'fp' ? 'fp' : 'side';
+  storage.store(save);
+  $('mView').textContent = '👁 ' + (save.settings.view === 'fp' ? 'FIRST PERSON' : 'SIDE VIEW');
+  $('sView').value = save.settings.view;
+}
+const toggleView = () => setView(save.settings.view === 'fp' ? 'side' : 'fp');
+setView(save.settings.view);
+$('sView').onchange = (e) => setView(e.target.value);
+$('mView').onclick = () => { sfx.unlock(); toggleView(); };
+$('viewBtn').addEventListener('click', (e) => { e.currentTarget.blur(); toggleView(); });
 $('sVol').oninput = (e) => { save.settings.volume = +e.target.value; sfx.setVolume(save.settings.volume); storage.store(save); };
 $('sShake').onchange = (e) => { save.settings.shake = e.target.checked; storage.store(save); };
 $('sTouch').onchange = (e) => { save.settings.touch = e.target.value; storage.store(save); updatePads(); };
@@ -269,6 +281,7 @@ initInput((k, t) => {
 }, (cmd) => {
   if (cmd === 'pause') { if (screen === 'play') pause(); else if (screen === 'pause') { unpause(); show('play'); } }
   if (cmd === 'restart' && (screen === 'play' || screen === 'dead' || screen === 'win' || screen === 'pause')) { unpause(); again(); }
+  if (cmd === 'view') { toggleView(); return; }
   if (cmd === 'enter' && cineAt) { endCine(); return; }
   if (cmd === 'enter') { sfx.unlock(); if (screen === 'menu') start(0, 'climb'); else if (screen === 'dead' || screen === 'win') again(); }
 });
@@ -293,7 +306,7 @@ function frame(t) {
   if (cineAt && now - cineAt > CINE_MS) endCine();
 
   const adren = adrenaline();
-  renderer.draw(run, screen === 'pause' ? pausedAt - pausedTotal : now, screen === 'pause' ? 0 : dt, { record: recordAtStart, adren, shake: save.settings.shake });
+  renderer.draw(run, screen === 'pause' ? pausedAt - pausedTotal : now, screen === 'pause' ? 0 : dt, { record: recordAtStart, adren, shake: save.settings.shake, view: save.settings.view });
   sfx.wind(run.h / TOP, run.mode === 'event' && run.ev.type === 'gust');
 
   if (screen === 'play' && adren > 0.15 && run.mode !== 'falling' && now > nextBeat) {

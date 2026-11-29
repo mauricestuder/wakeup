@@ -2,6 +2,7 @@
 // at least 900 tall and 720 wide, and the canvas is scaled to fit any screen.
 import { TOP, ZONES, zoneAt } from './course.js';
 import { fallHeight } from './game.js';
+import { createFirstPerson } from './fp.js';
 
 export const RUNG = 45;   // pixels per metre (one hold per metre)
 const OFF = 2;            // hold i sits at i + OFF metres, so you start on the ladder
@@ -30,6 +31,7 @@ export function createRenderer(canvas, hooks = {}) {
   let prevMode = 'climb';
   let lastH = 0, grabT = -1e9;  // climbing animation: when the last hold was grabbed
   let wonAt = null, zoom = 1;    // finishing cutscene
+  const fp = createFirstPerson(x);
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -519,9 +521,9 @@ export function createRenderer(canvas, hooks = {}) {
     }
   }
 
-  function particles(dt) {
+  function particles(dt, show = true) {
     parts = parts.filter((p) => (p.t += dt) < p.life);
-    for (const p of parts) {
+    if (show) for (const p of parts) {
       p.x += p.vx * dt; p.m += p.vm * dt; p.vm -= 14 * dt;
       x.globalAlpha = 1 - p.t / p.life; x.fillStyle = p.color; x.fillRect(p.x, sy(p.m), p.size, p.size);
     }
@@ -550,11 +552,12 @@ export function createRenderer(canvas, hooks = {}) {
     zoom = 1 - 0.55 * zk * zk * (3 - 2 * zk);
     const f = clamp(dh / TOP);
 
+    const first = st.view === 'fp' && wonAt === null; // the finishing cutscene always plays in side view
+
     x.setTransform(s * dpr, 0, 0, s * dpr, 0, 0);
     sky(f, now);
     if (wonAt !== null) dawn(now);
-    farGround(f);
-    cloudsBehind();
+    if (!first) { farGround(f); cloudsBehind(); }
 
     x.save();
     if (shake > 0 && st.shake) x.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
@@ -562,6 +565,14 @@ export function createRenderer(canvas, hooks = {}) {
     const ev = run.mode === 'event' ? run.ev : null;
     const targetSway = ev && ev.type === 'gust' ? (ev.side === 'L' ? 1 : -1) * 0.025 : Math.sin(now / 1800) * 0.004 * f;
     sway += (targetSway - sway) * Math.min(1, dt * 4);
+    if (first) {
+      particles(dt, false);
+      fp.draw(run, now, st, { LW, LH, dt, dh, grabT, flash, sway, parts, flyby, cxSide: cx, rung: RUNG });
+      x.restore();
+      weather(run, now, dt, f);
+      vignette(st.adren, now);
+      return;
+    }
     x.translate(cx, LH); x.rotate(sway); x.translate(-cx, -LH);
     if (zoom < 1) { const py = sy(TOP + OFF); x.translate(cx, py); x.scale(zoom, zoom); x.translate(-cx, -py); }
 
