@@ -12,6 +12,7 @@ export function initInput(onKey, onCmd) {
     if (e.code === 'Escape' || e.code === 'KeyP') onCmd('pause');
     else if (e.code === 'KeyR') onCmd('restart');
     else if (e.code === 'Enter') onCmd('enter');
+    else if (e.code === 'KeyV') onCmd('view');
   });
 
   // Touch: each on-screen pad is its own button so several fingers work at once.

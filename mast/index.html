@@ -35,7 +35,8 @@
     #stats div small { display: block; font-size: 11px; opacity: .75; }
     #stats div b { font-size: 26px; font-weight: 900; }
     #hps b { color: var(--green); }
-    #pauseBtn { pointer-events: auto; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 18px; }
+    #pauseBtn, #viewBtn { pointer-events: auto; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 18px; }
+    #viewBtn { font-size: 20px; }
     /* progress bar: top centre, full width on narrow screens */
     #prog { position: absolute; left: 50%; transform: translateX(-50%); top: max(22px, env(safe-area-inset-top)); width: min(34vw, 460px); display: flex; align-items: center; gap: 10px; }
     #prog small { font-size: 11px; opacity: .75; }
@@ -104,7 +105,8 @@
     @media (max-width: 620px) {
       #stats { flex-direction: column; align-items: flex-end; gap: 6px; }
       #stats div b { font-size: 20px; }
-      #pauseBtn { order: -1; }
+      #pauseBtn { order: -2; }
+      #viewBtn { order: -1; }
       #alt b { font-size: 44px; }
       #prog { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); width: auto; transform: none; top: max(12px, env(safe-area-inset-top)); }
       #alt, #stats { top: calc(max(12px, env(safe-area-inset-top)) + 30px); }
@@ -188,6 +190,7 @@
       <div><small id="attL">ATTEMPT</small><b id="attV">1</b></div>
       <div id="hps"><small>HOLDS / SEC</small><b id="hpsV">0</b></div>
       <div><small>TIME</small><b id="timeV">0.0</b></div>
+      <button id="viewBtn" aria-label="Switch camera" title="Switch camera (V)">👁</button>
       <button id="pauseBtn" aria-label="Pause">❚❚</button>
     </div>
     <div id="prog"><small>0</small><div class="track" id="progTrack"><i id="barFill"></i><em id="barRec"></em></div><small>600</small><span id="progPct">0%</span></div>
@@ -210,7 +213,7 @@
       <button class="btn main" data-go="climb">CLIMB</button>
       <button class="btn" data-go="safe">SAFE MODE<small class="note">A MISTAKE ONLY COSTS 5 M</small></button>
       <div class="row"><button class="btn" data-go="practice">PRACTICE</button><button class="btn" data-go="howto">HOW TO</button></div>
-      <button class="btn" data-go="settings">SETTINGS</button>
+      <div class="row"><button class="btn" id="mView">👁 SIDE VIEW</button><button class="btn" data-go="settings">SETTINGS</button></div>
       <div class="statline"><div>RECORD<b id="mRec">0 m</b></div><div>SAFE<b id="mSafe">0 m</b></div><div>BEST TIME<b id="mTime">—</b></div><div>ATTEMPTS<b id="mAtt">0</b></div></div>
     </div>
   </section>
@@ -234,6 +237,7 @@
         <li><b>Every encounter shows up before you reach it:</b> blue dripping holds slip, brown holds break, wind swirls on the side mean a gust is coming from there, a bird sitting on the tower will fly at you from its side.</li>
         <li>The tower is the same every time. Learn it.</li>
         <li>Keyboard: <kbd>A</kbd>/<kbd>D</kbd> work too, <kbd>W</kbd>/<kbd>Space</kbd> = ↑, <kbd>S</kbd> = ↓, <kbd>R</kbd> restart, <kbd>Esc</kbd> pause.</li>
+        <li><b>Camera:</b> press <kbd>V</kbd> or tap 👁 to switch between side view and first person (your hands on the ladder, looking up).</li>
       </ul>
       <button class="btn main" data-go="menu">GOT IT</button>
     </div>
@@ -253,6 +257,7 @@
       <h2>SETTINGS</h2>
       <label class="set">Volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
       <label class="set">Screen shake <input id="sShake" type="checkbox"></label>
+      <label class="set">Camera <select id="sView"><option value="side">Side view</option><option value="fp">First person</option></select></label>
       <label class="set">Touch buttons <select id="sTouch"><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label>
       <button class="btn" id="sReset">RESET PROGRESS</button>
       <button class="btn main" data-go="menu">DONE</button>

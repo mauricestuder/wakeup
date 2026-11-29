@@ -118,7 +118,7 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 
 ## Mast (game in `mast/`)
 
-A hard side-view climbing game: climb a 600 m radio tower by pressing ← / →
+A hard climbing game (side view or first person, switch with V or 👁): climb a 600 m radio tower by pressing ← / →
 for the glowing hold. There's no speed limit, and one wrong press drops you all
 the way to the ground. Things go wrong even when you do everything right
 (SLIP → ↑, rusty rung breaks → ↓, gusts and birds → lean away). The tower
