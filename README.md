@@ -121,3 +121,24 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 Mast has moved to its own repository: **[mauricestuder/mast](https://github.com/mauricestuder/mast)** —
 play it at https://mauricestuder.github.io/mast/. The old address (`/wakeup/mast/`) now forwards there,
 and its service worker removes itself so installed copies pick up the new site.
+
+## Late Brake
+
+A semi-realistic 3D circuit racer in `race/` (Three.js, no build step, works offline once loaded).
+Play it at https://mauricestuder.github.io/wakeup/race/
+
+- **3 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
+  Red Canyon (fast desert circuit at sunset).
+- **5 AI rivals** that drive with the same physics as you (Easy / Medium / Hard), 1–5 laps,
+  best lap and best race time saved per track.
+- **Handling:** tyre grip that peaks and falls away, weight transfer, friction circle,
+  6-speed automatic, rear-wheel drive. ABS, traction control and stability/steering help can be
+  switched off in Settings.
+- **Controls:** W/S or ↑/↓ gas/brake (hold brake when stopped to reverse), A/D or ←/→ steer,
+  Space handbrake, R back on track, Esc pause. Gamepads work. On phones: drag on the left half
+  to steer (or switch to buttons in Settings), GAS and BRAKE on the right.
+
+Code: `js/trackgen.js` (tracks from straights/arcs, closes the loop), `js/car.js` (physics),
+`js/ai.js` (racing line, braking points), `js/race.js` (laps, positions), `js/world.js` (3D scenery),
+`js/main.js` (menus, camera, HUD). The physics/AI/race files are plain JS, so a whole race can be
+simulated in Node for testing.
