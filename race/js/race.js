@@ -8,7 +8,7 @@ export const SKILL = { easy: 0.78, medium: 0.88, hard: 0.965 };
 export const DT = 1 / 240;
 
 export class Race {
-  // opts: { laps, difficulty, assists, playerAuto (AI drives the player too) }
+  // opts: { laps, difficulty, playerAuto (AI drives the player too) }
   constructor(track, opts) {
     this.track = track;
     this.laps = opts.laps;
@@ -28,7 +28,7 @@ export class Race {
     const N = 6;
     for (let k = 0; k < N; k++) {
       const isPlayer = k === N - 1; // player starts at the back
-      const car = new Car(track, { assists: isPlayer ? opts.assists : { abs: true, tc: true, steer: true } });
+      const car = new Car(track);
       const row = Math.floor(k / 2), col = k % 2;
       const s = track.length - 12 - row * 9 - col * 4.5;
       car.place(s, col ? 2.8 : -2.8);
@@ -69,7 +69,7 @@ export class Race {
     for (let k = 0; k < this.cars.length; k++) {
       const car = this.cars[k], ai = this.drivers[k];
       if (!car.isPlayer || this.playerAuto || car.finished) {
-        ai.update(dt, this.cars, this.time);
+        ai.update(dt, this.cars, this.time, racing);
         if (car.finished) car.input.throttle *= 0.5; // cool-down lap
       }
       car.step(dt, this.track.def.grip, !racing);

@@ -124,19 +124,20 @@ and its service worker removes itself so installed copies pick up the new site.
 
 ## Late Brake
 
-A semi-realistic 3D circuit racer in `race/` (Three.js, no build step, works offline once loaded).
+A playful 3D arcade racer with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
 Play it at https://mauricestuder.github.io/wakeup/race/
 
 - **3 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
   Red Canyon (fast desert circuit at sunset).
-- **5 AI rivals** that drive with the same physics as you (Easy / Medium / Hard), 1–5 laps,
+- **5 AI rivals** that drive (and drift) with the same physics as you (Easy / Medium / Hard), 1–5 laps,
   best lap and best race time saved per track.
-- **Handling:** tyre grip that peaks and falls away, weight transfer, friction circle,
-  6-speed automatic, rear-wheel drive. ABS, traction control and stability/steering help can be
-  switched off in Settings.
+- **Handling:** arcade: quick acceleration, ~250 km/h, strong brakes, walls glance you off.
+  Hold **DRIFT** and steer to slide round a bend: steer in to tighten, out to widen, let go to grip.
+  Tyre smoke, dust and sparks; chunky cartoon cars that lean, squash and bounce.
 - **Controls:** W/S or ↑/↓ gas/brake (hold brake when stopped to reverse), A/D or ←/→ steer,
-  Space handbrake, R back on track, Esc pause. Gamepads work. On phones: drag on the left half
-  to steer (or switch to buttons in Settings), GAS and BRAKE on the right.
+  Space (or Shift) drift, R back on track, Esc pause. Gamepads work (B / shoulder buttons drift).
+  On phones: drag on the left half to steer (or switch to buttons in Settings); GAS, BRAKE and a
+  big DRIFT button (drift gives gas too) on the right.
 
 Code: `js/trackgen.js` (tracks from straights/arcs, closes the loop), `js/car.js` (physics),
 `js/ai.js` (racing line, braking points), `js/race.js` (laps, positions), `js/world.js` (3D scenery),
