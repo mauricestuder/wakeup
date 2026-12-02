@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Late Brake">
+  <meta name="theme-color" content="#0b0c10">
+  <meta name="description" content="Late Brake: a semi-realistic 3D circuit racer. Three tracks, five AI rivals. Plays in the browser on PC, iPad and iPhone.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Late Brake</title>
+  <style>
+    :root { --ink: #0b0c10; --panel: rgba(14,16,22,.86); --line: rgba(255,255,255,.12); --txt: #f3f4f7; --dim: #9aa0ad;
+      --acc: #ff4b2b; --acc2: #ffb02e; --good: #3ddc84; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: var(--ink); color: var(--txt); overflow: hidden; user-select: none; -webkit-user-select: none;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; touch-action: none; }
+    canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .it { font-style: italic; font-weight: 900; letter-spacing: .02em; text-transform: uppercase; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    /* ---------- screens */
+    .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(120% 90% at 70% 10%, rgba(255,75,43,.18), transparent 60%), linear-gradient(180deg, rgba(8,9,13,.55), rgba(8,9,13,.92)); z-index: 10; overflow-y: auto; }
+    .screen[hidden] { display: none; }
+    .screen > * { flex-shrink: 0; }
+    .screen { touch-action: pan-y; }
+    h1.logo { margin: 0; font-size: clamp(54px, 11vw, 132px); line-height: .9; text-align: center; }
+    h1.logo span { color: var(--acc); }
+    .tag { color: var(--dim); margin-top: -6px; text-align: center; }
+    h2 { margin: 0; font-size: clamp(26px, 4.5vw, 42px); }
+    .btn { background: var(--acc); border: 0; border-radius: 6px; padding: 14px 34px; font-size: 22px; transform: skewX(-10deg);
+      box-shadow: 0 6px 0 #a3230d; transition: transform .08s; }
+    .btn > * , .btn { display: inline-block; }
+    .btn:active { transform: skewX(-10deg) translateY(4px); box-shadow: 0 2px 0 #a3230d; }
+    .btn.ghost { background: rgba(255,255,255,.08); box-shadow: 0 6px 0 rgba(0,0,0,.5); border: 1px solid var(--line); }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: center; }
+    .keys { color: var(--dim); font-size: 14px; text-align: center; line-height: 1.6; max-width: 640px; }
+    kbd { background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 12px; color: var(--txt); }
+
+    /* track cards */
+    #trackCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(1100px, 100%); }
+    .card { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+    .card.sel { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(255,75,43,.25); }
+    .card canvas { width: 100%; aspect-ratio: 16/10; border-radius: 8px; background: rgba(0,0,0,.35); }
+    .card b { font-size: 22px; }
+    .card p { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.35; min-height: 2.7em; }
+    .card .rec { font-size: 13px; display: flex; justify-content: space-between; color: var(--acc2); }
+    .opts { display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: center; align-items: center; background: var(--panel); border: 1px solid var(--line);
+      border-radius: 12px; padding: 12px 18px; }
+    .opt { display: flex; align-items: center; gap: 10px; }
+    .opt > span { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+    .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .seg button { background: none; border: 0; padding: 8px 12px; font-weight: 700; }
+    .seg button.on { background: var(--acc); }
+    .swatches { display: flex; gap: 6px; }
+    .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); }
+    .sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--acc); }
+
+    /* settings */
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
+    .set { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .set small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+    .tog { width: 54px; height: 30px; border-radius: 15px; background: #3a3d46; border: 0; position: relative; flex: none; }
+    .tog::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .tog.on { background: var(--good); }
+    .tog.on::after { left: 27px; }
+    input[type=range] { width: 160px; accent-color: var(--acc); }
+
+    /* results */
+    table.res { border-collapse: collapse; width: min(620px, 100%); background: var(--panel); border-radius: 12px; overflow: hidden; }
+    .res td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+    .res tr.me { background: rgba(255,75,43,.22); }
+    .res td.p { width: 40px; text-align: center; font-weight: 900; font-style: italic; }
+    .res td.t { text-align: right; font-variant-numeric: tabular-nums; }
+    .res .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+    .newrec { color: var(--good); font-weight: 800; }
+
+    /* ---------- HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+    #hud[hidden] { display: none; }
+    #hudTL { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 2px; }
+    #pos { font-size: 58px; line-height: 1; }
+    #pos small { font-size: 24px; color: var(--dim); }
+    #lap { font-size: 22px; }
+    #times { font-size: 15px; font-variant-numeric: tabular-nums; color: #dfe2e8; margin-top: 4px; }
+    #times div span { display: inline-block; min-width: 76px; text-align: right; }
+    #lastLap { color: var(--acc2); }
+    #minimap { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 170px; height: 170px; }
+    #standings { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 176px); font-size: 13px; width: 170px; }
+    #standings div { display: flex; gap: 6px; align-items: center; padding: 1px 6px; border-radius: 4px; }
+    #standings div.me { background: rgba(255,75,43,.4); }
+    #standings i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+    #standings em { margin-left: auto; font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
+    #dash { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); text-align: right; }
+    #speed { font-size: 76px; line-height: .9; font-variant-numeric: tabular-nums; }
+    #dash .unit { font-size: 14px; color: var(--dim); }
+    #gearBox { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 6px; }
+    #gear { font-size: 40px; width: 44px; text-align: center; border: 2px solid rgba(255,255,255,.5); border-radius: 8px; line-height: 1.1; }
+    #rpm { width: 180px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; }
+    #rpm i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--acc2) 75%, var(--acc)); }
+    #flags { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; font-size: 11px; font-weight: 800; }
+    #flags b { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.12); color: var(--dim); }
+    #flags b.on { background: var(--acc2); color: #000; }
+    #lights { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); display: flex; gap: 12px; padding: 12px 16px; background: rgba(0,0,0,.7); border-radius: 14px; }
+    #lights[hidden] { display: none; }
+    #lights i { width: 44px; height: 44px; border-radius: 50%; background: #2a0808; border: 3px solid #111; }
+    #lights i.on { background: radial-gradient(circle at 40% 35%, #ff8a7a, #ff1a1a 60%, #a00); box-shadow: 0 0 24px #ff2020; }
+    #msg { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(40px, 8vw, 92px); opacity: 0; transition: opacity .25s; }
+    #msg.show { opacity: 1; }
+    #msg.go { color: var(--good); }
+    #msg.warn { color: var(--acc2); }
+    #fps { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font-size: 11px; color: var(--dim); }
+
+    /* ---------- touch controls */
+    #touchUI { position: fixed; inset: 0; z-index: 6; display: none; }
+    body.touch.racing #touchUI { display: block; }
+    .tbtn { position: absolute; border-radius: 18px; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.28);
+      display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 20px; color: rgba(255,255,255,.85); }
+    .tbtn.on { background: rgba(255,255,255,.32); }
+    #tGas { right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 110px; height: 150px; border-color: rgba(61,220,132,.7); }
+    #tBrake { right: calc(max(16px, env(safe-area-inset-right)) + 124px); bottom: max(18px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-color: rgba(255,75,43,.7); }
+    #tLeft, #tRight { display: none; bottom: max(22px, env(safe-area-inset-bottom)); width: 96px; height: 96px; font-size: 34px; }
+    #tLeft { left: max(16px, env(safe-area-inset-left)); }
+    #tRight { left: calc(max(16px, env(safe-area-inset-left)) + 110px); }
+    body.btnSteer #tLeft, body.btnSteer #tRight { display: grid; }
+    #tPause, #tReset { top: max(10px, env(safe-area-inset-top)); width: 46px; height: 46px; border-radius: 12px; font-size: 18px; font-style: normal; }
+    #tPause { left: 50%; transform: translateX(-56px); }
+    #tReset { left: 50%; transform: translateX(10px); }
+    #steerGuide { position: absolute; display: none; width: 0; height: 0; }
+    #steerGuide::before { content: ''; position: absolute; left: -120px; top: -6px; width: 240px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.18); }
+    #steerKnob { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.7); }
+    #steerHint { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); color: rgba(255,255,255,.45); font-size: 13px; }
+    body.btnSteer #steerHint { display: none; }
+    body.touch #dash { right: auto; bottom: auto; left: 50%; transform: translateX(-50%); text-align: center; top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+      display: flex; align-items: center; gap: 10px; }
+    body.touch #dash .unit, body.touch #flags { display: none; }
+    body.touch #gearBox { margin: 0; }
+    body.touch #gear { font-size: 26px; width: 32px; }
+    body.touch #lights { top: 34%; }
+    body.touch #speed { font-size: 40px; min-width: 2.2em; text-align: right; }
+    body.touch #gearBox { justify-content: center; }
+    body.touch #rpm { width: 120px; }
+    body.touch #minimap { width: 120px; height: 120px; }
+    body.touch #standings { top: calc(max(10px, env(safe-area-inset-top)) + 124px); width: 140px; font-size: 11px; }
+    body.touch #pos { font-size: 42px; }
+
+    @media (max-width: 820px) {
+      #trackCards { grid-template-columns: repeat(3, minmax(170px, 1fr)); overflow-x: auto; }
+      .card p { display: none; }
+    }
+    @media (max-height: 520px) {
+      .screen { justify-content: flex-start; gap: 10px; }
+      h1.logo { font-size: 56px; }
+      .card canvas { aspect-ratio: 16/4.6; }
+      .card { padding: 6px 8px; gap: 2px; }
+      .card b { font-size: 17px; }
+      #sTracks h2 { display: none; }
+      .opts { padding: 6px 12px; gap: 8px 20px; }
+      .seg button { padding: 6px 10px; }
+      .sw { width: 24px; height: 24px; }
+      .btn { padding: 10px 26px; font-size: 18px; }
+      #standings { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" hidden>
+    <div id="hudTL" class="it">
+      <div id="pos">6<small>/6</small></div>
+      <div id="lap">Lap 1/3</div>
+      <div id="times" style="font-style:normal;text-transform:none;font-weight:600">
+        <div>Time <span id="tCur">0:00.0</span></div>
+        <div>Last <span id="tLast">–</span></div>
+        <div>Best <span id="tBest">–</span></div>
+      </div>
+    </div>
+    <canvas id="minimap" width="340" height="340"></canvas>
+    <div id="standings"></div>
+    <div id="dash">
+      <div id="speed" class="it">0</div><div class="unit">km/h</div>
+      <div id="gearBox"><div id="rpm"><i></i></div><div id="gear" class="it">1</div></div>
+      <div id="flags"><b id="fAbs">ABS</b><b id="fTc">TC</b><b id="fEsc">ESC</b></div>
+    </div>
+    <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="msg" class="it"></div>
+    <div id="fps"></div>
+  </div>
+
+  <div id="touchUI">
+    <div id="steerHint">Drag left / right to steer</div>
+    <div id="steerGuide"><div id="steerKnob"></div></div>
+    <div class="tbtn" id="tLeft">◀</div>
+    <div class="tbtn" id="tRight">▶</div>
+    <div class="tbtn" id="tBrake">BRAKE</div>
+    <div class="tbtn" id="tGas">GAS</div>
+    <div class="tbtn" id="tPause">II</div>
+    <div class="tbtn" id="tReset">↺</div>
+  </div>
+
+  <section class="screen" id="sTitle">
+    <h1 class="logo it">Late<span>Brake</span></h1>
+    <div class="tag">Semi-realistic circuit racing · 3 tracks · 5 rivals</div>
+    <div class="row">
+      <button class="btn it" id="bPlay"><span>Race</span></button>
+      <button class="btn ghost it" id="bSettings"><span>Settings</span></button>
+    </div>
+    <div class="keys" id="keysHelp">
+      <kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold when stopped = reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer ·
+      <kbd>Space</kbd> handbrake · <kbd>R</kbd> back on track · <kbd>Esc</kbd> pause · gamepads work too.<br>
+      Brake <b>before</b> the corner, not in it. Too much gas out of a bend and the rear steps out.
+    </div>
+  </section>
+
+  <section class="screen" id="sTracks" hidden>
+    <h2 class="it">Choose a track</h2>
+    <div id="trackCards"></div>
+    <div class="opts">
+      <div class="opt"><span>Laps</span><div class="seg" id="optLaps"></div></div>
+      <div class="opt"><span>Rivals</span><div class="seg" id="optDiff"></div></div>
+      <div class="opt"><span>Car</span><div class="swatches" id="optColor"></div></div>
+    </div>
+    <div class="row">
+      <button class="btn ghost it" id="bBack1"><span>Back</span></button>
+      <button class="btn it" id="bStart"><span>Start race</span></button>
+    </div>
+  </section>
+
+  <section class="screen" id="sSettings" hidden>
+    <h2 class="it">Settings</h2>
+    <div class="panel">
+      <div class="set"><div>ABS<small>Brakes never lock, so you can still steer while braking.</small></div><button class="tog" data-k="abs"></button></div>
+      <div class="set"><div>Traction control<small>Stops the rear wheels spinning when you floor it.</small></div><button class="tog" data-k="tc"></button></div>
+      <div class="set"><div>Stability &amp; steering help<small>Catches slides and limits steering at high speed.</small></div><button class="tog" data-k="steer"></button></div>
+      <div class="set" id="setSteerMode"><div>Touch steering</div><div class="seg" id="optSteer"><button data-v="drag">Drag</button><button data-v="buttons">Buttons</button></div></div>
+      <div class="set"><div>Graphics</div><div class="seg" id="optQuality"><button data-v="low">Fast</button><button data-v="high">Pretty</button></div></div>
+      <div class="set"><div>Volume</div><input type="range" id="optVol" min="0" max="1" step="0.05"></div>
+      <div class="set"><div>Speed unit</div><div class="seg" id="optUnit"><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div></div>
+    </div>
+    <button class="btn it" id="bBack2"><span>Done</span></button>
+  </section>
+
+  <section class="screen" id="sPause" hidden>
+    <h2 class="it">Paused</h2>
+    <div class="row">
+      <button class="btn it" id="bResume"><span>Resume</span></button>
+      <button class="btn ghost it" id="bRestart"><span>Restart</span></button>
+      <button class="btn ghost it" id="bPauseSettings"><span>Settings</span></button>
+      <button class="btn ghost it" id="bQuit"><span>Quit</span></button>
+    </div>
+  </section>
+
+  <section class="screen" id="sResults" hidden>
+    <h2 class="it" id="resTitle">Finished</h2>
+    <table class="res" id="resTable"></table>
+    <div id="resNote"></div>
+    <div class="row">
+      <button class="btn it" id="bAgain"><span>Race again</span></button>
+      <button class="btn ghost it" id="bTracks"><span>Tracks</span></button>
+    </div>
+  </section>
+
+  <section class="screen" id="sLoading" hidden><h2 class="it">Loading track…</h2></section>
+
+  <script type="module" src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
