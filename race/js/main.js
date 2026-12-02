@@ -7,6 +7,7 @@ import { buildWorld } from './world.js';
 import { CarModel, COLORS } from './carModel.js';
 import { Input, isTouch } from './input.js';
 import * as audio from './audio.js';
+import { Effects } from './fx.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -15,13 +16,14 @@ const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'latebrake-v1';
 const defaults = {
   track: 'alpen', laps: 3, difficulty: 'medium', color: 0,
-  assists: { abs: true, tc: true, steer: true },
   steerMode: 'drag', quality: isTouch ? 'low' : 'high', volume: 0.7, unit: 'kmh',
   records: {}, // trackId → { lap, race: { [laps]: time } }
 };
 let save = structuredClone(defaults);
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch { /* private mode */ }
-save.assists = { ...defaults.assists, ...save.assists };
+// Lap records from the old realistic handling don't compare with arcade times.
+if (save.handling !== 'arcade') { save.records = {}; save.handling = 'arcade'; }
+delete save.assists;
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* ignore */ } };
 
 // ---------- renderer
@@ -83,7 +85,7 @@ $('bQuit').onclick = () => quitToMenu();
 $('bPauseSettings').onclick = () => { settingsBack = 'sPause'; syncSettings(); show('sSettings'); };
 $('bAgain').onclick = () => startRace();
 $('bTracks').onclick = () => { quitToMenu(); buildTrackCards(); show('sTracks'); };
-if (isTouch) $('keysHelp').innerHTML = 'Left thumb: drag to steer · right thumb: <b>GAS</b> and <b>BRAKE</b>. Hold brake when stopped to reverse. ↺ puts you back on the track.<br>Brake <b>before</b> the corner, not in it.';
+if (isTouch) $('keysHelp').innerHTML = 'Left thumb: drag to steer · right thumb: <b>GAS</b>, <b>BRAKE</b> and <b>DRIFT</b> (drift gives gas too). Hold brake when stopped to reverse. ↺ puts you back on the track.<br>Hold <b>drift</b> and steer to slide round bends: steer in to tighten, out to widen.';
 else $('setSteerMode').style.display = 'none';
 
 function seg(el, items, cur, onPick) {
@@ -150,15 +152,6 @@ function buildTrackCards() {
 }
 
 function syncSettings() {
-  document.querySelectorAll('.tog').forEach((t) => {
-    const k = t.dataset.k;
-    t.classList.toggle('on', !!save.assists[k]);
-    t.onclick = () => {
-      save.assists[k] = !save.assists[k]; persist();
-      t.classList.toggle('on', save.assists[k]);
-      if (race) race.player.assists[k] = save.assists[k];
-    };
-  });
   const segFrom = (el, cur, fn) => el.querySelectorAll('button').forEach((b) => {
     b.className = b.dataset.v === cur ? 'on' : '';
     b.onclick = () => { fn(b.dataset.v); el.querySelectorAll('button').forEach((x) => (x.className = '')); b.className = 'on'; persist(); };
@@ -176,7 +169,9 @@ function clearRace() {
   for (const m of models) scene.remove(m.root);
   models = []; world = null; race = null;
   if (headlight) { scene.remove(headlight); scene.remove(headlight.target); headlight = null; }
+  if (fx) { fx.dispose(); fx = null; }
 }
+let fx = null;
 
 let headlight = null;
 function startRace() {
@@ -189,7 +184,8 @@ function startRace() {
     track = getTrack(params.get('track') || save.track);
     world = buildWorld(scene, track, save.quality, renderer);
     renderer.toneMappingExposure = world.theme.exposure;
-    race = new Race(track, { laps: params.has('laps') ? +params.get('laps') : save.laps, difficulty: save.difficulty, assists: { ...save.assists }, playerAuto: params.has('auto') });
+    race = new Race(track, { laps: params.has('laps') ? +params.get('laps') : save.laps, difficulty: save.difficulty, playerAuto: params.has('auto') });
+    fx = new Effects(scene, save.quality, world.theme.dust ?? 0xa08a68);
     const others = COLORS.map((c, k) => k).filter((k) => k !== save.color);
     race.cars.forEach((car, k) => {
       const col = car.isPlayer ? COLORS[save.color].hex : COLORS[others[k % others.length]].hex;
@@ -347,7 +343,7 @@ function updateCamera(dt) {
 // ---------- HUD
 const hud = {
   pos: $('pos'), lap: $('lap'), cur: $('tCur'), last: $('tLast'), best: $('tBest'), speed: $('speed'), gear: $('gear'),
-  rpm: $('rpm').firstElementChild, lights: $('lights'), stand: $('standings'), fAbs: $('fAbs'), fTc: $('fTc'), fEsc: $('fEsc'),
+  rpm: $('rpm').firstElementChild, lights: $('lights'), stand: $('standings'), drift: $('driftTag'),
 };
 let standT = 0;
 function updateHud(dt) {
@@ -364,9 +360,7 @@ function updateHud(dt) {
   hud.speed.nextElementSibling.textContent = save.unit === 'mph' ? 'mph' : 'km/h';
   hud.gear.textContent = p.reverse ? 'R' : (Math.abs(p.u) < 0.5 && p.input.throttle < 0.1 ? 'N' : p.gear);
   hud.rpm.style.width = `${Math.min(100, (p.rpm / 7400) * 100)}%`;
-  const A = p.assists;
-  hud.fAbs.style.opacity = A.abs ? 1 : 0.3; hud.fTc.style.opacity = A.tc ? 1 : 0.3; hud.fEsc.style.opacity = A.steer ? 1 : 0.3;
-  hud.fAbs.classList.toggle('on', !!p.absActive); hud.fTc.classList.toggle('on', A.tc && p.spin > 0.05); hud.fEsc.classList.toggle('on', !!p.esc);
+  hud.drift.classList.toggle('on', p.drifting && Math.abs(p.driftAngle) > 0.25);
   // Start lights.
   hud.lights.hidden = race.phase !== 'lights';
   if (race.phase === 'lights') {
@@ -406,8 +400,9 @@ function frame(now) {
     // Hits: sound and camera shake.
     const p = race.player;
     if (p.impact > 2.5 && now - lastImpact > 150) { audio.hit(p.impact); camState.shake = Math.min(1.5, p.impact * 0.12); lastImpact = now; }
+    race.cars.forEach((c, k) => models[k].sync(c, dt));
+    fx.update(dt, race.cars, p);
     for (const c of race.cars) c.impact = 0;
-    race.cars.forEach((c, k) => models[k].sync(c));
     updateCamera(dt);
     world.follow(p.x, p.y, p.z);
     fill.intensity = world.theme.night ? 1.4 : 0.45;

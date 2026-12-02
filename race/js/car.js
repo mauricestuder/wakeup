@@ -1,39 +1,36 @@
-// Semi-realistic car physics: a bicycle model (one front and one rear "axle
-// tyre") with slip angles, a tyre curve that peaks and then falls off, grip
-// that depends on load (weight shifts forward under braking), a friction
-// circle (braking or spinning the wheels eats cornering grip), an engine with
-// a torque curve and a 6-speed automatic gearbox. Rear-wheel drive.
+// Arcade car handling. Steering sets how fast the car's path turns; the nose
+// sits at a small slide angle to the path. Hold DRIFT while steering and the
+// path turns tighter while the tail swings out; steer into the drift to
+// tighten it, against it to open it up, let go to grip again. Strong brakes,
+// walls that glance you off instead of stopping you.
 // Frame: u = forward speed, v = sideways speed (+ = right), r = yaw rate (+ = turning right).
 // Heading h: forward = (sin h, cos h) in world x/z; right = (-cos h, sin h).
 
 export const G = 9.81;
 
 export const SPEC = {
-  mass: 1250, a: 1.2, b: 1.4, cgH: 0.45, iz: 1850,
-  wheelR: 0.33, gears: [3.3, 2.2, 1.65, 1.3, 1.06, 0.88], final: 3.7, eff: 0.85,
-  idle: 900, redline: 7400, shiftUp: 7050, shiftDown: 3300, shiftTime: 0.16,
-  drag: 0.36, roll: 0.013,
-  brake: 17000, brakeBias: 0.68,
-  steerMax: 0.55, steerRate: 2.6,
-  B: 9.5, C: 1.75, rearB: 14, rearC: 1.45, rearGrip: 1.1,
-  halfLen: 2.15, halfWid: 0.95,
+  wheelR: 0.4,
+  top: 75,          // m/s (270 km/h)
+  accel: 13,        // m/s² from a standstill
+  brake: 24,        // m/s²
+  coast: 1.4,       // m/s² rolling resistance when off the gas (plus air drag)
+  latG: 14,         // cornering grip (m/s²) at track grip 1.0
+  turnMin: 5,       // tightest turning radius (m) at low speed
+  rMax: 2.1,        // fastest yaw (rad/s) with grip
+  gripK: 11,        // how fast the velocity follows the nose (1/s)
+  driftMin: 9,      // m/s needed to start a drift
+  idle: 900, redline: 7400,
+  gearAt: [0, 0.16, 0.3, 0.45, 0.6, 0.78], // fraction of top speed where each gear starts
+  halfLen: 2.1, halfWid: 1.0,
 };
-const L = SPEC.a + SPEC.b;
 
-export function torque(rpm) {
-  const x = rpm / 1000;
-  return Math.max(150, 345 * (1 - ((x - 4.8) / 5.6) ** 2));
-}
-
-const pac = (alpha) => Math.sin(SPEC.C * Math.atan(SPEC.B * alpha));
-const pacR = (alpha) => Math.sin(SPEC.rearC * Math.atan(SPEC.rearB * alpha));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Car {
-  constructor(track, { assists = { abs: true, tc: true, steer: true } } = {}) {
+  constructor(track) {
     this.track = track;
-    this.assists = assists;
-    this.input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this.input = { throttle: 0, brake: 0, steer: 0, drift: false };
     this.q = {};
     this.place(0, 0);
   }
@@ -44,20 +41,26 @@ export class Car {
     this.h = heading ?? p.heading;
     this.u = 0; this.v = 0; this.r = 0;
     this.delta = 0; this.gear = 1; this.rpm = SPEC.idle; this.ax = 0;
-    this.shiftT = 0; this.reverse = false;
+    this.reverse = false;
+    this.drifting = false; this.driftAngle = 0; this.driftDir = 0; this.k = SPEC.gripK;
+    this.rLim = 0; this.rLimD = 0; this.w = 0;
     this.slipF = 0; this.slipR = 0; this.spin = 0; this.lock = 0;
-    this.offroad = false; this.impact = 0; this.wheelRot = 0;
+    this.offroad = false; this.impact = 0; this.scrape = 0; this.wheelRot = 0;
     this.track.query(this.x, this.z, p.index, this.q);
     this.pitch = 0;
   }
 
   get speed() { return Math.hypot(this.u, this.v); }
-  get kmh() { return Math.abs(this.u) * 3.6; }
+  get kmh() { return this.speed * 3.6; }
 
-  maxLock(u) {
+  // Fastest yaw rate with grip at a given speed, and while drifting.
+  yawLimit(u, grip = 1) {
     const au = Math.abs(u);
-    return this.assists.steer ? SPEC.steerMax / (1 + au * au / 700) : SPEC.steerMax / (1 + au / 55);
+    return Math.min(au / SPEC.turnMin, SPEC.rMax, SPEC.latG * grip / Math.max(au, 1));
   }
+  driftLimit(rLim) { return Math.min(1.6, rLim * 1.35 + 0.2); }
+  // Front-wheel angle shown on the model for a steer input.
+  maxLock(u) { return 0.55 / (1 + u * u / 1600); }
 
   worldVel() {
     const s = Math.sin(this.h), c = Math.cos(this.h);
@@ -70,182 +73,153 @@ export class Car {
   }
 
   step(dt, grip, locked = false) {
-    const inp = this.input, A = this.assists;
-    const m = SPEC.mass, u = this.u;
-    const au = Math.abs(u), dir = u >= 0 ? 1 : -1;
-    const q = this.q;
-
-    // ---- surface
+    const inp = this.input, q = this.q;
+    const u0 = this.u;
     const onRoad = Math.abs(q.lat) <= this.track.halfWidth + 0.9;
     this.offroad = !onRoad;
-    const mu = grip * (onRoad ? 1 : 0.62);
+    const g = grip * (onRoad ? 1 : 0.8);
 
-    // ---- steering (rate limited, speed-sensitive lock, optional counter-steer help)
-    let target = inp.steer * this.maxLock(u);
-    if (A.steer && au > 4) {
-      // Only a real slide (beyond normal cornering slip) gets counter-steer.
-      const beta = Math.atan2(this.v, au), over = Math.abs(beta) - 0.11;
-      if (over > 0) target += clamp(Math.sign(beta) * over * 0.8, -0.25, 0.25);
-    }
-    target = clamp(target, -SPEC.steerMax, SPEC.steerMax);
-    const ds = SPEC.steerRate * dt;
-    this.delta += clamp(target - this.delta, -ds, ds);
-    const d = this.delta, cd = Math.cos(d), sd = Math.sin(d);
-
-    // ---- loads with weight transfer
-    let fzf = m * G * SPEC.b / L - m * this.ax * SPEC.cgH / L;
-    let fzr = m * G * SPEC.a / L + m * this.ax * SPEC.cgH / L;
-    fzf = Math.max(fzf, 0.15 * m * G); fzr = Math.max(fzr, 0.15 * m * G);
-
-    // ---- gearbox and engine
-    let throttle = locked ? 0 : inp.throttle, brake = inp.brake;
+    // ---- pedals and reverse (hold brake at a standstill to reverse)
+    const throttle = locked ? 0 : inp.throttle, brake = inp.brake;
     if (!locked) {
-      // Hold brake at a standstill to reverse; then gas acts as the brake.
-      if (!this.reverse && brake > 0.5 && throttle < 0.1 && au < 0.6) this.reverse = true;
-      if (this.reverse && throttle > 0.3 && u > -0.6) this.reverse = false;
-    }
-    if (locked) this.reverse = false;
-    const gr = SPEC.gears[this.gear - 1] * SPEC.final;
-    const wheelRpm = au / SPEC.wheelR * gr * 60 / (2 * Math.PI);
-    if (this.shiftT > 0) this.shiftT -= dt;
-    else if (!this.reverse) {
-      if (wheelRpm > SPEC.shiftUp && this.gear < 6) { this.gear++; this.shiftT = SPEC.shiftTime; }
-      else if (this.gear > 1) {
-        const lower = SPEC.gears[this.gear - 2] * SPEC.final;
-        const rpmLower = au / SPEC.wheelR * lower * 60 / (2 * Math.PI);
-        if (wheelRpm < SPEC.shiftDown && rpmLower < SPEC.shiftUp - 600) { this.gear--; this.shiftT = SPEC.shiftTime * 0.7; }
-      }
-    }
-    if (this.reverse) this.gear = 1;
+      if (!this.reverse && brake > 0.5 && throttle < 0.1 && Math.abs(this.u) < 0.8) this.reverse = true;
+      if (this.reverse && throttle > 0.3 && this.u > -0.8) this.reverse = false;
+    } else this.reverse = false;
+    let spd = Math.hypot(this.u, this.v);
+    const fwd = this.u >= -0.5 && !this.reverse;
 
-    let drive = 0, engineRpm;
+    // ---- drift: hold DRIFT and steer while moving fast enough
+    const steer = clamp(inp.steer, -1, 1);
+    if (!this.drifting) {
+      if (inp.drift && fwd && !locked && this.u > SPEC.driftMin && Math.abs(steer) > 0.15) {
+        this.drifting = true; this.driftDir = Math.sign(steer);
+      }
+    } else if (!inp.drift || this.u < SPEC.driftMin * 0.6 || !fwd) this.drifting = false;
+    // Grip comes back smoothly after a drift instead of snapping.
+    const kWant = SPEC.gripK * (onRoad ? 1 : 0.6);
+    this.k = this.drifting ? 2 : this.k + (kWant - this.k) * Math.min(1, dt * 3);
+    this.rLim = this.yawLimit(spd, g);
+    this.rLimD = this.driftLimit(this.rLim);
+    this.delta += (steer * this.maxLock(this.u) - this.delta) * Math.min(1, dt * 12);
+
+    // ---- engine and brakes
+    let a = 0;
     if (this.reverse) {
-      const want = brake; brake = throttle; throttle = 0;
-      drive = u > -7 ? -want * 3800 : 0;
-      engineRpm = SPEC.idle + want * 2500;
+      a = this.u > -9 ? -brake * 7 : 0;
+      if (throttle > 0.05 && this.u < 0) a += throttle * SPEC.brake;
     } else {
-      const clutchRpm = au < 7 ? SPEC.idle + throttle * 3600 * (1 - au / 7) : 0;
-      engineRpm = Math.max(SPEC.idle, wheelRpm, clutchRpm);
-      if (this.shiftT <= 0 && wheelRpm < SPEC.redline) {
-        drive = throttle * torque(engineRpm) * gr * SPEC.eff / SPEC.wheelR;
-      }
+      const top = SPEC.top * (onRoad ? 1 : 0.72);
+      const f = spd / top;
+      if (f < 1) a = throttle * SPEC.accel * (1 - f * f);
+      else a = -(spd - top) * 0.8;
+      if (brake > 0.02 && this.u > 0.3) a -= brake * SPEC.brake;
     }
-
-    // ---- longitudinal tyre forces with a friction circle
-    const fb = brake * SPEC.brake;
-    let fxf = 0, fxr = drive, latF = 1, latR = 1;
-    this.spin = 0; this.lock = 0; this.absActive = false;
-    const capF = mu * fzf, capR = mu * fzr * SPEC.rearGrip;
-    if (au > 0.4) {
-      fxf -= dir * fb * SPEC.brakeBias;
-      fxr -= dir * fb * (1 - SPEC.brakeBias);
-    }
-    if (inp.handbrake && au > 1) fxr = -dir * capR * 0.8, latR = 0.15, this.lock = 1;
-    // front
-    if (Math.abs(fxf) > capF) {
-      if (A.abs) { fxf = Math.sign(fxf) * capF * 0.95; latF = 0.45; this.absActive = true; }
-      else { fxf = Math.sign(fxf) * capF * 0.8; latF = 0.12; this.lock = 1; }
-    } else latF = Math.sqrt(1 - (fxf / capF) ** 2);
-    // rear
-    if (!inp.handbrake || au <= 1) {
-      if (Math.abs(fxr) > capR) {
-        const spinning = Math.sign(fxr) === Math.sign(drive || 1) && drive !== 0;
-        if (spinning) {
-          this.spin = Math.min(1, Math.abs(fxr) / capR - 1 + 0.4);
-          if (A.tc) { fxr = Math.sign(fxr) * capR * 0.86; latR = 0.5; this.spin *= 0.3; }
-          else { fxr = Math.sign(fxr) * capR * 0.78; latR = 0.22; }
-        } else if (A.abs) { fxr = Math.sign(fxr) * capR * 0.95; latR = 0.45; this.absActive = true; }
-        else { fxr = Math.sign(fxr) * capR * 0.8; latR = 0.12; this.lock = 1; }
-      } else latR = Math.sqrt(1 - (fxr / capR) ** 2);
-    }
-    if (this.spin > 0 && !this.reverse) engineRpm = Math.min(SPEC.redline, engineRpm + this.spin * 2500);
-    this.rpm += (engineRpm - this.rpm) * Math.min(1, dt * 12);
-
-    // ---- lateral tyre forces (slip angles in the wheel frame)
-    const vf = this.v + this.r * SPEC.a;
-    const vr = this.v - this.r * SPEC.b;
-    const wl = u * cd + vf * sd, wlat = -u * sd + vf * cd;
-    const alphaF = Math.atan2(wlat, Math.max(Math.abs(wl), 4));
-    const alphaR = Math.atan2(vr, Math.max(au, 4));
-    const fyfW = -capF * pac(alphaF) * latF;
-    const fyr = -capR * pacR(alphaR) * latR;
-    this.slipF = Math.abs(alphaF); this.slipR = Math.abs(alphaR);
-
-    const fxFront = fxf * cd - fyfW * sd;
-    const fyFront = fxf * sd + fyfW * cd;
-
-    // ---- resistances (never reverse the motion on their own)
     const slope = G * q.grade * (Math.sin(this.h) * q.tx + Math.cos(this.h) * q.tz);
-    const resist = SPEC.drag * u * u + SPEC.roll * m * G * (onRoad ? 1 : 6) + (onRoad ? 0 : 160 * au);
+    a -= slope * 0.6;
+    if (locked) a = Math.abs(this.u) > 0.3 ? -6 * Math.sign(this.u) : 0;
+    const dc = (SPEC.coast + (onRoad ? 0 : 3) + 0.0002 * spd * spd) * dt;
+    const h0 = this.h;
+    let beta = 0;
 
-    const du = (fxFront + fxr) / m - slope + this.v * this.r;
-    const dv = (fyFront + fyr) / m - u * this.r;
-    const dr = (SPEC.a * fyFront - SPEC.b * fyr) / SPEC.iz;
-
-    let nu = u + du * dt;
-    const dres = resist / m * dt;
-    if (Math.abs(nu) <= dres) nu = 0; else nu -= Math.sign(nu) * dres;
-    // Brakes cannot push a nearly stopped car backwards.
-    if (au <= 0.4 && brake > 0 && !this.reverse) nu *= 0.6;
-    if (locked) { nu *= 0.9; }
-    this.u = nu;
-    this.v += dv * dt;
-    this.r += dr * dt;
-    // Stability control: if the car yaws faster than the steering asks for
-    // (it is spinning), damp the extra yaw and scrub a little speed.
-    if (A.steer && au > 3) {
-      let rRef = u * Math.tan(d) / L;
-      const rMax = mu * G * 1.15 / au;
-      rRef = clamp(rRef, -rMax, rMax);
-      const ex = this.r - rRef;
-      if (Math.abs(ex) > 0.04 && Math.sign(ex) === Math.sign(this.r)) {
-        const corr = (ex - Math.sign(ex) * 0.04) * Math.min(1, 7 * dt);
-        this.r -= corr;
-        this.u -= Math.sign(u) * Math.min(au, Math.abs(corr) * 4);
-        this.esc = 1;
-      } else this.esc = 0;
+    if (fwd) {
+      // Forward: the path turns at rate w (steering), and the nose sits at a slide
+      // angle beta to the path. Drifting turns tighter and swings the tail out;
+      // steering into the drift tightens it, counter-steering opens it up.
+      beta = spd > 0.3 ? Math.atan2(this.v, Math.max(this.u, 0.01)) : 0;
+      let phi = this.h - beta; // direction of travel
+      let wWant, bWant, bRate;
+      if (this.drifting) {
+        const t = clamp(0.55 + 0.45 * steer * this.driftDir, 0.12, 1);
+        wWant = this.driftDir * this.rLimD * t;
+        bWant = -this.driftDir * (0.32 + 0.3 * t);
+        bRate = 6;
+      } else {
+        wWant = steer * this.rLim;
+        bWant = -wWant * 0.06;
+        bRate = this.k;
+      }
+      this.w += (wWant - this.w) * Math.min(1, dt * (this.drifting ? 5 : 10));
+      phi -= this.w * dt;
+      beta += (bWant - beta) * Math.min(1, dt * bRate);
+      spd *= 1 - Math.abs(beta) * (this.drifting ? 0.08 : 0.25) * dt;
+      let su = spd + a * dt;
+      if (su <= dc && throttle < 0.05 && !this.reverse) su = Math.max(0, su - dc);
+      else su -= dc;
+      if (su < 0 && !this.reverse) su = 0;
+      this.h = phi + beta;
+      this.u = Math.cos(beta) * su;
+      this.v = Math.sin(beta) * Math.abs(su);
+    } else {
+      // Reversing (or rolling backwards): simple, grippy.
+      this.w += (-steer * this.rLim - this.w) * Math.min(1, dt * 10);
+      this.h -= this.w * dt;
+      let su = this.u + a * dt;
+      if (Math.abs(su) <= dc) su = 0; else su -= Math.sign(su) * dc;
+      this.u = su;
+      this.v *= Math.exp(-10 * dt);
     }
-    if (au < 2 && throttle < 0.05) { this.v *= 0.92; this.r *= 0.92; }
+    this.r = wrap(h0 - this.h) / dt;
 
-    this.ax += ((this.u - u) / dt - this.ax) * Math.min(1, dt * 8);
+    this.driftAngle = beta;
+    this.slipR = Math.abs(beta);
+    this.slipF = Math.abs(beta) * 0.6;
+    // Wheelspin at launch: lots of smoke, no real effect.
+    this.spin = !this.reverse && throttle > 0.6 && this.u < 9 ? throttle * (1 - Math.max(0, this.u) / 9) : 0;
+    this.lock = brake > 0.6 && this.u > 18 ? 0.3 : 0;
+    this.ax += ((this.u - u0) / dt - this.ax) * Math.min(1, dt * 8);
 
-    // ---- integrate position
-    this.h -= this.r * dt;
+    // ---- pretend gearbox for the HUD and engine sound
+    const fr = clamp(Math.abs(this.u) / SPEC.top, 0, 1);
+    let gi = 0;
+    if (!this.reverse) for (let i = 0; i < SPEC.gearAt.length; i++) if (fr >= SPEC.gearAt[i]) gi = i;
+    this.gear = gi + 1;
+    const lo = SPEC.gearAt[gi], hi = SPEC.gearAt[gi + 1] ?? 1.02;
+    const inGear = this.reverse ? fr * 4 : (fr - lo) / (hi - lo);
+    let rpm = SPEC.idle + (SPEC.redline - SPEC.idle) * (0.42 + 0.58 * clamp(inGear, 0, 1));
+    if (Math.abs(this.u) < 2) rpm = SPEC.idle + throttle * 3800;
+    rpm += this.spin * 1500 + (this.drifting ? 500 * throttle : 0);
+    this.rpm += (Math.min(SPEC.redline, rpm) - this.rpm) * Math.min(1, dt * 10);
+
+    // ---- move
     const sh = Math.sin(this.h), ch = Math.cos(this.h);
     this.x += (this.u * sh - this.v * ch) * dt;
     this.z += (this.u * ch + this.v * sh) * dt;
-    this.wheelRot += this.u / SPEC.wheelR * dt;
+    this.wheelRot += (this.u + this.spin * 25) / SPEC.wheelR * dt;
 
     // ---- track position and barriers
     this.track.query(this.x, this.z, q.index ?? -1, q);
     this.y = q.y;
     this.pitch += (Math.atan(q.grade * (sh * q.tx + ch * q.tz)) - this.pitch) * Math.min(1, dt * 10);
-    const yawOff = Math.abs(Math.sin(this.h - Math.atan2(q.tx, q.tz)));
-    const reach = SPEC.halfWid + (SPEC.halfLen - SPEC.halfWid) * yawOff;
+    this.scrape = Math.max(0, this.scrape - dt * 6);
+    const tang = Math.atan2(q.tx, q.tz);
+    const reach = SPEC.halfWid + (SPEC.halfLen - SPEC.halfWid) * Math.abs(Math.sin(this.h - tang));
     const limit = this.track.wall - reach;
     if (Math.abs(q.lat) > limit) {
       const side = Math.sign(q.lat);
       const nx = -q.tz * side, nz = q.tx * side; // points into the wall
-      const over = Math.abs(q.lat) - limit;
-      this.x -= nx * over; this.z -= nz * over;
+      this.x -= nx * (Math.abs(q.lat) - limit); this.z -= nz * (Math.abs(q.lat) - limit);
       let [vx, vz] = this.worldVel();
       const vn = vx * nx + vz * nz;
       if (vn > 0) {
-        vx -= nx * vn * 1.25; vz -= nz * vn * 1.25;
-        const scrub = 1 - Math.min(0.5, vn * 0.04);
-        vx *= scrub; vz *= scrub;
+        // Bounce off and keep almost all the speed along the wall.
+        vx -= nx * vn * 1.35; vz -= nz * vn * 1.35;
+        const keep = 1 - Math.min(0.25, vn * 0.015);
+        vx *= keep; vz *= keep;
+        // Swing the nose along the wall so you glance off it.
+        const along = tang + (Math.cos(this.h - tang) < 0 ? Math.PI : 0);
+        this.h += wrap(along - this.h) * Math.min(0.5, vn * 0.05);
         this.setWorldVel(vx, vz);
-        this.r *= 0.5;
+        this.w *= 0.4;
         this.impact = Math.max(this.impact, vn);
       }
-      // Scraping along the wall costs speed.
-      this.u *= 1 - 0.6 * dt;
+      this.scrape = 1;
+      this.u *= 1 - 0.12 * dt;
     }
   }
 }
 
-// Two circles per car (front and rear) pushed apart with a bit of bounce.
-const R_CIRCLE = 1.05, OFF = 1.15;
+// Two circles per car (front and rear) pushed apart with a good bounce.
+const R_CIRCLE = 1.1, OFF = 1.1;
 export function collideCars(cars) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j];
@@ -262,14 +236,14 @@ export function collideCars(cars) {
       const [avx, avz] = A.worldVel(), [bvx, bvz] = B.worldVel();
       const rel = (bvx - avx) * dx + (bvz - avz) * dz;
       if (rel < 0) {
-        const jn = -rel * 0.6; // impulse per unit mass (equal masses, e = 0.2)
+        const jn = -rel * 0.75 + 0.5; // bouncy, with a little extra shove
         A.setWorldVel(avx - dx * jn, avz - dz * jn);
         B.setWorldVel(bvx + dx * jn, bvz + dz * jn);
         // A little spin from off-centre hits.
         const la = [Math.sin(A.h) * oa, Math.cos(A.h) * oa], lb = [Math.sin(B.h) * ob, Math.cos(B.h) * ob];
-        const k = SPEC.mass / SPEC.iz * 0.5;
-        A.r -= (la[1] * -dx * jn - la[0] * -dz * jn) * k;
-        B.r -= (lb[1] * dx * jn - lb[0] * dz * jn) * k;
+        const k = 0.03;
+        A.h += (la[1] * -dx * jn - la[0] * -dz * jn) * k;
+        B.h += (lb[1] * dx * jn - lb[0] * dz * jn) * k;
         A.impact = Math.max(A.impact, -rel); B.impact = Math.max(B.impact, -rel);
       }
     }

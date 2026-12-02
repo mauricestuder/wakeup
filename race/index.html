@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Late Brake">
   <meta name="theme-color" content="#0b0c10">
-  <meta name="description" content="Late Brake: a semi-realistic 3D circuit racer. Three tracks, five AI rivals. Plays in the browser on PC, iPad and iPhone.">
+  <meta name="description" content="Late Brake: a playful 3D arcade racer with easy drifting. Three tracks, five AI rivals. Plays in the browser on PC, iPad and iPhone.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -66,10 +66,6 @@
     .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
     .set { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .set small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
-    .tog { width: 54px; height: 30px; border-radius: 15px; background: #3a3d46; border: 0; position: relative; flex: none; }
-    .tog::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
-    .tog.on { background: var(--good); }
-    .tog.on::after { left: 27px; }
     input[type=range] { width: 160px; accent-color: var(--acc); }
 
     /* results */
@@ -104,9 +100,10 @@
     #gear { font-size: 40px; width: 44px; text-align: center; border: 2px solid rgba(255,255,255,.5); border-radius: 8px; line-height: 1.1; }
     #rpm { width: 180px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; }
     #rpm i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--acc2) 75%, var(--acc)); }
-    #flags { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; font-size: 11px; font-weight: 800; }
-    #flags b { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.12); color: var(--dim); }
-    #flags b.on { background: var(--acc2); color: #000; }
+    #driftTag { position: absolute; left: 50%; top: 13%; transform: translateX(-50%) rotate(-4deg) scale(.6); font-size: clamp(30px, 6vw, 60px); color: var(--acc2);
+      text-shadow: 0 3px 0 #000, 0 0 18px rgba(255,140,0,.7); opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; }
+    #driftTag.on { opacity: 1; transform: translateX(-50%) rotate(-4deg) scale(1); }
+    body.touch #driftTag { top: auto; bottom: 8px; font-size: 30px; }
     #lights { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); display: flex; gap: 12px; padding: 12px 16px; background: rgba(0,0,0,.7); border-radius: 14px; }
     #lights[hidden] { display: none; }
     #lights i { width: 44px; height: 44px; border-radius: 50%; background: #2a0808; border: 3px solid #111; }
@@ -124,7 +121,9 @@
       display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 20px; color: rgba(255,255,255,.85); }
     .tbtn.on { background: rgba(255,255,255,.32); }
     #tGas { right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 110px; height: 150px; border-color: rgba(61,220,132,.7); }
-    #tBrake { right: calc(max(16px, env(safe-area-inset-right)) + 124px); bottom: max(18px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-color: rgba(255,75,43,.7); }
+    #tDrift { right: calc(max(16px, env(safe-area-inset-right)) + 124px); bottom: max(18px, env(safe-area-inset-bottom)); width: 124px; height: 110px; border-color: rgba(255,176,46,.85); color: #ffd27a; font-size: 22px; }
+    #tDrift small { display: block; font-size: 10px; font-style: normal; font-weight: 700; color: rgba(255,255,255,.6); margin-top: -18px; }
+    #tBrake { right: calc(max(16px, env(safe-area-inset-right)) + 124px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 122px); width: 124px; height: 64px; border-color: rgba(255,75,43,.7); font-size: 17px; }
     #tLeft, #tRight { display: none; bottom: max(22px, env(safe-area-inset-bottom)); width: 96px; height: 96px; font-size: 34px; }
     #tLeft { left: max(16px, env(safe-area-inset-left)); }
     #tRight { left: calc(max(16px, env(safe-area-inset-left)) + 110px); }
@@ -139,7 +138,7 @@
     body.btnSteer #steerHint { display: none; }
     body.touch #dash { right: auto; bottom: auto; left: 50%; transform: translateX(-50%); text-align: center; top: calc(max(10px, env(safe-area-inset-top)) + 54px);
       display: flex; align-items: center; gap: 10px; }
-    body.touch #dash .unit, body.touch #flags { display: none; }
+    body.touch #dash .unit { display: none; }
     body.touch #gearBox { margin: 0; }
     body.touch #gear { font-size: 26px; width: 32px; }
     body.touch #lights { top: 34%; }
@@ -187,8 +186,8 @@
     <div id="dash">
       <div id="speed" class="it">0</div><div class="unit">km/h</div>
       <div id="gearBox"><div id="rpm"><i></i></div><div id="gear" class="it">1</div></div>
-      <div id="flags"><b id="fAbs">ABS</b><b id="fTc">TC</b><b id="fEsc">ESC</b></div>
     </div>
+    <div id="driftTag" class="it">Drift!</div>
     <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
     <div id="msg" class="it"></div>
     <div id="fps"></div>
@@ -200,6 +199,7 @@
     <div class="tbtn" id="tLeft">◀</div>
     <div class="tbtn" id="tRight">▶</div>
     <div class="tbtn" id="tBrake">BRAKE</div>
+    <div class="tbtn" id="tDrift">DRIFT<small>+ gas</small></div>
     <div class="tbtn" id="tGas">GAS</div>
     <div class="tbtn" id="tPause">II</div>
     <div class="tbtn" id="tReset">↺</div>
@@ -207,15 +207,15 @@
 
   <section class="screen" id="sTitle">
     <h1 class="logo it">Late<span>Brake</span></h1>
-    <div class="tag">Semi-realistic circuit racing · 3 tracks · 5 rivals</div>
+    <div class="tag">Arcade drift racing · 3 tracks · 5 rivals</div>
     <div class="row">
       <button class="btn it" id="bPlay"><span>Race</span></button>
       <button class="btn ghost it" id="bSettings"><span>Settings</span></button>
     </div>
     <div class="keys" id="keysHelp">
       <kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold when stopped = reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer ·
-      <kbd>Space</kbd> handbrake · <kbd>R</kbd> back on track · <kbd>Esc</kbd> pause · gamepads work too.<br>
-      Brake <b>before</b> the corner, not in it. Too much gas out of a bend and the rear steps out.
+      <kbd>Space</kbd> drift · <kbd>R</kbd> back on track · <kbd>Esc</kbd> pause · gamepads work too.<br>
+      Hold <b>drift</b> and steer to slide round bends: steer in to tighten, out to widen, let go to grip.
     </div>
   </section>
 
@@ -236,9 +236,6 @@
   <section class="screen" id="sSettings" hidden>
     <h2 class="it">Settings</h2>
     <div class="panel">
-      <div class="set"><div>ABS<small>Brakes never lock, so you can still steer while braking.</small></div><button class="tog" data-k="abs"></button></div>
-      <div class="set"><div>Traction control<small>Stops the rear wheels spinning when you floor it.</small></div><button class="tog" data-k="tc"></button></div>
-      <div class="set"><div>Stability &amp; steering help<small>Catches slides and limits steering at high speed.</small></div><button class="tog" data-k="steer"></button></div>
       <div class="set" id="setSteerMode"><div>Touch steering</div><div class="seg" id="optSteer"><button data-v="drag">Drag</button><button data-v="buttons">Buttons</button></div></div>
       <div class="set"><div>Graphics</div><div class="seg" id="optQuality"><button data-v="low">Fast</button><button data-v="high">Pretty</button></div></div>
       <div class="set"><div>Volume</div><input type="range" id="optVol" min="0" max="1" step="0.05"></div>

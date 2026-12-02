@@ -47,6 +47,7 @@ export const THEMES = {
     hemi: [0xdcefff, 0x5a7040, 1.05], sun: [0xfff3dc, 2.2], sunDir: [-0.5, 0.8, 0.35],
     asphalt: '#4a4c50', line: '#f2f2f2', centre: true,
     ground: [0x5f8f3a, 0x48702c], rock: 0x7d7d78, snow: 0xf4f7fb, barrier: 'armco',
+    dust: 0x9a8a62,
     exposure: 1.0,
   },
   docks: {
@@ -54,6 +55,7 @@ export const THEMES = {
     hemi: [0x7a82d0, 0x2a2030, 1.25], sun: [0xa8b8ff, 1.0], sunDir: [0.4, 0.7, -0.3],
     asphalt: '#3a3c46', line: '#e8e8ee', centre: false,
     ground: [0x2c2d33, 0x232429], rock: 0x3a3a40, snow: null, barrier: 'concrete',
+    dust: 0x6a6a74,
     night: true, wet: true, exposure: 1.3,
   },
   canyon: {
@@ -61,6 +63,7 @@ export const THEMES = {
     hemi: [0xffd2a8, 0x8a4a2a, 1.0], sun: [0xffb070, 2.6], sunDir: [0.75, 0.32, -0.45],
     asphalt: '#55504c', line: '#f6efe2', centre: true,
     ground: [0xd08a4c, 0xb8703c], rock: 0xa8502e, snow: null, barrier: 'tyres',
+    dust: 0xd8a06a,
     exposure: 1.0,
   },
 };
