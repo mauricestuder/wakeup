@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Knife Edge">
+  <meta name="theme-color" content="#07080d">
+  <meta name="description" content="Knife Edge: dodge blades, lasers and walls. Easy to start, no limit on how fast you can go.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Knife Edge</title>
+  <style>
+    :root { --ink: #07080d; --panel: rgba(16,19,30,.92); --line: rgba(255,255,255,.12); --txt: #eef2f8; --dim: #8c94a8;
+      --acc: #5ee7ff; --red: #ff3b5c; --bronze: #d08c4f; --silver: #cfd8e3; --gold: #ffd24a; --diamond: #7ef9ff; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: var(--ink); color: var(--txt); overflow: hidden; user-select: none; -webkit-user-select: none;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; touch-action: none; overscroll-behavior: none; }
+    canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+    .big { font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+
+    .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 16px; overflow-y: auto;
+      padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(90% 70% at 50% 0%, rgba(94,231,255,.10), transparent 70%), rgba(7,8,13,.94); touch-action: pan-y; }
+    .screen[hidden], .overlay[hidden], .modal[hidden], #hud[hidden] { display: none; }
+    .center { justify-content: center; }
+
+    .logo { font-size: clamp(44px, 11vw, 96px); line-height: .9; text-align: center; margin: 0; font-weight: 900; font-style: italic; letter-spacing: .02em;
+      background: linear-gradient(180deg, #fff 30%, #7fe8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .logo span { display: block; font-size: max(11px, .16em); letter-spacing: .4em; color: var(--dim); -webkit-text-fill-color: var(--dim); font-style: normal; margin-top: 10px; }
+    .slash { width: min(360px, 70vw); height: 3px; background: linear-gradient(90deg, transparent, var(--acc), transparent); transform: rotate(-4deg); }
+
+    .btn { min-width: 220px; padding: 14px 22px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid var(--line);
+      font-weight: 800; letter-spacing: .06em; text-transform: uppercase; transition: transform .08s, background .15s; }
+    .btn:hover { background: rgba(255,255,255,.12); }
+    .btn:active { transform: scale(.97); }
+    .btn.primary { background: var(--acc); color: #04131a; border-color: transparent; }
+    .btn.primary:hover { background: #8ff0ff; }
+    .btn.small { min-width: 0; padding: 10px 14px; font-size: 13px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .col { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+    .dim { color: var(--dim); }
+    .note { color: var(--dim); font-size: 14px; text-align: center; max-width: 460px; line-height: 1.45; }
+    kbd { font: inherit; font-size: .85em; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255,255,255,.06); }
+
+    .topbar { width: 100%; max-width: 640px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .topbar h2 { margin: 0; font-size: 22px; }
+    .pill { padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+
+    /* stage select */
+    .worlds { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 18px; }
+    .world h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .25em; text-transform: uppercase; }
+    .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    @media (max-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+    .tile { position: relative; aspect-ratio: 1 / 1; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; text-align: center; }
+    .tile:hover:not(:disabled) { background: rgba(255,255,255,.10); }
+    .tile .id { font-weight: 900; font-size: 20px; }
+    .tile .nm { font-size: 11px; color: var(--dim); }
+    .tile .sp { font-size: 13px; font-weight: 800; }
+    .tile:disabled { opacity: .35; cursor: default; }
+    .tile .medal { position: absolute; top: 6px; right: 6px; }
+    .medal { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); vertical-align: middle; }
+    .m1 { background: var(--bronze); } .m2 { background: var(--silver); } .m3 { background: var(--gold); }
+    .m4 { background: var(--diamond); box-shadow: 0 0 10px var(--diamond); transform: rotate(45deg); border-radius: 3px; }
+
+    /* modal */
+    .modal { position: fixed; inset: 0; z-index: 30; display: flex; background: rgba(0,0,0,.6); padding: 16px; overflow-y: auto; touch-action: pan-y; }
+    .card { margin: auto; width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .card h2 { margin: 0; font-size: 26px; }
+    .stepper { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .stepper button { width: 48px; height: 48px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 24px; font-weight: 900; }
+    .stepper .val { font-size: 40px; font-weight: 900; min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
+    .medals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 12px; text-align: center; }
+    .medals div { padding: 6px 2px; border-radius: 8px; background: rgba(255,255,255,.04); }
+    .medals .got { background: rgba(255,255,255,.12); font-weight: 800; }
+    .seg { display: flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+    .seg button { flex: 1; padding: 9px 4px; font-size: 13px; font-weight: 700; }
+    .seg button.on { background: var(--acc); color: #04131a; }
+    @media (max-height: 520px) {
+      .card { gap: 8px; padding: 14px 16px; }
+      .card h2 { font-size: 20px; }
+      .stepper button { width: 40px; height: 40px; }
+      .stepper .val { font-size: 28px; }
+      .overlay { gap: 8px; }
+      .overlay .btn { padding: 10px 16px; }
+    }
+    .label { font-size: 12px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+    #hud .bar { position: absolute; left: 0; right: 0; top: 0; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+      display: flex; align-items: center; gap: 12px; }
+    #hud .info { font-weight: 800; font-size: 14px; white-space: nowrap; }
+    #hud .prog { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; position: relative; }
+    #hud .prog i { position: absolute; inset: 0 auto 0 0; background: var(--acc); width: 0; }
+    #hud .prog b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; opacity: .7; }
+    #pauseBtn { pointer-events: auto; width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.08); font-weight: 900; }
+    #hint { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; color: var(--dim); font-size: 14px; padding: 0 16px;
+      transition: opacity .6s; }
+
+    .overlay { position: fixed; inset: 0; z-index: 20; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: rgba(7,8,13,.72); padding: 16px; text-align: center; }
+    .overlay.pass { pointer-events: none; background: transparent; }
+    .pct { opacity: .85; font-size: clamp(44px, 12vw, 88px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 4px 30px rgba(255,59,92,.5); }
+    .cleared { font-size: clamp(40px, 10vw, 80px); font-weight: 900; font-style: italic; color: var(--acc); line-height: 1; }
+    .newrec { color: var(--gold); font-weight: 900; letter-spacing: .1em; }
+
+    /* skins */
+    .skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; width: 100%; max-width: 640px; }
+    .skin { border-radius: 12px; padding: 12px 6px; background: rgba(255,255,255,.05); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+    .skin.sel { border-color: var(--acc); }
+    .skin:disabled { opacity: .4; cursor: default; }
+    .skin .sw { width: 34px; height: 34px; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+    .stats { width: 100%; max-width: 420px; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 15px; }
+    .stats b { text-align: right; font-variant-numeric: tabular-nums; }
+    .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 40; background: var(--panel); border: 1px solid var(--acc);
+      padding: 10px 16px; border-radius: 12px; font-weight: 800; pointer-events: none; transition: opacity .4s; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div class="bar">
+      <span class="info" id="hudStage">1-1</span>
+      <div class="prog"><i id="hudProg"></i><b id="hudBest"></b></div>
+      <span class="info" id="hudSpeed">1.0×</span>
+      <span class="info dim" id="hudAtt">#1</span>
+      <button id="pauseBtn" aria-label="Pause">II</button>
+    </div>
+    <div id="hint"></div>
+  </div>
+
+  <!-- Title -->
+  <section class="screen center" id="scrTitle">
+    <h1 class="logo">KNIFE<br>EDGE<span>DODGE · LEARN · GO FASTER</span></h1>
+    <div class="slash"></div>
+    <div class="col">
+      <button class="btn primary" data-go="select">Play</button>
+      <button class="btn" data-go="skins">Ships <span class="dim" id="medalCount"></span></button>
+      <button class="btn" data-go="stats">Stats</button>
+      <button class="btn" id="soundBtn">Sound: on</button>
+    </div>
+    <p class="note">One hit and you restart. Clear a stage to unlock the next one,
+      then play it again <b>faster</b>: 1.1×, 1.2×, … there is no top speed.<br>
+      <kbd>Arrows</kbd>/<kbd>WASD</kbd> move · <kbd>Shift</kbd> slow · <kbd>R</kbd> restart · <kbd>Esc</kbd> pause · or follow the mouse · on phones drag anywhere.</p>
+  </section>
+
+  <!-- Stage select -->
+  <section class="screen" id="scrSelect" hidden>
+    <div class="topbar">
+      <button class="btn small" data-go="title">‹ Back</button>
+      <h2 class="big">Stages</h2>
+      <span class="pill" id="selMedals">0 / 80</span>
+    </div>
+    <div class="worlds" id="worlds"></div>
+  </section>
+
+  <!-- Ships -->
+  <section class="screen" id="scrSkins" hidden>
+    <div class="topbar">
+      <button class="btn small" data-go="title">‹ Back</button>
+      <h2 class="big">Ships</h2>
+      <span class="pill" id="skinMedals">0 medals</span>
+    </div>
+    <p class="note">Earn medals by clearing stages faster: bronze 1.0×, silver 1.3×, gold 1.6×, diamond 2.0×.</p>
+    <div class="skins" id="skins"></div>
+  </section>
+
+  <!-- Stats -->
+  <section class="screen" id="scrStats" hidden>
+    <div class="topbar">
+      <button class="btn small" data-go="title">‹ Back</button>
+      <h2 class="big">Stats</h2>
+      <span></span>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- Stage card -->
+  <div class="modal" id="stageModal" hidden>
+    <div class="card">
+      <div class="label" id="smWorld">World 1</div>
+      <h2 class="big" id="smName">1-1 First Cut</h2>
+      <div class="note" style="text-align:left" id="smHint"></div>
+      <div class="label">Speed</div>
+      <div class="stepper">
+        <button id="spDown" aria-label="Slower">−</button>
+        <div class="val" id="spVal">1.0×</div>
+        <button id="spUp" aria-label="Faster">+</button>
+      </div>
+      <div class="note" id="spNote"></div>
+      <div class="medals" id="smMedals"></div>
+      <div class="label">Practice: start at</div>
+      <div class="seg" id="practiceSeg">
+        <button data-p="0" class="on">Start</button><button data-p="0.25">25%</button><button data-p="0.5">50%</button><button data-p="0.75">75%</button>
+      </div>
+      <div class="row">
+        <button class="btn small" id="smClose">Close</button>
+        <button class="btn primary" id="smPlay" style="flex:1">Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Death -->
+  <div class="overlay pass" id="ovDeath" hidden>
+    <div class="pct" id="deathPct">0%</div>
+    <div class="dim" id="deathBest"></div>
+  </div>
+
+  <!-- Cleared -->
+  <div class="overlay" id="ovClear" hidden>
+    <div class="cleared big" id="clrTitle">CLEARED</div>
+    <div class="newrec" id="clrRec"></div>
+    <div id="clrMedal"></div>
+    <div class="dim" id="clrInfo"></div>
+    <div class="col">
+      <button class="btn primary" id="clrFaster">Faster</button>
+      <div class="row">
+        <button class="btn small" id="clrRetry">Retry</button>
+        <button class="btn small" id="clrNext">Next stage</button>
+        <button class="btn small" id="clrMenu">Stages</button>
+      </div>
+    </div>
+    <div class="note"><kbd>Space</kbd> faster · <kbd>R</kbd> retry · <kbd>N</kbd> next</div>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay" id="ovPause" hidden>
+    <div class="cleared big" style="color:#fff">PAUSED</div>
+    <div class="col">
+      <button class="btn primary" id="pResume">Resume</button>
+      <button class="btn" id="pRestart">Restart</button>
+      <button class="btn" id="pMenu">Stages</button>
+    </div>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/stages.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
