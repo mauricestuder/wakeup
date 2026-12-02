@@ -121,3 +121,9 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 Mast has moved to its own repository: **[mauricestuder/mast](https://github.com/mauricestuder/mast)** —
 play it at https://mauricestuder.github.io/mast/. The old address (`/wakeup/mast/`) now forwards there,
 and its service worker removes itself so installed copies pick up the new site.
+
+## Orbit Hop
+
+A one-button space game in `orbit/`: circle a planet, tap (or press Space) to launch,
+and land in the next planet's orbit. Grab ★ for bonus points and dodge the red rocks.
+Play it at https://mauricestuder.github.io/wakeup/orbit/.
