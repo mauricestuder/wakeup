@@ -143,3 +143,22 @@ Code: `js/trackgen.js` (tracks from straights/arcs, closes the loop), `js/car.js
 `js/ai.js` (racing line, braking points), `js/race.js` (laps, positions), `js/world.js` (3D scenery),
 `js/main.js` (menus, camera, HUD). The physics/AI/race files are plain JS, so a whole race can be
 simulated in Node for testing.
+
+## Knife Edge
+
+A dodge game in `knife/` (plain canvas + JS, no build step, works offline once loaded).
+Play it at https://mauricestuder.github.io/wakeup/knife/
+
+- **20 stages in 4 worlds** (Basics, Lasers, Pressure, Storm): blades, knives, lasers, walls,
+  rings and homing knives. Each stage is the same every time, so you can learn it.
+- **One hit = restart**, instantly. The death screen shows how far you got (%).
+- **No top speed:** clear a stage at 1.0× to unlock the next one, then replay it at 1.1×, 1.2×, …
+  Medals: bronze 1.0×, silver 1.3×, gold 1.6×, diamond 2.0×. Medals unlock ship colours.
+  Speeds under 1.0× and "start at 25/50/75 %" practice runs are there for learning; they don't count.
+- **Controls:** arrows/WASD (Shift = slow), or the ship follows the mouse. On phones, drag anywhere:
+  the ship moves by how far you drag. R restart, Esc pause, Space = next speed after a clear.
+
+Code: `js/engine.js` (simulation, fixed 120 Hz, no DOM), `js/stages.js` (stage timelines),
+`js/render.js`, `js/input.js`, `js/audio.js`, `js/main.js` (menus, saving, unlocks).
+Higher speeds just run the same simulation faster, so a stage that can be cleared at 1.0× can be
+cleared at any speed. The engine runs in Node, which is how every stage was checked to be clearable.
