@@ -67,7 +67,7 @@ export function generateTrack(def) {
   const N = px.length - 1;
   const ex = px[N] - px[0], ez = pz[N] - pz[0], ey = py[N] - py[0];
   const turn = (th - (def.startHeading || 0)) / TAU;
-  if (Math.abs(Math.abs(turn) - 1) > 0.01) console.warn(`${def.id}: total turn ${(turn * 360).toFixed(1)}°`);
+  if (Math.abs(Math.abs(turn) - 1) > 0.01 && Math.abs(turn) > 0.01) console.warn(`${def.id}: total turn ${(turn * 360).toFixed(1)}°`);
   const gap = Math.hypot(ex, ez);
   for (let i = 0; i <= N; i++) { px[i] -= ex * i / N; pz[i] -= ez * i / N; py[i] -= ey * i / N; }
   px.pop(); pz.pop(); py.pop(); flag.pop();
@@ -141,7 +141,8 @@ export class Track {
   key(cx, cz) { return cx * 100003 + cz; }
 
   // Nearest sample index to (x, z), searched over the whole track.
-  nearestIndex(x, z, maxCells = 3) {
+  // `accept(k)` can rule samples out (e.g. ignore bridge decks).
+  nearestIndex(x, z, maxCells = 3, accept = null) {
     const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     let best = -1, bd = Infinity;
     for (let r = 0; r <= maxCells; r++) {
@@ -150,6 +151,7 @@ export class Track {
         const list = this.grid.get(this.key(cx + i, cz + j));
         if (!list) continue;
         for (const k of list) {
+          if (accept && !accept(k)) continue;
           const d = (this.x[k] - x) ** 2 + (this.z[k] - z) ** 2;
           if (d < bd) { bd = d; best = k; }
         }
@@ -158,6 +160,7 @@ export class Track {
     }
     if (best < 0) { // far away: brute force
       for (let k = 0; k < this.n; k += 1) {
+        if (accept && !accept(k)) continue;
         const d = (this.x[k] - x) ** 2 + (this.z[k] - z) ** 2;
         if (d < bd) { bd = d; best = k; }
       }
@@ -165,9 +168,9 @@ export class Track {
     return best;
   }
 
-  distanceTo(x, z) {
-    const i = this.nearestIndex(x, z, 6);
-    return Math.hypot(this.x[i] - x, this.z[i] - z);
+  distanceTo(x, z, accept = null) {
+    const i = this.nearestIndex(x, z, 6, accept);
+    return i < 0 ? Infinity : Math.hypot(this.x[i] - x, this.z[i] - z);
   }
 
   // Where is (x, z) relative to the centreline? `hint` keeps the search local

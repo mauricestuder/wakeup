@@ -224,6 +224,7 @@ export function collideCars(cars) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j];
     if (Math.abs(A.x - B.x) > 6 || Math.abs(A.z - B.z) > 6) continue;
+    if (Math.abs(A.y - B.y) > 3) continue; // one is on a bridge above the other
     for (const oa of [-OFF, OFF]) for (const ob of [-OFF, OFF]) {
       const ax = A.x + Math.sin(A.h) * oa, az = A.z + Math.cos(A.h) * oa;
       const bx = B.x + Math.sin(B.h) * ob, bz = B.z + Math.cos(B.h) * ob;
