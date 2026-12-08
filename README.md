@@ -127,10 +127,12 @@ and its service worker removes itself so installed copies pick up the new site.
 A playful 3D arcade racer with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
 Play it at https://mauricestuder.github.io/wakeup/race/
 
-- **6 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
+- **7 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
   Red Canyon (fast desert circuit at sunset), Night City (downtown at night, a flyover across the start
-  straight), High & Low (rollercoaster hills, a viaduct over the track and a river bridge) and Monaco
-  (the real Monte Carlo street circuit: Sainte Dévote, Casino Square, the Grand Hotel hairpin, the tunnel).
+  straight), High & Low (rollercoaster hills, a viaduct over the track and a river bridge), Monaco
+  (the real Monte Carlo street circuit: Sainte Dévote, Casino Square, the Grand Hotel hairpin, the tunnel)
+  and Yas Marina (Abu Dhabi at dusk: the T5 hairpin, the long back straight over a made-up crest, the
+  marina corners and the hotel bridge over the track).
 - **5 AI rivals** that drive (and drift) with the same physics as you (Easy / Medium / Hard), 1–5 laps,
   best lap and best race time saved per track.
 - **Handling:** arcade: quick acceleration, ~250 km/h, strong brakes, walls glance you off.
