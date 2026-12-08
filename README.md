@@ -124,7 +124,7 @@ and its service worker removes itself so installed copies pick up the new site.
 
 ## Late Brake
 
-A playful 3D arcade racer with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
+A playful 3D open-wheel arcade racer (Grand Prix style) with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
 Play it at https://mauricestuder.github.io/wakeup/race/
 
 - **7 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
@@ -137,7 +137,10 @@ Play it at https://mauricestuder.github.io/wakeup/race/
   best lap and best race time saved per track.
 - **Handling:** arcade: quick acceleration, ~250 km/h, strong brakes, walls glance you off.
   Hold **DRIFT** and steer to slide round a bend: steer in to tighten, out to widen, let go to grip.
-  Tyre smoke, dust and sparks; chunky cartoon cars that lean, squash and bounce.
+  Tyre smoke, dust and sparks; open-wheel race cars (front and rear wings, halo, coloured tyre walls)
+  with a revving V6 sound and 8 gears.
+- **Circuits:** run-off with painted bands and gravel traps, debris fences, trackside boards (made-up
+  sponsors), a pit building with garages and race control, braking boards before the big stops.
 - **Controls:** W/S or ↑/↓ gas/brake (hold brake when stopped to reverse), A/D or ←/→ steer,
   Space (or Shift) drift, R back on track, Esc pause. Gamepads work (B / shoulder buttons drift).
   On phones: drag on the left half to steer (or switch to buttons in Settings); GAS, BRAKE and a
