@@ -28,6 +28,16 @@ function fbm(x, z, oct = 4) {
   for (let i = 0; i < oct; i++) { s += vnoise(x * f, z * f) * amp; f *= 2.03; amp *= 0.5; }
   return s;
 }
+// Sharp ridges (mountain crests) from folded noise.
+function ridged(x, z, oct = 5) {
+  let s = 0, amp = 0.5, f = 1, w = 1;
+  for (let i = 0; i < oct; i++) {
+    let r = 1 - Math.abs(vnoise(x * f, z * f) * 2 - 1);
+    r *= r * w; w = Math.min(1, r * 2);
+    s += r * amp; f *= 2.07; amp *= 0.5;
+  }
+  return s;
+}
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 function canvasTex(w, h, draw, { repeat = true, srgb = true } = {}) {
@@ -404,7 +414,7 @@ export function buildWorld(scene, track, quality, renderer) {
   const b = track.bounds, margin = quality === 'high' ? 650 : 450;
   const tx0 = b.minX - margin, tz0 = b.minZ - margin;
   const tw = b.maxX - b.minX + 2 * margin, td = b.maxZ - b.minZ + 2 * margin;
-  const segs = quality === 'high' ? 260 : 180;
+  const segs = quality === 'high' ? 340 : 210;
   const segX = segs, segZ = Math.round(segs * td / tw);
   const heights = new Float32Array((segX + 1) * (segZ + 1));
   let yMean = 0; for (let i = 0; i < n; i++) yMean += track.y[i]; yMean /= n;
@@ -460,14 +470,30 @@ export function buildWorld(scene, track, quality, renderer) {
     // docks: flat, with harbour water on low ground
     return fbm(x / 220, z / 220) < 0.42 ? -4 : -0.15;
   }
+  // Where the woods are (trees cluster there and the ground under them is darker).
+  const forestAt = (x, z) => fbm(x / 170 + 11.3, z / 170 - 4.7);
+  // Small mountain lakes (Alpen): bowls carved into low ground away from the road.
+  const lakes = [];
+  if (theme === 'alpen') {
+    for (let t = 0; t < 400 && lakes.length < 3; t++) {
+      const i = Math.floor(R() * n), side = R() < 0.5 ? -1 : 1, r = 26 + R() * 34;
+      const d = wall + 70 + r + R() * 220;
+      const x = track.x[i] - track.tz[i] * d * side, z = track.z[i] + track.tx[i] * d * side;
+      if (track.distanceTo(x, z) < wall + 60 + r) continue;
+      if (lakes.some((L) => Math.hypot(L.x - x, L.z - z) < L.r + r + 120)) continue;
+      let y = Infinity;
+      for (let a = 0; a < 16; a++) for (const f of [0.9, 1.0, 1.15]) {
+        y = Math.min(y, natural(x + Math.sin(a / 16 * Math.PI * 2) * r * f, z + Math.cos(a / 16 * Math.PI * 2) * r * f, 0));
+      }
+      lakes.push({ x, z, r, y: y - 0.6 });
+    }
+  }
+  const inLake = (x, z) => lakes.some((L) => Math.hypot(x - L.x, z - L.z) < L.r + 3);
   {
     const geo = new THREE.PlaneGeometry(tw, td, segX, segZ);
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
-    const col = new Float32Array(p.count * 3);
-    const g1 = new THREE.Color(T.ground[0]), g2 = new THREE.Color(T.ground[1]), rc = new THREE.Color(T.rock);
-    const snow = T.snow != null ? new THREE.Color(T.snow) : null;
-    const c = new THREE.Color();
+    const dist = new Float32Array(p.count), wts = new Float32Array(p.count);
     for (let k = 0; k < p.count; k++) {
       const x = p.getX(k) + tx0 + tw / 2, z = p.getZ(k) + tz0 + td / 2;
       const i = track.nearestIndex(x, z, 4, notBridge);
@@ -484,6 +510,10 @@ export function buildWorld(scene, track, quality, renderer) {
         const bed = river.bed + smooth(7, 30, rd) * 40;
         if (bed < h) h += (bed - h) * keep;
       }
+      for (const L of lakes) { // round bowl, a few metres deep in the middle
+        const q = Math.hypot(x - L.x, z - L.z) / L.r;
+        if (q < 1.6) h = Math.min(h, L.y - 4 + q * q * 6);
+      }
       if (bridgeRuns.length) { // keep the ground well under bridge decks
         const ib = track.nearestIndex(x, z, 4, inBridge);
         if (ib >= 0) {
@@ -493,29 +523,78 @@ export function buildWorld(scene, track, quality, renderer) {
       }
       p.setY(k, h);
       p.setX(k, x); p.setZ(k, z);
-      heights[k] = h;
-      // colour
-      const nz = fbm(x / 25, z / 25);
-      c.copy(g1).lerp(g2, nz);
-      if (theme === 'alpen') {
-        if (h > yMean + 58 + nz * 20) c.copy(snow);
-        else if (w > 0.5 && fbm(x / 60 + 3, z / 60) > 0.6) c.lerp(rc, 0.7);
-      } else if (theme === 'ridge') {
+      heights[k] = h; dist[k] = d; wts[k] = w;
+    }
+    // Colour from height, slope, patches of meadow and forest, and streaks of sand.
+    const col = new Float32Array(p.count * 3);
+    const g1 = new THREE.Color(T.ground[0]), g2 = new THREE.Color(T.ground[1]), rc = new THREE.Color(T.rock);
+    const snow = T.snow != null ? new THREE.Color(T.snow) : null;
+    const meadow = new THREE.Color(theme === 'ridge' ? 0x8fb24c : 0x86a948), bloom = new THREE.Color(0xc9c25a);
+    const floor = new THREE.Color(0x34522a), dirt = new THREE.Color(0x8a7454), shore = new THREE.Color(0xa89a74);
+    const sandLight = new THREE.Color(theme === 'yas' ? 0xe6c99a : 0xe0a066), scrub = new THREE.Color(0x76845a);
+    const band = new THREE.Color(0x8c3e22);
+    const c = new THREE.Color();
+    const cw = tw / segX, cd = td / segZ, row = segX + 1;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), z = p.getZ(k), h = heights[k], w = wts[k];
+      const ix = k % row, iz = (k / row) | 0;
+      const hx = (heights[iz * row + Math.min(segX, ix + 1)] - heights[iz * row + Math.max(0, ix - 1)]) / (2 * cw);
+      const hz = (heights[Math.min(segZ, iz + 1) * row + ix] - heights[Math.max(0, iz - 1) * row + ix]) / (2 * cd);
+      const slope = Math.hypot(hx, hz) * w; // the road's own banks stay grassy
+      const nz = fbm(x / 25, z / 25), big = fbm(x / 90 + 2, z / 90);
+      c.copy(g1).lerp(g2, nz * 0.7 + big * 0.5);
+      if (theme === 'alpen' || theme === 'ridge') {
+        const m = smooth(0.55, 0.68, fbm(x / 70 - 9, z / 70 + 4));
+        c.lerp(meadow, m * 0.75);
+        c.lerp(bloom, m * smooth(0.6, 0.75, fbm(x / 14, z / 14)) * 0.45);
+        c.lerp(floor, smooth(0.46, 0.6, forestAt(x, z)) * 0.7 * w);
+        c.lerp(dirt, smooth(0.45, 0.8, slope) * 0.6);
+        c.lerp(rc, smooth(0.75, 1.3, slope) * 0.85);
+        if (snow && h > yMean + 95 + nz * 30 && slope < 1.1) c.copy(snow);
         if (river && riverDist(x, z) < 16 && h < river.bed + 4) c.set(0xb9a77a);
-        else if (w > 0.5 && fbm(x / 60 + 3, z / 60) > 0.62) c.lerp(rc, 0.6);
+        for (const L of lakes) if (Math.hypot(x - L.x, z - L.z) < L.r * 1.25 && h < L.y + 1.5) c.copy(shore);
       } else if (theme === 'monaco' || theme === 'yas') {
+        if (theme === 'monaco') c.lerp(scrub, smooth(0.5, 0.65, fbm(x / 45, z / 45)) * 0.6 * w);
+        else c.lerp(sandLight, smooth(0.45, 0.7, fbm(x / 10, z / 70)) * 0.5);
+        c.lerp(rc, smooth(0.6, 1.2, slope) * 0.6);
         if (h < -1) c.set(theme === 'yas' ? 0x10263a : 0x0d2c48);
+      } else if (theme === 'canyon') {
+        c.lerp(sandLight, smooth(0.45, 0.7, fbm(x / 12, z / 60)) * 0.45);
+        c.lerp(rc, smooth(4, 30, h) * 0.8);
+        // Rock layers on the slopes.
+        const layer = 0.5 + 0.5 * Math.sin(h * 0.55 + fbm(x / 40, z / 40) * 3);
+        c.lerp(band, smooth(0.5, 1.0, slope) * layer * 0.5);
       } else if (theme === 'city') {
         // plain dark ground
-      } else if (theme === 'canyon') {
-        c.lerp(rc, smooth(4, 30, h) * 0.8);
       } else if (h < -1) c.set(0x10131c);
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const terr = add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // Grainy detail texture so the ground isn't one flat colour up close.
+    const urbanT = theme === 'city' || theme === 'docks';
+    const grain = urbanT ? null : canvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = '#f0f0f0'; g.fillRect(0, 0, W, H);
+      for (let k = 0; k < 2600; k++) {
+        const v = 170 + Math.random() * 85 | 0, s = 1 + Math.random() * 3;
+        g.fillStyle = `rgba(${v},${v},${v},0.5)`;
+        g.fillRect(Math.random() * W, Math.random() * H, s, s);
+      }
+      for (let k = 0; k < 60; k++) {
+        const v = 205 + Math.random() * 50 | 0;
+        g.fillStyle = `rgba(${v},${v},${v},0.35)`;
+        g.beginPath(); g.arc(Math.random() * W, Math.random() * H, 6 + Math.random() * 18, 0, Math.PI * 2); g.fill();
+      }
+    }, { srgb: false });
+    if (grain) { grain.repeat.set(tw / 9, td / 9); grain.anisotropy = 4; }
+    const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain });
+    if (grain) terrMat.color.setScalar(1.1); // the grain darkens a little on average
+    const terr = add(new THREE.Mesh(geo, terrMat));
     terr.receiveShadow = shadows;
+  }
+  for (const L of lakes) {
+    const lw = add(new THREE.Mesh(new THREE.CircleGeometry(L.r * 1.3, 40), new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.08, metalness: 0.4 })));
+    lw.rotation.x = -Math.PI / 2; lw.position.set(L.x, L.y, L.z);
   }
   function terrainHeight(x, z) {
     const fx = (x - tx0) / tw * segX, fz = (z - tz0) / td * segZ;
@@ -526,18 +605,87 @@ export function buildWorld(scene, track, quality, renderer) {
     return (h00 * (1 - ux) + h10 * ux) * (1 - uz) + (h01 * (1 - ux) + h11 * ux) * uz;
   }
 
+  // ----- horizon: one ring of mountains, hills, mesas or dunes around the whole map.
+  // It starts under the edge of the ground (same height there, so no seam) and rises
+  // further out. Lighting and haze are baked into its colours (fog would hide it).
+  const RING = {
+    alpen: { amp: 760, ramp: 380, lo: 0x4e6a4a, mid: 0x6d7888, hi: 0xf4f7fb, h: (x, z) => Math.pow(ridged(x / 560, z / 560) * 0.85 + fbm(x / 300, z / 300) * 0.3, 1.35) },
+    ridge: { amp: 300, ramp: 420, lo: 0x5f8a4e, mid: 0x7f9c86, hi: 0x9db3a4, h: (x, z) => Math.pow(fbm(x / 520, z / 520) * 1.25, 1.8) + ridged(x / 900, z / 900) * 0.2 },
+    canyon: { amp: 190, ramp: 300, lo: 0xc8743e, mid: 0xb45a36, hi: 0xd08850, mesa: true,
+      h: (x, z) => { const v = fbm(x / 420, z / 420) * 1.6 - 0.55; if (v <= 0) return 0; const s = Math.floor(v * 4), f = v * 4 - s; return (s + smooth(0.55, 0.8, f)) / 4 * 0.9 + fbm(x / 60, z / 60) * 0.04; } },
+    monaco: { amp: 430, ramp: 340, lo: 0x6f8058, mid: 0x8f9c8a, hi: 0xb4b8ae, h: (x, z) => Math.pow(fbm(x / 480, z / 480) * 0.9 + ridged(x / 700, z / 700) * 0.45, 1.5) },
+    yas: { amp: 60, ramp: 400, lo: 0xc79a6c, mid: 0xb98a62, hi: 0xd8b088, h: (x, z) => Math.pow(fbm(x / 260, z / 260), 1.3) },
+  }[theme];
+  if (RING) {
+    const A = quality === 'high' ? 200 : 140, Rn = quality === 'high' ? 44 : 30;
+    const r0 = Math.min(tw, td) * 0.42, r1 = 1720;
+    const pos = new Float32Array((A + 1) * (Rn + 1) * 3), idx = [];
+    const cl = new Float32Array(pos.length);
+    for (let ia = 0; ia <= A; ia++) for (let ir = 0; ir <= Rn; ir++) {
+      const a = ia / A * Math.PI * 2, t = ir / Rn, r = r0 + (r1 - r0) * Math.pow(t, 0.8);
+      const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
+      const ox = Math.max(0, tx0 - x, x - (tx0 + tw)), oz = Math.max(0, tz0 - z, z - (tz0 + td));
+      const out = Math.hypot(ox, oz);
+      const inx = Math.min(x - tx0, tx0 + tw - x), inz = Math.min(z - tz0, tz0 + td - z);
+      let y = terrainHeight(x, z);
+      if (out === 0) y -= Math.min(8, Math.min(inx, inz) * 0.3); // tucked under the ground
+      else y += RING.amp * RING.h(x, z) * smooth(0, RING.ramp, out);
+      const k = (ia * (Rn + 1) + ir) * 3;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
+    }
+    for (let ia = 0; ia < A; ia++) for (let ir = 0; ir < Rn; ir++) {
+      const a = ia * (Rn + 1) + ir, b = a + Rn + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const nrm = g.attributes.normal;
+    const lo = new THREE.Color(RING.lo), mid = new THREE.Color(RING.mid), hi = new THREE.Color(RING.hi);
+    const fogC = new THREE.Color(T.fog[0]), skyC = new THREE.Color(T.skyHorizon), sunC = new THREE.Color(T.sun[0]);
+    const hazeFoot = Math.min(0.85, Math.max(0.3, (margin - T.fog[1]) / (T.fog[2] - T.fog[1])));
+    const c = new THREE.Color();
+    for (let v = 0; v < pos.length / 3; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      const ox = Math.max(0, tx0 - x, x - (tx0 + tw)), oz = Math.max(0, tz0 - z, z - (tz0 + td));
+      const rise = Math.max(0, y - terrainHeight(x, z)) / RING.amp; // 0 at the foot, ~1 at the top
+      const ny = nrm.getY(v);
+      c.copy(lo).lerp(mid, smooth(0.05, 0.35, rise) * 0.6 + smooth(0.85, 0.55, ny) * 0.5);
+      if (theme === 'alpen') { if (rise > 0.28 + fbm(x / 90, z / 90) * 0.16 && ny > 0.35) c.copy(hi); }
+      else if (RING.mesa) c.lerp(hi, (0.5 + 0.5 * Math.sin(y * 0.22)) * 0.35 * smooth(0.9, 0.5, ny)).lerp(lo, smooth(0.8, 0.98, ny) * 0.5);
+      else c.lerp(hi, smooth(0.4, 0.9, rise) * 0.6);
+      // Simple sun and sky light.
+      const lit = Math.max(0, nrm.getX(v) * sunDir.x + ny * sunDir.y + nrm.getZ(v) * sunDir.z);
+      const amb = T.night ? 0.42 : 0.55;
+      c.multiplyScalar(amb + (1 - amb) * lit * 0.95);
+      c.r += sunC.r * lit * 0.06; c.g += sunC.g * lit * 0.06; c.b += sunC.b * lit * 0.06;
+      // Haze: strongest at the foot (where it meets the fogged ground), thinner up high.
+      const far = smooth(0, 1300, Math.hypot(ox, oz));
+      const haze = Math.min(0.9, hazeFoot * (1 - smooth(0, 0.35, rise) * 0.75) + far * 0.1);
+      c.lerp(rise > 0.2 ? skyC.clone().lerp(fogC, 0.5) : fogC, haze);
+      cl[v * 3] = c.r; cl[v * 3 + 1] = c.g; cl[v * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    const ring = add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+    ring.renderOrder = -0.5;
+  }
+
   if (theme === 'docks' || theme === 'monaco' || theme === 'yas') {
     const col = theme === 'docks' ? 0x0b1630 : theme === 'yas' ? 0x1b3f66 : 0x1d5f8c;
     const water = add(new THREE.Mesh(new THREE.PlaneGeometry(tw, td), new THREE.MeshStandardMaterial({ color: col, roughness: 0.15, metalness: theme === 'docks' ? 0.6 : 0.3 })));
     water.rotation.x = -Math.PI / 2; water.position.set(tx0 + tw / 2, -1.6, tz0 + td / 2);
   }
   if (river) {
-    const rw = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 160), new THREE.MeshStandardMaterial({ color: 0x3f7fa6, roughness: 0.2, metalness: 0.3 })));
-    // A ribbon that follows the meander.
+    const rw = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 160), new THREE.MeshStandardMaterial({ color: 0x3f7fa6, roughness: 0.2, metalness: 0.3, side: THREE.DoubleSide })));
+    // A ribbon that follows the meander, ending just inside the edge of the ground.
+    const inside = (a) => { const x = river.x - river.tz * a, z = river.z + river.tx * a; return x > tx0 + 30 && x < tx0 + tw - 30 && z > tz0 + 30 && z < tz0 + td - 30; };
+    let rA0 = 0, rA1 = 0;
+    while (rA0 > -2000 && inside(rA0 - 10)) rA0 -= 10;
+    while (rA1 < 2000 && inside(rA1 + 10)) rA1 += 10;
     const g = rw.geometry, p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const u = p.getX(k), v = p.getY(k); // u: -0.5..0.5 across, v: -0.5..0.5 along
-      const along = v * 1800, across = u * 26 - Math.sin(along / 70) * 14 * Math.min(1, Math.abs(along) / 60);
+      const along = rA0 + (v + 0.5) * (rA1 - rA0), across = u * 26 - Math.sin(along / 70) * 14 * Math.min(1, Math.abs(along) / 60);
       p.setXYZ(k, river.x - river.tz * along + river.tx * across, river.bed + 2.2, river.z + river.tx * along + river.tz * across);
     }
     g.computeVertexNormals();
@@ -951,43 +1099,114 @@ export function buildWorld(scene, track, quality, renderer) {
     instanced(sg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), signs, (it, k) => ({ yaw: facing(it), dy: 5 + (k % 4) * 2, scale: [1, 1, 1], color: new THREE.Color(neonCols[k % 4]) }));
   }
 
-  if (theme === 'alpen') {
-    const trees = scatter(quality === 'high' ? 1400 : 700, 4, 220);
-    const leaf = new THREE.MeshLambertMaterial({ color: 0x2f5a2e });
+  // ----- nature: smooth trees, boulders, bushes and grass, grouped into woods and clearings
+  function mergeGeos(list) {
+    const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+    let count = 0; for (const g of parts) count += g.attributes.position.count;
+    const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+    let o = 0;
+    for (const g of parts) { pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.array.length; }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    return out;
+  }
+  // A lumpy ball with smooth normals (for tree crowns, bushes and boulders).
+  function lumpy(detail, amount, seed) {
+    const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, nr = g.attributes.normal, v = new THREE.Vector3();
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k).normalize();
+      const f = 1 + (vnoise(v.x * 1.7 + seed, v.z * 1.7 + v.y * 1.3) - 0.5) * amount * 2;
+      nr.setXYZ(k, v.x, v.y, v.z);
+      p.setXYZ(k, v.x * f, v.y * f, v.z * f);
+    }
+    return g;
+  }
+  const greenTint = (k, a, b) => new THREE.Color(a).lerp(new THREE.Color(b), hash2(k * 1.7, 3.1));
+  function woods(count, { pineShare = 1, minD = 4, maxD = 220, test = null, pineCols = [0x2a5228, 0x3d6a32], leafCols = [0x4a7f2e, 0x7a9a36] } = {}) {
+    const items = scatter(count, minD, maxD, (x, z) => !inLake(x, z) && (!test || test(x, z))
+      && R() < 0.12 + 0.88 * smooth(0.36, 0.5, forestAt(x, z)));
+    for (const it of items) it.h = it.s * (0.8 + R() * 0.45);
+    const pines = items.filter((it, k) => hash2(k, 9.1) < pineShare), round = items.filter((it, k) => hash2(k, 9.1) >= pineShare);
+    const white = () => new THREE.MeshLambertMaterial({ color: 0xffffff });
     const trunk = new THREE.MeshLambertMaterial({ color: 0x5b3a22 });
-    const cone = new THREE.ConeGeometry(2.2, 7, 7); cone.translate(0, 5.2, 0);
-    const cone2 = new THREE.ConeGeometry(1.6, 5, 7); cone2.translate(0, 8.2, 0);
-    instanced(cone, leaf, trees);
-    instanced(cone2, leaf, trees);
-    const tr = new THREE.CylinderGeometry(0.25, 0.35, 2.4, 6); tr.translate(0, 1.2, 0);
-    instanced(tr, trunk, trees);
-    const rocks = scatter(160, 3, 120);
-    instanced(new THREE.IcosahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0x8a8882, flatShading: true, roughness: 1 }), rocks, (it) => ({ scale: [it.s * 1.6, it.s, it.s * 1.3], dy: 0.3 }));
+    if (pines.length) {
+      const pine = mergeGeos([[2.3, 4.0, 3.3], [1.8, 3.5, 5.5], [1.2, 3.0, 7.6], [0.6, 2.0, 9.3]].map(([r, h, y]) => {
+        const c = new THREE.ConeGeometry(r, h, quality === 'high' ? 10 : 7, 1, true); c.translate(0, y, 0); return c;
+      }));
+      instanced(pine, white(), pines, (it, k) => ({ scale: [it.s, it.h, it.s], color: greenTint(k, pineCols[0], pineCols[1]) }));
+      const tr = new THREE.CylinderGeometry(0.22, 0.34, 2.4, 7); tr.translate(0, 1.2, 0);
+      instanced(tr, trunk, pines, (it) => ({ scale: [it.s, it.h, it.s] }));
+    }
+    if (round.length) {
+      const a = lumpy(quality === 'high' ? 2 : 1, 0.14, 1.3); a.scale(2.6, 2.2, 2.6); a.translate(0, 5.6, 0);
+      const b = lumpy(1, 0.12, 4.1); b.scale(1.7, 1.5, 1.7); b.translate(1.2, 7.0, 0.5);
+      const c = lumpy(1, 0.12, 7.7); c.scale(1.6, 1.4, 1.6); c.translate(-1.1, 6.8, -0.6);
+      instanced(mergeGeos([a, b, c]), white(), round, (it, k) => ({ scale: [it.s, it.h, it.s], color: greenTint(k + 50, leafCols[0], leafCols[1]) }));
+      const tr = new THREE.CylinderGeometry(0.28, 0.4, 4.2, 7); tr.translate(0, 2.1, 0);
+      instanced(tr, trunk, round, (it) => ({ scale: [it.s, it.h, it.s] }));
+    }
+    return items;
+  }
+  function boulders(count, minD, maxD, colA, colB) {
+    const rocks = scatter(count, minD, maxD, (x, z) => !inLake(x, z));
+    const g = lumpy(quality === 'high' ? 2 : 1, 0.22, 2.2);
+    instanced(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), rocks, (it, k) => ({
+      scale: [it.s * 1.7, it.s * (0.7 + hash2(k, 1) * 0.6), it.s * 1.3], dy: 0.1, color: greenTint(k, colA, colB),
+    }));
+  }
+  function bushes(count, minD, maxD, colA, colB, flat = 0.6, test = null) {
+    const items = scatter(count, minD, maxD, (x, z) => !inLake(x, z) && (!test || test(x, z)));
+    const g = lumpy(1, 0.18, 5.5);
+    instanced(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), items, (it, k) => ({
+      scale: [it.s * 1.1, it.s * flat, it.s * 1.1], dy: it.s * flat * 0.45, color: greenTint(k, colA, colB),
+    }));
+  }
+  function grass(count, maxD, colA, colB) {
+    const items = scatter(count, 1.2, maxD, (x, z) => !inLake(x, z));
+    const blades = [];
+    for (let k = 0; k < 7; k++) {
+      const c = new THREE.ConeGeometry(0.07, 0.8 + hash2(k, 2) * 0.5, 3, 1, true);
+      c.translate(0, 0.4, 0); c.rotateZ((hash2(k, 5) - 0.5) * 0.7); c.rotateX((hash2(k, 7) - 0.5) * 0.7);
+      c.translate((hash2(k, 11) - 0.5) * 0.7, 0, (hash2(k, 13) - 0.5) * 0.7);
+      blades.push(c);
+    }
+    instanced(mergeGeos(blades), new THREE.MeshLambertMaterial({ color: 0xffffff }), items, (it, k) => ({ scale: [it.s, it.s, it.s], color: greenTint(k, colA, colB) }));
+  }
+  const many = (hi, lo) => (quality === 'high' ? hi : lo);
+  // Palm crown: drooping fronds (two bent segments each) and a few coconuts.
+  function palmCrown() {
+    const parts = [];
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2 + hash2(k, 3) * 0.4, len = 2.2 + hash2(k, 4) * 0.8;
+      const s1 = new THREE.BoxGeometry(0.9, 0.06, len); s1.translate(0, 0, len / 2); s1.rotateX(0.18);
+      const s2 = new THREE.BoxGeometry(0.6, 0.06, len * 0.8); s2.translate(0, 0, len * 0.4); s2.rotateX(0.75);
+      s2.translate(0, -Math.sin(0.18) * len, Math.cos(0.18) * len);
+      for (const g of [s1, s2]) { g.rotateY(a); g.translate(0, 7.3, 0); parts.push(g); }
+    }
+    for (let k = 0; k < 3; k++) { const c = new THREE.SphereGeometry(0.22, 6, 4); c.translate(Math.sin(k * 2.1) * 0.3, 7.0, Math.cos(k * 2.1) * 0.3); parts.push(c); }
+    return mergeGeos(parts);
+  }
+
+  if (theme === 'alpen') {
+    woods(many(1500, 750), { pineShare: 0.85 });
+    boulders(many(200, 110), 3, 160, 0x8a8882, 0xa29e94);
+    bushes(many(260, 130), 2, 40, 0x3f6a2c, 0x5f8a34);
+    grass(many(900, 350), 30, 0x5f8f3a, 0x9ab04c);
     // Chalets.
-    const chalets = scatter(14, 12, 90);
+    const chalets = scatter(14, 12, 90, (x, z) => !inLake(x, z));
     const body = new THREE.BoxGeometry(8, 4.5, 6); body.translate(0, 2.25, 0);
     instanced(body, new THREE.MeshLambertMaterial({ color: 0xa8743f }), chalets, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     const roofG = new THREE.CylinderGeometry(0.01, 5.4, 3, 4, 1); roofG.rotateY(Math.PI / 4); roofG.scale(1.25, 1, 0.95); roofG.translate(0, 6, 0);
     instanced(roofG, new THREE.MeshLambertMaterial({ color: 0x6a3020 }), chalets, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     // Cows on the meadows.
-    const cows = scatter(26, 8, 60, (x, z) => terrainHeight(x, z) < yMean + 40);
+    const cows = scatter(26, 8, 60, (x, z) => terrainHeight(x, z) < yMean + 40 && forestAt(x, z) < 0.45);
     const cowBody = new THREE.BoxGeometry(0.9, 0.9, 1.9); cowBody.translate(0, 1.05, 0);
     instanced(cowBody, new THREE.MeshLambertMaterial({ color: 0xffffff }), cows, (it, k) => ({ scale: [1, 1, 1], color: new THREE.Color(k % 3 ? 0x6b4a2b : 0xf2f0ea) }));
     const cowHead = new THREE.BoxGeometry(0.5, 0.5, 0.6); cowHead.translate(0, 1.45, 1.15);
     instanced(cowHead, new THREE.MeshLambertMaterial({ color: 0xe9e4da }), cows, () => ({ scale: [1, 1, 1] }));
     const legs = new THREE.BoxGeometry(0.75, 0.6, 1.5); legs.translate(0, 0.3, 0);
     instanced(legs, new THREE.MeshLambertMaterial({ color: 0x3a2b20 }), cows, () => ({ scale: [1, 1, 1] }));
-    // Big snowy peaks on the horizon.
-    const peaks = [];
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2 + R() * 0.3, d = 1200 + R() * 300;
-      peaks.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -20, s: 1, yaw: R() * 6, h: 260 + R() * 260, r: 260 + R() * 160 });
-    }
-    const pg = new THREE.ConeGeometry(1, 1, 6); pg.translate(0, 0.5, 0);
-    const pm = new THREE.MeshLambertMaterial({ color: 0x6f7c8f, fog: false, flatShading: true });
-    instanced(pg, pm, peaks, (it) => ({ scale: [it.r, it.h, it.r] }));
-    const cap = new THREE.ConeGeometry(1, 1, 6); cap.translate(0, 0.5, 0);
-    instanced(cap, new THREE.MeshLambertMaterial({ color: 0xf6f8fb, fog: false, flatShading: true }), peaks, (it) => ({ scale: [it.r * 0.36, it.h * 0.36, it.r * 0.36], dy: it.h * 0.645 }));
   } else if (theme === 'docks') {
     cityBlocks(quality === 'high' ? 260 : 150, 8, 140, 12, 62, (x, z) => terrainHeight(x, z) > -1);
     // Containers on the quay.
@@ -1022,35 +1241,19 @@ export function buildWorld(scene, track, quality, renderer) {
     const tops = tallRoofs.filter((t) => t.h > 70);
     instanced(new THREE.SphereGeometry(0.8, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2020 }), tops, (it) => ({ dy: it.h + 0.8, scale: [1, 1, 1] }));
   } else if (theme === 'ridge') {
-    const trees = scatter(quality === 'high' ? 1300 : 650, 4, 230, (x, z) => !river || riverDist(x, z) > 12);
-    const leaf = new THREE.MeshLambertMaterial({ color: 0x2e5a2a });
-    const leaf2 = new THREE.MeshLambertMaterial({ color: 0x4f7f2e, flatShading: true });
-    const trunk = new THREE.MeshLambertMaterial({ color: 0x5b3a22 });
-    const pines = trees.filter((_, k) => k % 3), round = trees.filter((_, k) => !(k % 3));
-    const cone = new THREE.ConeGeometry(2.0, 7, 7); cone.translate(0, 5.0, 0);
-    const cone2 = new THREE.ConeGeometry(1.4, 4.5, 7); cone2.translate(0, 8.0, 0);
-    instanced(cone, leaf, pines);
-    instanced(cone2, leaf, pines);
-    instanced(new THREE.IcosahedronGeometry(2.8, 0), leaf2, round, (it) => ({ scale: [it.s, it.s * 0.9, it.s], dy: 4.6 * it.s }));
-    const tr = new THREE.CylinderGeometry(0.25, 0.35, 2.6, 6); tr.translate(0, 1.3, 0);
-    instanced(tr, trunk, trees);
-    const rocks = scatter(140, 3, 120);
-    instanced(new THREE.IcosahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0x8a8882, flatShading: true, roughness: 1 }), rocks, (it) => ({ scale: [it.s * 1.6, it.s, it.s * 1.3], dy: 0.3 }));
+    const dry = (x, z) => !river || riverDist(x, z) > 12;
+    woods(many(1400, 700), { pineShare: 0.55, test: dry });
+    boulders(many(170, 90), 3, 140, 0x8a8882, 0x9c968a);
+    bushes(many(280, 140), 2, 40, 0x46762c, 0x6f9a38);
+    grass(many(900, 350), 30, 0x6a9a3c, 0xa2b850);
     // Farmhouses with red roofs.
-    const farms = scatter(12, 14, 90, (x, z) => !river || riverDist(x, z) > 30);
+    const farms = scatter(12, 14, 90, (x, z) => (!river || riverDist(x, z) > 30) && forestAt(x, z) < 0.5);
     const body = new THREE.BoxGeometry(9, 4.5, 6.5); body.translate(0, 2.25, 0);
     instanced(body, new THREE.MeshLambertMaterial({ color: 0xece4d2 }), farms, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     const roofG = new THREE.CylinderGeometry(0.01, 5.8, 3, 4, 1); roofG.rotateY(Math.PI / 4); roofG.scale(1.25, 1, 0.95); roofG.translate(0, 6, 0);
     instanced(roofG, new THREE.MeshLambertMaterial({ color: 0xa23a26 }), farms, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
-    // Rolling hills on the horizon.
-    const hills = [];
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2 + R() * 0.3, d = 1150 + R() * 250;
-      hills.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -30, s: 1, yaw: R() * 6, h: 140 + R() * 120, r: 320 + R() * 160 });
-    }
-    const hg = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    instanced(hg, new THREE.MeshLambertMaterial({ color: 0x7f9c86, fog: false, flatShading: true }), hills, (it) => ({ scale: [it.r, it.h, it.r] }));
   } else if (theme === 'monaco') {
+    bushes(many(160, 90), 3, 60, 0x55683a, 0x7d8a4e, 0.6, (x, z) => terrainHeight(x, z) > -0.5);
     // Pastel apartment blocks stepping up the hill.
     const dayWin = canvasTex(64, 128, (g, w, h) => {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
@@ -1078,10 +1281,9 @@ export function buildWorld(scene, track, quality, renderer) {
     instanced(cabin, new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.2, metalness: 0.4 }), yachts, (it) => ({ scale: [it.s, it.s, it.s] }));
     // Palm trees along the road.
     const palms = scatter(110, 1.5, 7, (x, z) => terrainHeight(x, z) > -1);
-    const pt = new THREE.CylinderGeometry(0.2, 0.3, 7, 6); pt.translate(0, 3.5, 0);
+    const pt = new THREE.CylinderGeometry(0.18, 0.3, 7, 8); pt.translate(0, 3.5, 0);
     instanced(pt, new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), palms);
-    const crown = new THREE.ConeGeometry(2.6, 1.6, 7, 1, true); crown.rotateX(Math.PI); crown.translate(0, 7.4, 0);
-    instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f7f35, side: THREE.DoubleSide, flatShading: true }), palms);
+    instanced(palmCrown(), new THREE.MeshLambertMaterial({ color: 0xffffff }), palms, (it, k) => ({ color: greenTint(k, 0x3a7a30, 0x5f8f38) }));
     // The casino at the top of the hill, on the outside of the bend.
     let top = 0;
     for (let i = 0; i < n; i++) if (track.y[i] > track.y[top]) top = i;
@@ -1102,15 +1304,8 @@ export function buildWorld(scene, track, quality, renderer) {
       g.rotation.y = Math.atan2(-track.tz[top] * -side, track.tx[top] * -side);
       add(g);
     }
-    // Mountains behind the town.
-    const hills = [];
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2 + R() * 0.3, d = 1200 + R() * 250;
-      hills.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -20, s: 1, yaw: R() * 6, h: 220 + R() * 200, r: 300 + R() * 150 });
-    }
-    const pg = new THREE.ConeGeometry(1, 1, 7); pg.translate(0, 0.5, 0);
-    instanced(pg, new THREE.MeshLambertMaterial({ color: 0x8f9c8a, fog: false, flatShading: true }), hills, (it) => ({ scale: [it.r, it.h, it.r] }));
   } else if (theme === 'yas') {
+    bushes(many(160, 90), 3, 80, 0x8f8a52, 0xb0a068, 0.5, (x, z) => terrainHeight(x, z) > -0.5);
     // Abu Dhabi skyline far away, lit up at dusk.
     cityBlocks(quality === 'high' ? 90 : 50, 260, 520, 50, 170);
     // Low sand-coloured buildings near the track.
@@ -1138,10 +1333,9 @@ export function buildWorld(scene, track, quality, renderer) {
     instanced(hg, new THREE.MeshBasicMaterial({ color: 0xfff6e0 }), masts, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     // Palms.
     const palms = scatter(130, 2, 10, (x, z) => terrainHeight(x, z) > -1);
-    const pt = new THREE.CylinderGeometry(0.2, 0.3, 7, 6); pt.translate(0, 3.5, 0);
+    const pt = new THREE.CylinderGeometry(0.18, 0.3, 7, 8); pt.translate(0, 3.5, 0);
     instanced(pt, new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), palms);
-    const crown = new THREE.ConeGeometry(2.6, 1.6, 7, 1, true); crown.rotateX(Math.PI); crown.translate(0, 7.4, 0);
-    instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f7f35, side: THREE.DoubleSide, flatShading: true }), palms);
+    instanced(palmCrown(), new THREE.MeshLambertMaterial({ color: 0xffffff }), palms, (it, k) => ({ color: greenTint(k, 0x3a7a30, 0x5f8f38) }));
     // Yachts in the marina.
     const yachts = [];
     for (let t = 0; t < 4000 && yachts.length < 45; t++) {
@@ -1186,34 +1380,35 @@ export function buildWorld(scene, track, quality, renderer) {
       g.traverse((m) => { if (m.isMesh && !m.material.wireframe) { m.castShadow = shadows; m.receiveShadow = shadows; } });
       add(g);
     }
-    // Dunes on the horizon.
-    const dunes = [];
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2 + R() * 0.3, d = 1100 + R() * 300;
-      dunes.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -10, s: 1, yaw: R() * 6 });
-    }
-    const dg = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    instanced(dg, new THREE.MeshLambertMaterial({ color: 0xb98a62, fog: false }), dunes, () => ({ scale: [260 + R() * 200, 40 + R() * 50, 180 + R() * 160] }));
   } else {
-    // Canyon: red rock spires, mesas, cacti, bushes.
-    const rocks = scatter(quality === 'high' ? 220 : 130, 6, 220);
-    const rg = new THREE.IcosahedronGeometry(1, 0);
-    instanced(rg, new THREE.MeshStandardMaterial({ color: 0xb0583a, flatShading: true, roughness: 1 }), rocks, (it) => {
-      const w = 3 + R() * 9, h = 4 + R() * 22 * Math.min(1, it.d / 60);
-      return { scale: [w, h, w * (0.6 + R() * 0.8)], dy: h * 0.3 };
+    // Canyon: layered rock spires, boulders, cacti and dry shrubs.
+    const spireG = new THREE.CylinderGeometry(0.62, 1, 1, 12, 12);
+    {
+      const p = spireG.attributes.position, cols = [];
+      const dark = new THREE.Color(0x9c4a30), light = new THREE.Color(0xc9784c), c = new THREE.Color();
+      for (let k = 0; k < p.count; k++) {
+        const x = p.getX(k), y = p.getY(k) + 0.5, z = p.getZ(k), a = Math.atan2(x, z);
+        const f = 1 + (vnoise(Math.cos(a) * 1.6 + y * 2.5, Math.sin(a) * 1.6 + 7) - 0.5) * 0.5 - Math.max(0, y - 0.85) * 0.8;
+        p.setXYZ(k, x * f, y, z * f);
+        c.copy(dark).lerp(light, 0.5 + 0.5 * Math.sin(y * 24 + vnoise(a * 2, y * 4) * 2)).multiplyScalar(0.8 + y * 0.25);
+        cols.push(c.r, c.g, c.b);
+      }
+      spireG.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      spireG.computeVertexNormals();
+    }
+    const spires = scatter(many(170, 100), 8, 220);
+    instanced(spireG, new THREE.MeshLambertMaterial({ vertexColors: true }), spires, (it) => {
+      const w = 3 + R() * 8, h = 6 + R() * 30 * Math.min(1, it.d / 60);
+      return { scale: [w, h, w * (0.6 + R() * 0.7)], dy: -1 };
     });
-    const mesas = [];
-    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2 + R() * 0.3, d = 900 + R() * 400; mesas.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -5, s: 1, yaw: R() * 6 }); }
-    const mg = new THREE.CylinderGeometry(1, 1.25, 1, 7); mg.translate(0, 0.5, 0);
-    instanced(mg, new THREE.MeshLambertMaterial({ color: 0xb45a36, fog: false, flatShading: true }), mesas, () => ({ scale: [90 + R() * 120, 70 + R() * 110, 90 + R() * 120] }));
-    const cacti = scatter(quality === 'high' ? 380 : 220, 3, 150);
-    const cg = new THREE.CylinderGeometry(0.35, 0.4, 4.5, 7); cg.translate(0, 2.25, 0);
-    const cm = new THREE.MeshLambertMaterial({ color: 0x3f6b35 });
-    instanced(cg, cm, cacti);
-    const arm = new THREE.CylinderGeometry(0.25, 0.25, 1.8, 6); arm.translate(0.9, 2.8, 0);
-    instanced(arm, cm, cacti);
-    const bush = scatter(300, 2, 120);
-    instanced(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: 0x7c6a3a, flatShading: true }), bush, (it) => ({ scale: [it.s, it.s * 0.6, it.s], dy: 0.2 }));
+    boulders(many(160, 90), 4, 200, 0xa8502e, 0xc0683a);
+    const cacti = scatter(many(380, 220), 3, 150);
+    const cg = new THREE.CylinderGeometry(0.35, 0.4, 4.5, 8); cg.translate(0, 2.25, 0);
+    const top = new THREE.SphereGeometry(0.35, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2); top.translate(0, 4.5, 0);
+    const arm = new THREE.CylinderGeometry(0.25, 0.25, 1.8, 7); arm.translate(0.9, 2.8, 0);
+    const cm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    instanced(mergeGeos([cg, top, arm]), cm, cacti, (it, k) => ({ color: greenTint(k, 0x3f6b35, 0x5f8040) }));
+    bushes(many(320, 180), 2, 120, 0x7c6a3a, 0x9a8a4a, 0.55);
   }
 
   return {
