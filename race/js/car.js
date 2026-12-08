@@ -19,8 +19,8 @@ export const SPEC = {
   rMax: 2.1,        // fastest yaw (rad/s) with grip
   gripK: 11,        // how fast the velocity follows the nose (1/s)
   driftMin: 9,      // m/s needed to start a drift
-  idle: 900, redline: 7400,
-  gearAt: [0, 0.16, 0.3, 0.45, 0.6, 0.78], // fraction of top speed where each gear starts
+  idle: 4000, redline: 12000, // revs like a race engine
+  gearAt: [0, 0.12, 0.22, 0.33, 0.44, 0.56, 0.69, 0.83], // fraction of top speed where each of the 8 gears starts
   halfLen: 2.1, halfWid: 1.0,
 };
 
@@ -176,8 +176,8 @@ export class Car {
     const lo = SPEC.gearAt[gi], hi = SPEC.gearAt[gi + 1] ?? 1.02;
     const inGear = this.reverse ? fr * 4 : (fr - lo) / (hi - lo);
     let rpm = SPEC.idle + (SPEC.redline - SPEC.idle) * (0.42 + 0.58 * clamp(inGear, 0, 1));
-    if (Math.abs(this.u) < 2) rpm = SPEC.idle + throttle * 3800;
-    rpm += this.spin * 1500 + (this.drifting ? 500 * throttle : 0);
+    if (Math.abs(this.u) < 2) rpm = SPEC.idle + throttle * 5500;
+    rpm += this.spin * 2200 + (this.drifting ? 800 * throttle : 0);
     this.rpm += (Math.min(SPEC.redline, rpm) - this.rpm) * Math.min(1, dt * 10);
 
     // ---- move

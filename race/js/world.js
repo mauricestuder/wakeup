@@ -173,7 +173,6 @@ export function buildWorld(scene, track, quality, renderer) {
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
     g.fillStyle = T.line;
     g.fillRect(6, 0, 6, h); g.fillRect(w - 12, 0, 6, h);
-    if (T.centre) for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 3, y, 6, 64);
   });
   asphalt.repeat.set(1, 1);
   const kerbTex = canvasTex(64, 128, (g, w, h) => {
@@ -598,6 +597,7 @@ export function buildWorld(scene, track, quality, renderer) {
       const x = track.x[i] - track.tz[i] * d * side, z = track.z[i] + track.tx[i] * d * side;
       if (track.distanceTo(x, z) < wall + minD - 0.5) continue;
       if (tunnelSample(track.nearestIndex(x, z, 4)) && d < wall + 40) continue;
+      if (reserved.some((r) => Math.hypot(x - r.x, z - r.z) < r.r)) continue;
       if (test && !test(x, z, i, side, d)) continue;
       out.push({ x, z, y: terrainHeight(x, z), i, side, d, yaw: R() * Math.PI * 2, s: 0.7 + R() * 0.6 });
     }
@@ -695,6 +695,209 @@ export function buildWorld(scene, track, quality, renderer) {
     stand.position.set(track.x[si] - track.tz[si] * d * side - track.tx[si] * 10, track.y[si], track.z[si] + track.tx[si] * d * side - track.tz[si] * 10);
     stand.rotation.y = Math.atan2(track.tx[si], track.tz[si]) + Math.PI / 2 * side;
     add(stand);
+  }
+
+  // ----- race-circuit details: run-off, debris fence, trackside boards, pit building, braking boards
+  const wallTop = T.barrier === 'concrete' ? 1.25 : T.barrier === 'armco' ? 0.85 : 0.8;
+  const runoff = wall - hw;
+  // Which side the centre of the bend is on (+1 / -1) and how tight it is, smoothed along the track.
+  const bendSide = new Float32Array(n), bendK = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const d = (track.tx[j] - track.tx[i]) * -track.tz[i] + (track.tz[j] - track.tz[i]) * track.tx[i];
+    bendSide[i] = Math.sign(d);
+  }
+  for (let i = 0; i < n; i++) {
+    let k = 0, sd = 0;
+    for (let o = -14; o <= 14; o++) { const j = (i + o + n) % n; const c = Math.abs(track.curv[j]); if (c > k) { k = c; sd = bendSide[j]; } }
+    bendK[i] = k; bendSide[i] = sd;
+  }
+  // Run-off between the kerbs and the wall: tarmac, a painted band and gravel on the outside of tight bends.
+  {
+    const paint = new THREE.Color(T.runoffPaint ?? 0x2f8f4e), tar = new THREE.Color(T.asphalt).multiplyScalar(1.12);
+    const gravel = new THREE.Color(T.gravel ?? 0xcdb98e);
+    const bands = runoff >= 3.2 ? [[hw, hw + 1.15, 'tar'], [hw + 1.15, hw + 2.2, 'paint'], [hw + 2.2, wall - 0.05, 'outer']] : [[hw, wall - 0.05, 'tar']];
+    const pos = [], col = [], idx = [];
+    let vc = 0;
+    const c = new THREE.Color();
+    for (const side of [-1, 1]) for (const [l0, l1, kind] of bands) {
+      let prev = false;
+      for (let k = 0; k <= n; k++) {
+        const i = k % n, on = !(track.flag[i] & TUNNEL);
+        if (on) {
+          const nx = -track.tz[i], nz = track.tx[i];
+          const g = kind === 'outer' && bendSide[i] === -side ? Math.min(1, Math.max(0, (bendK[i] - 1 / 140) * 160)) : 0;
+          c.copy(kind === 'paint' ? paint : tar).lerp(gravel, g);
+          for (const l of [l0, l1]) {
+            pos.push(track.x[i] + nx * l * side, track.y[i] + 0.025, track.z[i] + nz * l * side);
+            col.push(c.r, c.g, c.b);
+          }
+          if (prev) { const a = vc - 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+          vc += 2;
+        }
+        prev = on;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));
+    m.receiveShadow = shadows;
+  }
+  // A strip that follows the track at a lateral offset, with u running along the track (for textures).
+  function texStrip(lat, y0, y1, keep, uScale, flip) {
+    const pos = [], uv = [], idx = []; let vc = 0, prev = false;
+    for (let k = 0; k <= n; k++) {
+      const i = k % n, on = !(track.flag[i] & TUNNEL) && keep(i);
+      if (on) {
+        const nx = -track.tz[i], nz = track.tx[i], s = k === n ? track.length : track.s[i];
+        const x = track.x[i] + nx * lat, z = track.z[i] + nz * lat, y = track.y[i];
+        pos.push(x, y + y0, z, x, y + y1, z);
+        const u = s / uScale * (flip ? -1 : 1);
+        uv.push(u, 0, u, 1);
+        if (prev) { const a = vc - 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        vc += 2;
+      }
+      prev = on;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  // Debris fence on top of the walls.
+  {
+    const fenceTex = canvasTex(64, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(200,205,212,0.55)'; g.lineWidth = 2;
+      for (let o = -64; o < 128; o += 16) { g.beginPath(); g.moveTo(o, 0); g.lineTo(o + 64, 64); g.moveTo(o + 64, 0); g.lineTo(o, 64); g.stroke(); }
+      g.fillStyle = 'rgba(120,124,130,0.9)'; g.fillRect(0, 0, w, 3);
+    }, { srgb: true });
+    fenceTex.repeat.set(1, 1);
+    const fh = 2.6;
+    const mat = new THREE.MeshBasicMaterial({ map: fenceTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: T.night ? 0x9a9aa6 : 0xffffff });
+    for (const side of [-1, 1]) {
+      const g = texStrip(side * (wall + 0.15), wallTop, wallTop + fh, () => true, 1.5);
+      add(new THREE.Mesh(g, mat)).renderOrder = 2;
+    }
+    posts(wall + 0.18, 5, wallTop + fh + 0.2, 0x5a5d63);
+  }
+  // Trackside advertising boards on the straights (made-up sponsors).
+  {
+    const brands = [
+      ['LATE BRAKE', '#e8262b', '#fff'], ['APEX OIL', '#111318', '#ffcc1c'], ['TURBO COLA', '#d01f3c', '#fff'],
+      ['GRID ENERGY', '#1c58d6', '#fff'], ['PIT STOP TYRES', '#f4f4f4', '#111'], ['SLIPSTREAM AIR', '#0aa37f', '#fff'],
+      ['CHICANE WATCHES', '#2a2a30', '#e9c46a'], ['POLE POSITION BANK', '#ff7a1a', '#111'],
+    ];
+    const adTex = canvasTex(2048, 64, (g, w, h) => {
+      const pw = w / brands.length;
+      brands.forEach(([txt, bg, fg], k) => {
+        g.fillStyle = bg; g.fillRect(k * pw, 0, pw, h);
+        g.fillStyle = fg; g.font = 'italic 900 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(txt, k * pw + pw / 2, h / 2 + 2, pw - 16);
+        g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(k * pw, 0, 2, h);
+      });
+    });
+    const mat = new THREE.MeshStandardMaterial({ map: adTex, roughness: 0.6, side: THREE.DoubleSide, emissive: T.night ? 0xffffff : 0x000000, emissiveMap: T.night ? adTex : null, emissiveIntensity: 0.55 });
+    const straight = (i) => bendK[i] < 1 / 160;
+    const top = Math.min(0.95, wallTop - 0.08);
+    for (const side of [-1, 1]) add(new THREE.Mesh(texStrip(side * (wall - 0.03), 0.08, top, straight, 64, side > 0), mat));
+  }
+  // Keep scenery out of these circles (pit building, grandstand).
+  const reserved = [];
+  {
+    const sp = Math.floor(n * 0.985) % n;
+    const p = track.pointAt(track.s[sp] - 10, -(wall + 12));
+    reserved.push({ x: p.x, z: p.z, r: 38 });
+  }
+  let pitsAt = null;
+  // Pit building with garages along the start straight (on the other side from the grandstand).
+  {
+    const L = 84, lane = 8, depth = 13, h = 7;
+    const fits = (c) => {
+      for (let a = -L / 2 - 6; a <= L / 2 + 6; a += 6) {
+        if (bendK[track.indexAt(((c + a) % track.length + track.length) % track.length)] > 1 / 250) return false;
+        for (let l = wall + 1; l <= wall + lane + depth + 4; l += 3) {
+          const p = track.pointAt(c + a, l);
+          if (track.distanceTo(p.x, p.z) < l - 1.5) return false;
+        }
+      }
+      return true;
+    };
+    const c = [-34, -60, 14, 44, 70, 100, 130, -90].find(fits);
+    pitsAt = c ?? null;
+    if (c !== undefined) {
+      const p = track.pointAt(c, wall + lane + depth / 2);
+      const yaw = Math.atan2(p.tx, p.tz) + Math.PI / 2; // local +z faces the track
+      const g = new THREE.Group();
+      g.position.set(p.x, track.pointAt(c).y, p.z); g.rotation.y = yaw;
+      const garTex = canvasTex(1024, 64, (x, w, hh) => {
+        x.fillStyle = '#d9dce2'; x.fillRect(0, 0, w, hh);
+        const doors = 12, dw = w / doors;
+        const teams = ['#e8262b', '#1c58d6', '#f6c61c', '#22b25e', '#f2f2f2', '#24262b', '#f47220', '#8a46e0', '#0aa37f', '#d01f3c', '#2a2a30', '#ff7a1a'];
+        for (let k = 0; k < doors; k++) {
+          x.fillStyle = '#15161b'; x.fillRect(k * dw + 6, 14, dw - 12, hh - 14);
+          x.fillStyle = teams[k]; x.fillRect(k * dw + 6, 6, dw - 12, 7);
+          x.fillStyle = T.night ? '#f4e2b0' : '#3a3d45'; x.fillRect(k * dw + 14, 22, dw - 28, hh - 30);
+        }
+      });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xd9dce2, roughness: 0.7 });
+      const front = new THREE.MeshStandardMaterial({ map: garTex, roughness: 0.7, emissive: T.night ? 0xffffff : 0, emissiveMap: T.night ? garTex : null, emissiveIntensity: 0.5 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(L, h + 8, depth), [wallMat, wallMat, wallMat, wallMat, wallMat, wallMat]);
+      body.position.y = h / 2 - 4; g.add(body);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(L, h - 1.4), front); face.position.set(0, (h - 1.4) / 2, depth / 2 + 0.02); g.add(face);
+      // Glass upper floor and a roof overhang.
+      const glass = new THREE.MeshStandardMaterial({ color: 0x223044, roughness: 0.1, metalness: 0.6, emissive: T.night ? 0x6a5a40 : 0, emissiveIntensity: 0.6 });
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(L - 4, 3.6, depth - 2), glass); upper.position.set(0, h + 1.8, -0.4); g.add(upper);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(L + 2, 0.5, depth + 3), wallMat); roof.position.set(0, h + 3.8, 0.8); g.add(roof);
+      // Race control tower at one end.
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(9, 18, 9), wallMat); tower.position.set(L / 2 + 5, 5, -1); g.add(tower);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(11, 4, 11), glass); cab.position.set(L / 2 + 5, 16, -1); g.add(cab);
+      // Pit lane: tarmac with a white line, and the pit wall gantry.
+      const laneMesh = new THREE.Mesh(new THREE.PlaneGeometry(L + 30, lane), new THREE.MeshStandardMaterial({ color: new THREE.Color(T.asphalt).multiplyScalar(1.1), roughness: 0.95 }));
+      laneMesh.rotation.x = -Math.PI / 2; laneMesh.position.set(0, 0.04, depth / 2 + lane / 2); g.add(laneMesh);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(L + 30, 0.25), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      line.rotation.x = -Math.PI / 2; line.position.set(0, 0.06, depth / 2 + lane - 1.2); g.add(line);
+      const pw = new THREE.Mesh(new THREE.BoxGeometry(L, 0.6, 1.4), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.6 }));
+      pw.position.set(0, wallTop + 1.6, depth / 2 + lane + 0.2); g.add(pw); // timing stands on the pit wall
+      add(g);
+      for (let a = -L / 2; a <= L / 2 + 12; a += 16) { const q = track.pointAt(c + a, wall + lane + depth / 2); reserved.push({ x: q.x, z: q.z, r: 18 }); }
+    }
+  }
+  // Braking boards (3, 2, 1) before the big stops.
+  {
+    const numTex = [3, 2, 1].map((num) => canvasTex(64, 96, (g, w, h) => {
+      g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#e8262b'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+      g.fillStyle = '#111'; g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(num), w / 2, h / 2 + 3);
+    }, { repeat: false }));
+    const mats = numTex.map((t) => new THREE.MeshBasicMaterial({ map: t }));
+    const plane = new THREE.PlaneGeometry(1.1, 1.6);
+    const postGeo = new THREE.BoxGeometry(0.1, 1.2, 0.1), postMat = new THREE.MeshStandardMaterial({ color: 0x55585e });
+    let last = -1e9;
+    for (let i = 1; i < n; i++) {
+      const s = track.s[i];
+      // A bend that starts after at least 140 m of near-straight road.
+      if (!(bendK[i] >= 1 / 45 && bendK[i - 1] < 1 / 45)) continue;
+      if (s - last < 250) continue;
+      let ok = true;
+      for (let d = 160; d > 40; d -= 10) if (bendK[track.indexAt((s - d + track.length) % track.length)] > 1 / 120) ok = false;
+      if (!ok) continue;
+      last = s;
+      // Boards on the outside of the bend.
+      const side = -bendSide[i] || 1;
+      [150, 100, 50].forEach((d, k) => {
+        const p = track.pointAt(s - d, side * (wall + 0.9));
+        const m = new THREE.Mesh(plane, mats[k]);
+        m.position.set(p.x, p.y + 1.25 + wallTop, p.z);
+        m.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI; // facing the cars that come towards it
+        add(m);
+        const post = new THREE.Mesh(postGeo, postMat); post.position.set(p.x, p.y + wallTop - 0.1, p.z); add(post);
+      });
+    }
   }
 
   // ----- themed scenery
@@ -1014,7 +1217,7 @@ export function buildWorld(scene, track, quality, renderer) {
   }
 
   return {
-    group, sun, sunDir, hemi, gantryLights, terrainHeight, theme: T, tunnelRuns,
+    group, sun, sunDir, hemi, gantryLights, terrainHeight, theme: T, tunnelRuns, pitsAt,
     // Keep the sun's shadow box centred on the player.
     follow(x, y, z) {
       sun.position.set(x + sunDir.x * 80, y + sunDir.y * 80, z + sunDir.z * 80);

@@ -5,6 +5,7 @@ import { generateTrack } from './trackgen.js';
 import { Race, DT } from './race.js';
 import { buildWorld } from './world.js';
 import { CarModel, COLORS } from './carModel.js';
+import { SPEC } from './car.js';
 import { Input, isTouch } from './input.js';
 import * as audio from './audio.js';
 import { Effects } from './fx.js';
@@ -310,7 +311,7 @@ function updateCamera(dt) {
   const targetYaw = car.h + (car.u > 0 ? dyaw * 0.5 : 0);
   if (!camState.init) camState.yaw = targetYaw;
   camState.yaw += Math.atan2(Math.sin(targetYaw - camState.yaw), Math.cos(targetYaw - camState.yaw)) * Math.min(1, dt * 6);
-  const back = 6.4 + sp * 0.03, up = 2.15 + sp * 0.01;
+  const back = 6.2 + sp * 0.03, up = 1.9 + sp * 0.01;
   const tx = car.x - Math.sin(camState.yaw) * back, tz = car.z - Math.cos(camState.yaw) * back;
   let ty = car.y + up;
   // Stay inside the barriers, above the ground and under tunnel roofs.
@@ -359,7 +360,7 @@ function updateHud(dt) {
   hud.speed.textContent = Math.round(v);
   hud.speed.nextElementSibling.textContent = save.unit === 'mph' ? 'mph' : 'km/h';
   hud.gear.textContent = p.reverse ? 'R' : (Math.abs(p.u) < 0.5 && p.input.throttle < 0.1 ? 'N' : p.gear);
-  hud.rpm.style.width = `${Math.min(100, (p.rpm / 7400) * 100)}%`;
+  hud.rpm.style.width = `${Math.min(100, ((p.rpm - SPEC.idle) / (SPEC.redline - SPEC.idle)) * 100)}%`;
   hud.drift.classList.toggle('on', p.drifting && Math.abs(p.driftAngle) > 0.25);
   // Start lights.
   hud.lights.hidden = race.phase !== 'lights';

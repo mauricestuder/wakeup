@@ -55,10 +55,10 @@ export function suspend(on) { if (!ctx) return; if (on) ctx.suspend(); else ctx.
 const set = (p, v, t = 0.04) => p.setTargetAtTime(v, ctx.currentTime, t);
 
 function drive(voice, rpm, load, level) {
-  const f = rpm / 60 * 2; // four-cylinder firing frequency
+  const f = rpm / 60 * 3; // V6 firing frequency: a high race-engine wail
   set(voice.a.frequency, f, 0.02); set(voice.b.frequency, f * 2, 0.02); set(voice.sub.frequency, f * 0.5, 0.02);
   set(voice.filt.frequency, 300 + rpm * 0.22 + load * 1600, 0.03);
-  set(voice.g.gain, level * (0.1 + 0.2 * load + rpm / 7400 * 0.08), 0.03);
+  set(voice.g.gain, level * (0.1 + 0.2 * load + rpm / 12000 * 0.08), 0.03);
 }
 
 // Called every frame while racing.
