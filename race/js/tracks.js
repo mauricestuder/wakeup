@@ -1,4 +1,4 @@
-// The three circuits. Each is drawn like a turtle:
+// The circuits. Each is drawn like a turtle:
 //   ['S', length, rise, flags]           straight
 //   ['R'|'L', degrees, radius, rise, flags]  right / left arc
 // The generator closes the loop and smooths it. Flags: 1 = tunnel,
@@ -202,5 +202,63 @@ export const TRACKS = [
     ],
     close: [0, 25],
     theme: 'monaco',
+  },
+  {
+    id: 'yas',
+    name: 'Yas Marina',
+    desc: 'Abu Dhabi at dusk under the floodlights: a tight hairpin, a long back straight over a crest, the marina and the hotel over the track.',
+    width: 12, runoff: 4,
+    grip: 0.98,
+    startHeading: Math.PI,
+    // Anticlockwise, traced from the real layout (half size). The real circuit is flat;
+    // the hills are made up for fun.
+    segs: [
+      ['S', 231, 0],             // start straight
+      ['L', 93, 18],             // T1
+      ['S', 90, 1],
+      ['L', 48, 30],             // T2
+      ['S', 88, 2],
+      ['R', 72, 35],             // T3
+      ['S', 71, -1],
+      ['L', 13, 60],             // T4
+      ['S', 59, -1],
+      ['L', 7, 100],
+      ['S', 92, -1],
+      ['L', 144, 14],            // T5 hairpin
+      ['S', 52, 4],
+      ['L', 10, 200],
+      ['S', 243, 11],            // back straight, up to a blind crest
+      ['R', 2, 400],
+      ['S', 237, -4],
+      ['L', 103, 12],            // T6
+      ['S', 21, 0],
+      ['R', 75, 14],             // T7
+      ['S', 44, 1],
+      ['L', 25, 40],             // T8
+      ['S', 69, 1],
+      ['L', 24, 120],
+      ['S', 290, -4],            // fast run down to T9
+      ['L', 99, 18],             // T9 hairpin
+      ['S', 38, -1],
+      ['L', 100, 18],
+      ['S', 124, -2],
+      ['R', 13, 40],             // T10
+      ['S', 55, -3],
+      ['R', 50, 30],             // T11
+      ['S', 39, -2],
+      ['R', 94, 16],             // T12
+      ['S', 33, -1],
+      ['L', 86, 16],             // T13
+      ['S', 39, 0],
+      ['L', 91, 16],             // T14 (under the hotel)
+      ['S', 117, 2],
+      ['R', 72, 25],             // T15
+      ['S', 82, 0],
+      ['R', 105, 18],            // T16
+      ['S', 26, -2],
+    ],
+    close: [0, 14],
+    hotelAt: 2460,               // the hotel bridge over the straight after T14
+    theme: 'yas',
   },
 ];

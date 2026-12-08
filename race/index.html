@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Late Brake">
   <meta name="theme-color" content="#0b0c10">
-  <meta name="description" content="Late Brake: a playful 3D arcade racer with easy drifting. Six tracks, five AI rivals. Plays in the browser on PC, iPad and iPhone.">
+  <meta name="description" content="Late Brake: a playful 3D arcade racer with easy drifting. Seven tracks, five AI rivals. Plays in the browser on PC, iPad and iPhone.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -44,7 +44,7 @@
     kbd { background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 12px; color: var(--txt); }
 
     /* track cards */
-    #trackCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(1100px, 100%); }
+    #trackCards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(1180px, 100%); }
     .card { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; }
     .card.sel { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(255,75,43,.25); }
     .card canvas { width: 100%; aspect-ratio: 16/8; border-radius: 8px; background: rgba(0,0,0,.35); }
@@ -211,7 +211,7 @@
 
   <section class="screen" id="sTitle">
     <h1 class="logo it">Late<span>Brake</span></h1>
-    <div class="tag">Arcade drift racing · 6 tracks · 5 rivals</div>
+    <div class="tag">Arcade drift racing · 7 tracks · 5 rivals</div>
     <div class="row">
       <button class="btn it" id="bPlay"><span>Race</span></button>
       <button class="btn ghost it" id="bSettings"><span>Settings</span></button>

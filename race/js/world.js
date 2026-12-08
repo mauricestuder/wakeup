@@ -90,6 +90,14 @@ export const THEMES = {
     dust: 0xb8a888, bridge: 0xb0a898,
     exposure: 1.0,
   },
+  yas: { // dusk under the floodlights
+    skyTop: 0x1c1a4a, skyHorizon: 0xff8a52, fog: [0x8a5a6a, 160, 1100],
+    hemi: [0xffc8a8, 0x5a4048, 1.25], sun: [0xffa060, 1.4], sunDir: [-0.7, 0.22, 0.4],
+    asphalt: '#3c3e44', line: '#f4f4f4', centre: false,
+    ground: [0xd6b384, 0xc49f70], rock: 0xb89468, snow: null, barrier: 'concrete',
+    dust: 0xc8a878,
+    night: true, exposure: 1.2,
+  },
 };
 
 // ---------- builder
@@ -437,6 +445,11 @@ export function buildWorld(scene, track, quality, renderer) {
       return roadH + 1.2 + fbm(x / 40, z / 40) * 3;
     }
     if (theme === 'city') return -0.15;
+    if (theme === 'yas') {
+      if (roadH < 4 && insideLoop(x, z)) return -3; // the marina
+      const far = Math.hypot(x - cx, z - cz);
+      return roadH * 0.6 + (fbm(x / 110, z / 110) - 0.4) * 8 + smooth(350, 950, far) * 35 * fbm(x / 200 + 5, z / 200); // dunes
+    }
     if (theme === 'alpen') {
       const far = Math.hypot(x - cx, z - cz);
       return yMean - 4 + fbm(x / 160, z / 160) * 40 + smooth(250, 900, far) * 160 * fbm(x / 300 + 7, z / 300);
@@ -491,8 +504,8 @@ export function buildWorld(scene, track, quality, renderer) {
       } else if (theme === 'ridge') {
         if (river && riverDist(x, z) < 16 && h < river.bed + 4) c.set(0xb9a77a);
         else if (w > 0.5 && fbm(x / 60 + 3, z / 60) > 0.62) c.lerp(rc, 0.6);
-      } else if (theme === 'monaco') {
-        if (h < -1) c.set(0x0d2c48);
+      } else if (theme === 'monaco' || theme === 'yas') {
+        if (h < -1) c.set(theme === 'yas' ? 0x10263a : 0x0d2c48);
       } else if (theme === 'city') {
         // plain dark ground
       } else if (theme === 'canyon') {
@@ -514,8 +527,8 @@ export function buildWorld(scene, track, quality, renderer) {
     return (h00 * (1 - ux) + h10 * ux) * (1 - uz) + (h01 * (1 - ux) + h11 * ux) * uz;
   }
 
-  if (theme === 'docks' || theme === 'monaco') {
-    const col = theme === 'docks' ? 0x0b1630 : 0x1d5f8c;
+  if (theme === 'docks' || theme === 'monaco' || theme === 'yas') {
+    const col = theme === 'docks' ? 0x0b1630 : theme === 'yas' ? 0x1b3f66 : 0x1d5f8c;
     const water = add(new THREE.Mesh(new THREE.PlaneGeometry(tw, td), new THREE.MeshStandardMaterial({ color: col, roughness: 0.15, metalness: theme === 'docks' ? 0.6 : 0.3 })));
     water.rotation.x = -Math.PI / 2; water.position.set(tx0 + tw / 2, -1.6, tz0 + td / 2);
   }
@@ -894,6 +907,90 @@ export function buildWorld(scene, track, quality, renderer) {
     }
     const pg = new THREE.ConeGeometry(1, 1, 7); pg.translate(0, 0.5, 0);
     instanced(pg, new THREE.MeshLambertMaterial({ color: 0x8f9c8a, fog: false, flatShading: true }), hills, (it) => ({ scale: [it.r, it.h, it.r] }));
+  } else if (theme === 'yas') {
+    // Abu Dhabi skyline far away, lit up at dusk.
+    cityBlocks(quality === 'high' ? 90 : 50, 260, 520, 50, 170);
+    // Low sand-coloured buildings near the track.
+    const sandWin = canvasTex(64, 128, (g, w, h) => {
+      g.fillStyle = '#e9d6b4'; g.fillRect(0, 0, w, h);
+      for (let y = 6; y < h - 4; y += 12) for (let x = 5; x < w - 4; x += 11) {
+        g.fillStyle = Math.random() < 0.55 ? '#ffd08a' : '#4a4456'; g.fillRect(x, y, 6, 8);
+      }
+    });
+    const lowMat = new THREE.MeshStandardMaterial({ map: sandWin, emissive: 0x6a4a20, emissiveMap: sandWin, emissiveIntensity: 0.35, roughness: 0.85 });
+    const low = placeBlocks(scatter(quality === 'high' ? 110 : 60, 14, 120, (x, z) => terrainHeight(x, z) > -1), () => [14 + R() * 18, 6 + R() * 12, 12 + R() * 14]);
+    const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+    instanced(box, lowMat, low, (it) => ({ scale: it.size, dy: -2 }));
+    // Floodlight masts along the track.
+    streetLamps(22);
+    const masts = [];
+    for (let i = 0; i < n; i += 45) {
+      if (track.flag[i] & TUNNEL) continue;
+      const side = (i / 45) % 2 ? 1 : -1, d = wall + 6;
+      masts.push({ x: track.x[i] - track.tz[i] * d * side, z: track.z[i] + track.tx[i] * d * side, y: track.y[i], i, side, s: 1, yaw: 0 });
+    }
+    const mg = new THREE.CylinderGeometry(0.25, 0.4, 24, 6); mg.translate(0, 12, 0);
+    instanced(mg, new THREE.MeshStandardMaterial({ color: 0x5a5c66 }), masts);
+    const hg = new THREE.BoxGeometry(4, 2.2, 1.6); hg.translate(0, 24, 0);
+    instanced(hg, new THREE.MeshBasicMaterial({ color: 0xfff6e0 }), masts, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
+    // Palms.
+    const palms = scatter(130, 2, 10, (x, z) => terrainHeight(x, z) > -1);
+    const pt = new THREE.CylinderGeometry(0.2, 0.3, 7, 6); pt.translate(0, 3.5, 0);
+    instanced(pt, new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), palms);
+    const crown = new THREE.ConeGeometry(2.6, 1.6, 7, 1, true); crown.rotateX(Math.PI); crown.translate(0, 7.4, 0);
+    instanced(crown, new THREE.MeshLambertMaterial({ color: 0x3f7f35, side: THREE.DoubleSide, flatShading: true }), palms);
+    // Yachts in the marina.
+    const yachts = [];
+    for (let t = 0; t < 4000 && yachts.length < 45; t++) {
+      const x = b.minX + R() * (b.maxX - b.minX), z = b.minZ + R() * (b.maxZ - b.minZ);
+      if (terrainHeight(x, z) > -2.4 || track.distanceTo(x, z) < wall + 12) continue;
+      if (yachts.some((y) => Math.hypot(y.x - x, y.z - z) < 16)) continue;
+      yachts.push({ x, z, y: -1.6, s: 0.8 + R() * 0.6, yaw: R() < 0.5 ? 0.3 : 0.3 + Math.PI });
+    }
+    const hull = new THREE.BoxGeometry(4, 1.8, 13); hull.translate(0, 0.6, 0);
+    instanced(hull, new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.4 }), yachts, (it) => ({ scale: [it.s, it.s, it.s] }));
+    const cabin = new THREE.BoxGeometry(3, 1.5, 6); cabin.translate(0, 2.2, -1);
+    instanced(cabin, new THREE.MeshStandardMaterial({ color: 0x2b3440, emissive: 0xffc070, emissiveIntensity: 0.25 }), yachts, (it) => ({ scale: [it.s, it.s, it.s] }));
+    // The hotel that spans the track: a block on each side, a bridge over the road
+    // and a glowing lattice roof over everything.
+    if (track.def.hotelAt != null) {
+      const i = track.indexAt(track.def.hotelAt), y0 = track.y[i];
+      const g = new THREE.Group();
+      const winTex = canvasTex(64, 128, (gc, w, h) => {
+        gc.fillStyle = '#f2f0ea'; gc.fillRect(0, 0, w, h);
+        for (let y = 4; y < h; y += 8) { gc.fillStyle = Math.random() < 0.7 ? '#ffd9a0' : '#3a3f55'; gc.fillRect(0, y, w, 5); }
+      });
+      winTex.repeat.set(2, 3);
+      const wall0 = new THREE.MeshStandardMaterial({ map: winTex, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.45, roughness: 0.6 });
+      const side = wall + 12, blockW = 18, blockH = 34;
+      for (const sx of [-1, 1]) {
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(blockW, blockH + 8, 30), wall0);
+        blk.position.set(sx * (side + blockW / 2 - 3), (blockH + 8) / 2 - 8, 0); g.add(blk);
+      }
+      const span = 2 * (side + blockW - 3);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(span, 5, 14), wall0);
+      bridge.position.set(0, 16, 0); g.add(bridge);
+      const under = new THREE.Mesh(new THREE.BoxGeometry(span - 2 * blockW + 6, 0.4, 14), new THREE.MeshBasicMaterial({ color: 0xbfe2ff }));
+      under.position.set(0, 13.4, 0); g.add(under);
+      // Lattice roof: a wide, flat dome made of glowing lines.
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x8fd0ff, wireframe: true, transparent: true, opacity: 0.85 }));
+      dome.scale.set(span / 2 + 6, 12, 34); dome.position.y = blockH - 6; g.add(dome);
+      const glow = new THREE.Mesh(dome.geometry, new THREE.MeshBasicMaterial({ color: 0x3a6fa8, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
+      glow.scale.copy(dome.scale).multiplyScalar(0.98); glow.position.copy(dome.position); g.add(glow);
+      g.position.set(track.x[i], y0, track.z[i]);
+      g.rotation.y = Math.atan2(track.tx[i], track.tz[i]);
+      g.traverse((m) => { if (m.isMesh && !m.material.wireframe) { m.castShadow = shadows; m.receiveShadow = shadows; } });
+      add(g);
+    }
+    // Dunes on the horizon.
+    const dunes = [];
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2 + R() * 0.3, d = 1100 + R() * 300;
+      dunes.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: -10, s: 1, yaw: R() * 6 });
+    }
+    const dg = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    instanced(dg, new THREE.MeshLambertMaterial({ color: 0xb98a62, fog: false }), dunes, () => ({ scale: [260 + R() * 200, 40 + R() * 50, 180 + R() * 160] }));
   } else {
     // Canyon: red rock spires, mesas, cacti, bushes.
     const rocks = scatter(quality === 'high' ? 220 : 130, 6, 220);

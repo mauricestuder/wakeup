@@ -1,7 +1,7 @@
 {
   "name": "Late Brake",
   "short_name": "Late Brake",
-  "description": "A playful 3D arcade racer with easy drifting, six tracks and five AI rivals.",
+  "description": "A playful 3D arcade racer with easy drifting, seven tracks and five AI rivals.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
