@@ -7,8 +7,11 @@ export const BOT_NAMES = ['Lea Imhof', 'Nico Brandt', 'Sara Vogel', 'Jonas Frey'
 export const SKILL = { easy: 0.78, medium: 0.88, hard: 0.965 };
 export const DT = 1 / 240;
 export const N_CARS = 6;
-export const SPECTATE_SKILL = [0.82, 0.97];
-export const SPECTATE_POWER = [0.92, 1.08];
+// Betting races: every car and driver is identical. Each car's pace drifts at
+// random and sometimes it pushes hard for a few seconds, so overtakes happen
+// and nobody is a favourite.
+export const SPECTATE = { skill: 0.9, pace: [0.91, 1.01], push: [1.07, 1.13], pushP: 0.35, hold: [2, 6], tow: 1.04, towGap: 30 };
+const rnd = (r) => r[0] + Math.random() * (r[1] - r[0]);
 
 export class Race {
   // opts: { laps, difficulty, playerAuto (AI drives the player too),
@@ -48,12 +51,11 @@ export class Race {
       car.wrongT = 0;
       this.cars.push(car);
       // Bots get a spread of skill so the field strings out.
-      // When spectating, every driver gets a random skill so the grid is a lottery.
-      const skill = this.spectate ? SPECTATE_SKILL[0] + Math.random() * (SPECTATE_SKILL[1] - SPECTATE_SKILL[0])
+      const skill = this.spectate ? SPECTATE.skill
         : base * (1.03 - 0.025 * k) + (Math.random() - 0.5) * 0.015;
       car.skill = isPlayer ? SKILL.hard : skill;
-      if (this.spectate) car.power = SPECTATE_POWER[0] + Math.random() * (SPECTATE_POWER[1] - SPECTATE_POWER[0]);
-      const ai = new AIDriver(car, track, this.line, isPlayer ? SKILL.hard : skill);
+      const ai = new AIDriver(car, track, this.line, isPlayer ? SKILL.hard : skill, this.spectate);
+      car.pace = 1; car.paceT = rnd(SPECTATE.hold); car.pushing = false;
       this.drivers.push(ai);
     }
     this.player = this.cars[N - 1]; // when spectating: the car being watched
@@ -119,6 +121,24 @@ export class Race {
       if (b.finished) return 1;
       return b.dist - a.dist;
     });
+
+    // Betting races: random pace swings and pushes.
+    if (racing && this.spectate) {
+      for (let k = 0; k < this.cars.length; k++) {
+        const car = this.cars[k], ai = this.drivers[k];
+        if (car.finished) { car.power = 1; ai.boost = 1; car.pushing = false; continue; }
+        car.paceT -= dt;
+        if (car.paceT <= 0) {
+          car.pushing = Math.random() < SPECTATE.pushP;
+          car.pace = rnd(car.pushing ? SPECTATE.push : SPECTATE.pace);
+          car.paceT = rnd(SPECTATE.hold);
+        }
+        // DRS-style tow: a car close behind gets a little extra.
+        let tow = 1;
+        for (const o of this.cars) { const g = o.dist - car.dist; if (o !== car && g > 2 && g < SPECTATE.towGap) { tow = SPECTATE.tow; break; } }
+        car.power = car.pace * tow; ai.boost = car.pace * tow;
+      }
+    }
 
     // Gentle rubber band: bots far ahead of the player ease off a touch.
     if (racing && !this.playerAuto) {

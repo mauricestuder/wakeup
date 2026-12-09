@@ -3,7 +3,6 @@ import * as THREE from '../vendor/three.module.min.js';
 import { TRACKS, TUNNEL } from './tracks.js';
 import { generateTrack } from './trackgen.js';
 import { Race, DT } from './race.js';
-import { chances, toOdds, driverStars, carStars } from './odds.js';
 import { buildWorld } from './world.js';
 import { CarModel, COLORS } from './carModel.js';
 import { SPEC } from './car.js';
@@ -62,7 +61,7 @@ const getTrack = (id) => {
 };
 let world = null, race = null, models = [], track = null;
 let mode = 'menu'; // menu | loading | race | paused | results
-let betMode = false, pendingRace = null, speedMul = 1;
+let betMode = false, pendingRace = null;
 const bet = { car: null, type: 'win', stake: 0, odds: 1, decided: false, won: false, paid: false };
 let lastLights = 0, finishShown = false, resetCool = 0, msgT = 0, lastImpact = 0;
 
@@ -102,13 +101,11 @@ $('wPause').onclick = () => togglePause();
 $('wPrev').onclick = () => watchStep(-1);
 $('wNext').onclick = () => watchStep(1);
 $('wMine').onclick = () => watch(race?.cars[bet.car]);
-$('wSpeed').onclick = () => { speedMul = speedMul >= 4 ? 1 : speedMul * 2; $('wSpeed').textContent = `${speedMul}×`; };
 addEventListener('keydown', (e) => {
   if (!betMode || mode !== 'race') return;
   if (e.code === 'ArrowLeft') watchStep(-1);
   else if (e.code === 'ArrowRight') watchStep(1);
   else if (e.code === 'ArrowUp' || e.code === 'KeyM') $('wMine').onclick();
-  else if (e.code === 'KeyF') $('wSpeed').onclick();
 });
 if (isTouch) $('keysHelp').innerHTML = 'Left thumb: drag to steer · right thumb: <b>GAS</b>, <b>BRAKE</b> and <b>DRIFT</b> (drift gives gas too). Hold brake when stopped to reverse. ↺ puts you back on the track.<br>Hold <b>drift</b> and steer to slide round bends: steer in to tighten, out to widen.';
 else $('setSteerMode').style.display = 'none';
@@ -239,7 +236,6 @@ function startRace() {
       setTimeout(showResults, 3800);
     };
     lastLights = 0; finishShown = false; resetCool = 0; lastImpact = 0;
-    speedMul = 1; $('wSpeed').textContent = '1×';
     camState.init = false;
     if (betMode) {
       race.player = race.cars[bet.car];
@@ -416,7 +412,8 @@ function updateHud(dt) {
     hud.stand.innerHTML = race.order.map((c, k) => {
       const gap = k === 0 ? '' : c.finished ? '' : `+${Math.max(0, (lead.dist - c.dist) / Math.max(15, Math.abs(c.u))).toFixed(1)}`;
       const cls = (c === race.player ? 'me' : '') + (betMode && c.index === bet.car ? ' bet' : '');
-      return `<div class="${cls}"><b>${k + 1}</b><i style="background:${c.color}"></i>${c.name}<em>${gap}</em></div>`;
+      const push = betMode && c.pushing && !c.finished ? '<s title="Pushing">⚡</s>' : '';
+      return `<div class="${cls}"><b>${k + 1}</b><i style="background:${c.color}"></i>${c.name}${push}<em>${gap}</em></div>`;
     }).join('');
   }
   // Messages.
@@ -435,7 +432,7 @@ function frame(now) {
     const inp = input.update(dt);
     if (!race.playerAuto && !race.player.finished) Object.assign(race.player.input, inp);
     if (resetCool > 0) resetCool -= dt;
-    acc += dt * (params.has('fast') ? 4 : speedMul);
+    acc += dt * (params.has('fast') ? 4 : 1);
     while (acc >= DT) { race.step(); acc -= DT; }
     // Hits: sound and camera shake.
     const p = race.player;
@@ -496,7 +493,7 @@ $('bBetGo').onclick = () => {
   const c = pendingRace.cars[bet.car];
   bet.stake = Math.min(stakeOf(save.stake), save.coins);
   bet.type = save.betType;
-  bet.odds = bet.type === 'win' ? c.oddsWin : c.oddsPod;
+  bet.odds = ODDS[bet.type];
   bet.decided = bet.won = bet.paid = false;
   save.coins -= bet.stake; persist();
   disposeMenu(); origStart();
@@ -512,6 +509,8 @@ if (params.has('go')) { disposeMenu(); origStart(); }
 
 // ---------- betting
 const BET_COLORS = [0, 1, 2, 3, 6, 7]; // red, blue, yellow, green, orange, purple
+const ODDS = { win: 5, podium: 1.8 }; // the same for every driver (fair: 6× and 2×)
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const STAKES = [[10, '10'], [50, '50'], [100, '100'], [250, '250'], ['all', 'All in']];
 const stakeOf = (v) => (v === 'all' ? save.coins : +v);
 
@@ -526,12 +525,11 @@ function openBet() {
   const refilled = refill();
   const tr = getTrack(save.track);
   pendingRace = new Race(tr, { laps: save.laps, spectate: true });
-  const ch = chances(pendingRace.cars);
+  // Colours are shuffled and the cards are listed by name, so nothing hints at the grid.
+  const cols = shuffle(BET_COLORS.slice());
   pendingRace.cars.forEach((c, k) => {
-    c.hex = COLORS[BET_COLORS[k]].hex;
+    c.hex = COLORS[cols[k]].hex;
     c.color = '#' + c.hex.toString(16).padStart(6, '0');
-    c.oddsWin = toOdds(ch.win[k]); c.oddsPod = toOdds(ch.podium[k]);
-    c.stars = driverStars(c); c.carStars = carStars(c);
   });
   bet.car = null;
   $('betTrack').textContent = `${tr.def.name} · ${save.laps} lap${save.laps > 1 ? 's' : ''}`;
@@ -547,25 +545,22 @@ function openBet() {
   show('sBet');
 }
 
-const starRow = (n) => `${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i>`;
 function renderBet() {
   const wrap = $('betCards');
   wrap.innerHTML = '';
-  pendingRace.cars.forEach((c, k) => {
+  const odds = ODDS[save.betType];
+  const byName = pendingRace.cars.map((c, k) => [c, k]).sort((a, b) => a[0].name.localeCompare(b[0].name));
+  byName.forEach(([c, k]) => {
     const card = document.createElement('button');
     card.className = 'dcard' + (bet.car === k ? ' sel' : '');
     card.style.setProperty('--c', c.color);
-    const odds = save.betType === 'win' ? c.oddsWin : c.oddsPod;
-    card.innerHTML = `<b>${c.name}</b><span class="odds">${odds}<small>×</small></span>
-      <span class="grid">Grid P${c.grid + 1}</span>
-      <span class="stars"><span><em>Driver</em>${starRow(c.stars)}</span><span><em>Car</em>${starRow(c.carStars)}</span></span>`;
+    card.innerHTML = `<b>${c.name}</b><span class="odds">${odds}<small>×</small></span>`;
     card.onclick = () => { bet.car = k; renderBet(); };
     wrap.appendChild(card);
   });
   const stake = Math.min(stakeOf(save.stake), save.coins);
   const c = bet.car != null ? pendingRace.cars[bet.car] : null;
   if (c) {
-    const odds = save.betType === 'win' ? c.oddsWin : c.oddsPod;
     $('betSummary').innerHTML = `<b>${stake}</b> on ${c.name} to ${save.betType === 'win' ? 'win' : 'finish in the top 3'} → pays <b>${Math.round(stake * odds)}</b>`;
   } else $('betSummary').textContent = 'Tap a driver to bet on';
   $('bBetGo').disabled = !c;
