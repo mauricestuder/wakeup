@@ -6,13 +6,18 @@ import { AIDriver, buildRacingLine } from './ai.js';
 export const BOT_NAMES = ['Lea Imhof', 'Nico Brandt', 'Sara Vogel', 'Jonas Frey', 'Mia Keller', 'Tim Huber', 'Ana Ruiz', 'Luca Moser'];
 export const SKILL = { easy: 0.78, medium: 0.88, hard: 0.965 };
 export const DT = 1 / 240;
+export const N_CARS = 6;
+export const SPECTATE_SKILL = [0.82, 0.97];
+export const SPECTATE_POWER = [0.92, 1.08];
 
 export class Race {
-  // opts: { laps, difficulty, playerAuto (AI drives the player too) }
+  // opts: { laps, difficulty, playerAuto (AI drives the player too),
+  //         spectate (six bots, no player: for betting) }
   constructor(track, opts) {
     this.track = track;
     this.laps = opts.laps;
-    this.playerAuto = !!opts.playerAuto;
+    this.spectate = !!opts.spectate;
+    this.playerAuto = !!opts.playerAuto || this.spectate;
     this.line = buildRacingLine(track);
     this.cars = [];
     this.drivers = [];
@@ -25,9 +30,9 @@ export class Race {
 
     const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
     const base = SKILL[opts.difficulty] ?? SKILL.medium;
-    const N = 6;
+    const N = N_CARS;
     for (let k = 0; k < N; k++) {
-      const isPlayer = k === N - 1; // player starts at the back
+      const isPlayer = !this.spectate && k === N - 1; // player starts at the back
       const car = new Car(track);
       const row = Math.floor(k / 2), col = k % 2;
       const s = track.length - 12 - row * 9 - col * 4.5;
@@ -35,6 +40,7 @@ export class Race {
       car.name = isPlayer ? 'You' : names[k];
       car.isPlayer = isPlayer;
       car.index = k;
+      car.grid = k; // 0 = pole
       car.dist = s - track.length;  // negative until the line is crossed
       car.lastS = car.q.s;
       car.lapStart = 0; car.lapTimes = []; car.best = Infinity;
@@ -42,11 +48,15 @@ export class Race {
       car.wrongT = 0;
       this.cars.push(car);
       // Bots get a spread of skill so the field strings out.
-      const skill = base * (1.03 - 0.025 * k) + (Math.random() - 0.5) * 0.015;
+      // When spectating, every driver gets a random skill so the grid is a lottery.
+      const skill = this.spectate ? SPECTATE_SKILL[0] + Math.random() * (SPECTATE_SKILL[1] - SPECTATE_SKILL[0])
+        : base * (1.03 - 0.025 * k) + (Math.random() - 0.5) * 0.015;
+      car.skill = isPlayer ? SKILL.hard : skill;
+      if (this.spectate) car.power = SPECTATE_POWER[0] + Math.random() * (SPECTATE_POWER[1] - SPECTATE_POWER[0]);
       const ai = new AIDriver(car, track, this.line, isPlayer ? SKILL.hard : skill);
       this.drivers.push(ai);
     }
-    this.player = this.cars[N - 1];
+    this.player = this.cars[N - 1]; // when spectating: the car being watched
     this.order = this.cars.slice();
   }
 
@@ -95,7 +105,7 @@ export class Race {
           car.finished = true; car.finishTime = this.time;
           this.finishOrder.push(car);
           this.onFinish?.(car, this.finishOrder.length);
-          if (car.isPlayer) this.phase = 'done';
+          if (car.isPlayer || (this.spectate && this.finishOrder.length === N_CARS)) this.phase = 'done';
         }
       }
       // Wrong way detection.
@@ -132,7 +142,7 @@ export class Race {
         const avg = Math.max(10, car.dist / Math.max(1, this.time));
         time = this.time + Math.max(0, total - car.dist) / avg; est = true;
       }
-      return { name: car.name, isPlayer: car.isPlayer, time, est, best: car.best, color: car.color };
+      return { name: car.name, index: car.index, isPlayer: car.isPlayer, time, est, best: car.best, color: car.color };
     }).sort((a, b) => a.time - b.time);
   }
 }

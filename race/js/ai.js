@@ -47,9 +47,9 @@ export function buildRacingLine(track) {
 
 // Speed profile: corner speed from radius and the lateral acceleration the
 // driver dares (m/s²), then a backwards pass so the car brakes in time.
-export function speedProfile(track, line, lat, decel) {
+export function speedProfile(track, line, lat, decel, top = SPEC.top) {
   const n = track.n, v = new Float64Array(n);
-  for (let i = 0; i < n; i++) v[i] = Math.min(SPEC.top - 1, Math.sqrt(lat / Math.max(line.k[i], 1e-4)));
+  for (let i = 0; i < n; i++) v[i] = Math.min(top - 1, Math.sqrt(lat / Math.max(line.k[i], 1e-4)));
   for (let pass = 0; pass < 2; pass++) {
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n;
@@ -64,9 +64,10 @@ export class AIDriver {
   constructor(car, track, line, skill) {
     this.car = car; this.track = track; this.line = line;
     this.skill = skill;
-    this.speeds = speedProfile(track, line, SPEC.latG * track.def.grip * skill * AI.lat, SPEC.brake * AI.decel);
+    this.speeds = speedProfile(track, line, SPEC.latG * track.def.grip * skill * AI.lat, SPEC.brake * AI.decel, SPEC.top * car.power);
     this.drift = false;
     this.avoid = 0; this.stuckT = 0; this.boost = 1;
+    this.passing = null; this.passSide = 1;
     this.tmp = {};
     this.wobble = Math.random() * 10;
   }
@@ -78,20 +79,31 @@ export class AIDriver {
     const look = 7 + Math.max(0, u) * 0.42;
     const sT = q.s + look;
     const iT = tr.indexAt(sT);
-    // Avoid slower cars just ahead.
-    let want = 0;
-    for (const o of cars) {
-      if (o === car) continue;
+    // Avoid slower cars just ahead: pull out to the side with more room and
+    // stay out until past (sticky, so the move does not cancel itself as soon
+    // as the car ahead is no longer straight in front).
+    let want = 0, alongside = false;
+    if (this.passing) {
+      const o = this.passing;
       let ds = o.q.s - q.s;
       if (ds < -tr.length / 2) ds += tr.length;
       if (ds > tr.length / 2) ds -= tr.length;
-      if (ds < -2 || ds > 26) continue;
-      const dl = o.q.lat - (this.line.off[iT] + this.avoid);
-      if (Math.abs(dl) < 2.6 && o.u < u + 3) {
-        // Go round on the side with more room.
-        const roomR = tr.halfWidth - o.q.lat, roomL = o.q.lat + tr.halfWidth;
-        want = roomR > roomL ? 3.2 : -3.2;
-        want = o.q.lat + want - this.line.off[iT];
+      if (ds < -4 || ds > 30) this.passing = null;
+      else { want = o.q.lat + this.passSide * 3.2 - this.line.off[iT]; alongside = ds < 6; }
+    }
+    if (!this.passing) {
+      for (const o of cars) {
+        if (o === car) continue;
+        let ds = o.q.s - q.s;
+        if (ds < -tr.length / 2) ds += tr.length;
+        if (ds > tr.length / 2) ds -= tr.length;
+        if (ds < -2 || ds > 26) continue;
+        const dl = o.q.lat - (this.line.off[iT] + this.avoid);
+        if (Math.abs(dl) < 2.6 && o.u < u + 3) {
+          const roomR = tr.halfWidth - o.q.lat, roomL = o.q.lat + tr.halfWidth;
+          this.passing = o; this.passSide = roomR > roomL ? 1 : -1;
+          want = o.q.lat + this.passSide * 3.2 - this.line.off[iT];
+        }
       }
     }
     this.avoid += (want - this.avoid) * Math.min(1, dt * 1.5);
@@ -121,7 +133,7 @@ export class AIDriver {
     // --- speed
     const iNow = tr.indexAt(q.s + 4 + Math.max(0, u) * 0.15);
     let vt = this.speeds[iNow] * this.boost;
-    if (want !== 0) vt *= 0.98;
+    if (want !== 0 && !alongside) vt *= 0.98;
     const err = vt - u;
     car.input.throttle = clamp(err * 0.45 + 0.15, 0, 1);
     car.input.brake = clamp((-err - 0.5) * 0.35, 0, 1);

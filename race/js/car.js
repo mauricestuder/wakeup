@@ -31,6 +31,7 @@ export class Car {
   constructor(track) {
     this.track = track;
     this.input = { throttle: 0, brake: 0, steer: 0, drift: false };
+    this.power = 1; // engine strength (top speed and pull); only varied in betting races
     this.q = {};
     this.place(0, 0);
   }
@@ -108,9 +109,9 @@ export class Car {
       a = this.u > -9 ? -brake * 7 : 0;
       if (throttle > 0.05 && this.u < 0) a += throttle * SPEC.brake;
     } else {
-      const top = SPEC.top * (onRoad ? 1 : 0.72);
+      const top = SPEC.top * this.power * (onRoad ? 1 : 0.72);
       const f = spd / top;
-      if (f < 1) a = throttle * SPEC.accel * (1 - f * f);
+      if (f < 1) a = throttle * SPEC.accel * this.power * (1 - f * f);
       else a = -(spd - top) * 0.8;
       if (brake > 0.02 && this.u > 0.3) a -= brake * SPEC.brake;
     }
