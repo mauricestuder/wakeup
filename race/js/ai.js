@@ -61,10 +61,15 @@ export function speedProfile(track, line, lat, decel, top = SPEC.top) {
 }
 
 export class AIDriver {
-  constructor(car, track, line, skill) {
+  // variablePace: betting races, where boost and engine power change during
+  // the race. The profile then allows a higher top speed, and a cap profile
+  // (a near-limit driver) keeps pushes from overcooking the corners.
+  constructor(car, track, line, skill, variablePace = false) {
     this.car = car; this.track = track; this.line = line;
     this.skill = skill;
-    this.speeds = speedProfile(track, line, SPEC.latG * track.def.grip * skill * AI.lat, SPEC.brake * AI.decel, SPEC.top * car.power);
+    const lat = SPEC.latG * track.def.grip * AI.lat, decel = SPEC.brake * AI.decel;
+    this.speeds = speedProfile(track, line, lat * skill, decel, SPEC.top * (variablePace ? 1.15 : car.power));
+    this.cap = variablePace ? speedProfile(track, line, lat * 0.975, decel, SPEC.top * 1.15) : null;
     this.drift = false;
     this.avoid = 0; this.stuckT = 0; this.boost = 1;
     this.passing = null; this.passSide = 1;
@@ -133,6 +138,7 @@ export class AIDriver {
     // --- speed
     const iNow = tr.indexAt(q.s + 4 + Math.max(0, u) * 0.15);
     let vt = this.speeds[iNow] * this.boost;
+    if (this.cap) vt = Math.min(vt, this.cap[iNow], SPEC.top * car.power - 1);
     if (want !== 0 && !alongside) vt *= 0.98;
     const err = vt - u;
     car.input.throttle = clamp(err * 0.45 + 0.15, 0, 1);
