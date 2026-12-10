@@ -261,4 +261,45 @@ export const TRACKS = [
     hotelAt: 2460,               // the hotel bridge over the straight after T14
     theme: 'yas',
   },
+  {
+    id: 'valley',
+    name: 'Viaduct Valley',
+    desc: 'Autumn mountain circuit: a hairpin climb, a long curving tunnel, a stone viaduct over the lake and the start straight, a corkscrew drop and a lakeside chicane.',
+    width: 11, runoff: 5,
+    grip: 1.0,
+    // A figure-8: the climb loops one way, the descent the other, and the viaduct
+    // carries the road over the start straight.
+    segs: [
+      ['S', 200, 0],             // start straight
+      ['S', 100, 0],
+      ['L', 95, 20, 1],          // T1
+      ['S', 110, 4],
+      ['R', 40, 50, 3],          // esses
+      ['L', 60, 32, 3],
+      ['S', 60, 3],
+      ['S', 80, 4, TUNNEL],      // the long tunnel, with a bend inside
+      ['R', 40, 70, 2, TUNNEL],
+      ['S', 70, 2, TUNNEL],
+      ['S', 40, 1],
+      ['L', 150, 22, 2],         // hillside hairpin
+      ['S', 180, 2],
+      ['L', 45, 90, 0],
+      ['S', 300, -6, BRIDGE],    // the viaduct, over the start straight and the lake
+      ['S', 230, -3, BRIDGE],
+      ['R', 70, 40, -3],
+      ['S', 110, -3],
+      ['L', 50, 25, -4],         // corkscrew
+      ['R', 90, 18, -5],
+      ['S', 80, -1],
+      ['S', 120, -2, TUNNEL],    // short tunnel under the ridge
+      ['R', 100, 45, -1],        // lakeside sweeper
+      ['S', 120, 0],
+      ['L', 40, 30, 0],          // chicane
+      ['R', 40, 30, 0],
+      ['R', 60, 30, 0],          // last corner
+      ['S', 70, 0],
+    ],
+    close: [0, 23],
+    theme: 'valley',
+  },
 ];
