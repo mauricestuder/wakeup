@@ -100,6 +100,14 @@ export const THEMES = {
     dust: 0xb8a888, bridge: 0xb0a898,
     exposure: 1.0,
   },
+  valley: { // autumn, late afternoon
+    skyTop: 0x3a6ab4, skyHorizon: 0xf0d2ac, fog: [0xe2cdb0, 190, 1150],
+    hemi: [0xffead2, 0x6a5232, 1.05], sun: [0xffd49c, 2.4], sunDir: [-0.6, 0.48, 0.5],
+    asphalt: '#4a4a4e', line: '#f2f2f2', centre: true,
+    ground: [0x7c8a3c, 0x66702e], rock: 0x8c8478, snow: null, barrier: 'armco',
+    dust: 0x8f7a55, bridge: 0xb0a48e,
+    exposure: 1.0,
+  },
   yas: { // dusk under the floodlights
     skyTop: 0x1c1a4a, skyHorizon: 0xff8a52, fog: [0x8a5a6a, 160, 1100],
     hemi: [0xffc8a8, 0x5a4048, 1.25], sun: [0xffa060, 1.4], sunDir: [-0.7, 0.22, 0.4],
@@ -449,6 +457,10 @@ export function buildWorld(scene, track, quality, renderer) {
       const far = Math.hypot(x - cx, z - cz);
       return roadH - 3 + (fbm(x / 130, z / 130) - 0.45) * 40 + smooth(300, 900, far) * 70 * fbm(x / 260 + 3, z / 260);
     }
+    if (theme === 'valley') {
+      const far = Math.hypot(x - cx, z - cz);
+      return roadH - 2 + (fbm(x / 140, z / 140) - 0.45) * 34 + smooth(320, 900, far) * 110 * fbm(x / 280 + 5, z / 280);
+    }
     if (theme === 'monaco') {
       if (roadH < 8 && insideLoop(x, z)) return -3; // the harbour
       return roadH + 1.2 + fbm(x / 40, z / 40) * 3;
@@ -488,6 +500,21 @@ export function buildWorld(scene, track, quality, renderer) {
       lakes.push({ x, z, r, y: y - 0.6 });
     }
   }
+  // Viaduct Valley: a lake under the first part of the longest bridge, on the side with more room.
+  if (theme === 'valley' && bridgeRuns.length) {
+    const [a, b] = bridgeRuns.reduce((m, r) => (r[1] - r[0] > m[1] - m[0] ? r : m));
+    const i = a + Math.round((b - a) * 0.28), r = 70;
+    let best = null;
+    for (const side of [-1, 1]) for (const off of [40, 60, 80]) {
+      const x = track.x[i] - track.tz[i] * off * side, z = track.z[i] + track.tx[i] * off * side;
+      const room = track.distanceTo(x, z, notBridge);
+      if (!best || room > best.room) best = { x, z, room };
+    }
+    let y = Infinity;
+    for (let k = 0; k < n; k++) if (!(track.flag[k] & BRIDGE) && Math.hypot(track.x[k] - best.x, track.z[k] - best.z) < r * 1.6 + 40) y = Math.min(y, track.y[k]);
+    if (!isFinite(y)) y = track.y[i] - 18;
+    lakes.push({ x: best.x, z: best.z, r, y: y - 2.5, keep: true });
+  }
   const inLake = (x, z) => lakes.some((L) => Math.hypot(x - L.x, z - L.z) < L.r + 3);
   {
     const geo = new THREE.PlaneGeometry(tw, td, segX, segZ);
@@ -512,7 +539,10 @@ export function buildWorld(scene, track, quality, renderer) {
       }
       for (const L of lakes) { // round bowl, a few metres deep in the middle
         const q = Math.hypot(x - L.x, z - L.z) / L.r;
-        if (q < 1.6) h = Math.min(h, L.y - 4 + q * q * 6);
+        if (q < 1.6) {
+          const bowl = L.y - 4 + q * q * 6;
+          if (bowl < h) h += (bowl - h) * (L.keep ? smooth(wall + 1, wall + 14, d) : 1); // never under the road
+        }
       }
       if (bridgeRuns.length) { // keep the ground well under bridge decks
         const ib = track.nearestIndex(x, z, 4, inBridge);
@@ -525,12 +555,55 @@ export function buildWorld(scene, track, quality, renderer) {
       p.setX(k, x); p.setZ(k, z);
       heights[k] = h; dist[k] = d; wts[k] = w;
     }
+    // The ground grid is much coarser than the road, so a high corner of a cell can poke up through
+    // the road or the run-off. Pull down every cell under the drivable area to just below the road.
+    {
+      const cw0 = tw / segX, cd0 = td / segZ, row0 = segX + 1, W = wall + 0.6;
+      const m = Math.ceil(2 * W / (Math.min(cw0, cd0) * 0.5));
+      for (let i = 0; i < n; i++) {
+        if (track.flag[i] & TUNNEL) continue;
+        const yMax = track.y[i] - 0.15;
+        for (let j = 0; j <= m; j++) {
+          const lat = -W + 2 * W * j / m;
+          const x = track.x[i] - track.tz[i] * lat, z = track.z[i] + track.tx[i] * lat;
+          const ix = Math.floor((x - tx0) / cw0), iz = Math.floor((z - tz0) / cd0);
+          if (ix < 0 || iz < 0 || ix >= segX || iz >= segZ) continue;
+          for (const k of [iz * row0 + ix, iz * row0 + ix + 1, (iz + 1) * row0 + ix, (iz + 1) * row0 + ix + 1]) {
+            if (heights[k] > yMax) { heights[k] = yMax; p.setY(k, yMax); }
+          }
+        }
+      }
+    }
+    // Near a tunnel's ends the ground ramps from road level up over the tunnel, and that ramp
+    // would cut through the tunnel tube (a wall of grass inside the portal). Leave those cells
+    // out of the ground: the tube and the rock face above the portal cover the opening.
+    if (tunnelRuns.length) {
+      const cw0 = tw / segX, cd0 = td / segZ, row0 = segX + 1, W = wall + 0.4;
+      const m = Math.ceil(2 * W / (Math.min(cw0, cd0) * 0.5));
+      const holes = new Set();
+      for (const [a, b] of tunnelRuns) for (let i = a; i <= b; i++) {
+        const y = track.y[i];
+        for (let j = 0; j <= m; j++) {
+          const lat = -W + 2 * W * j / m;
+          const x = track.x[i] - track.tz[i] * lat, z = track.z[i] + track.tx[i] * lat;
+          const ix = Math.floor((x - tx0) / cw0), iz = Math.floor((z - tz0) / cd0);
+          if (ix < 0 || iz < 0 || ix >= segX || iz >= segZ) continue;
+          const hs = [heights[iz * row0 + ix], heights[iz * row0 + ix + 1], heights[(iz + 1) * row0 + ix], heights[(iz + 1) * row0 + ix + 1]];
+          if (Math.max(...hs) > y - 0.05 && Math.min(...hs) < y + 7.9) holes.add(iz * segX + ix);
+        }
+      }
+      if (holes.size) {
+        const old = geo.index.array, keep = [];
+        for (let c = 0; c < old.length / 6; c++) if (!holes.has(c)) for (let q = 0; q < 6; q++) keep.push(old[c * 6 + q]);
+        geo.setIndex(keep);
+      }
+    }
     // Colour from height, slope, patches of meadow and forest, and streaks of sand.
     const col = new Float32Array(p.count * 3);
     const g1 = new THREE.Color(T.ground[0]), g2 = new THREE.Color(T.ground[1]), rc = new THREE.Color(T.rock);
     const snow = T.snow != null ? new THREE.Color(T.snow) : null;
-    const meadow = new THREE.Color(theme === 'ridge' ? 0x8fb24c : 0x86a948), bloom = new THREE.Color(0xc9c25a);
-    const floor = new THREE.Color(0x34522a), dirt = new THREE.Color(0x8a7454), shore = new THREE.Color(0xa89a74);
+    const meadow = new THREE.Color(theme === 'ridge' ? 0x8fb24c : theme === 'valley' ? 0xb0a44c : 0x86a948), bloom = new THREE.Color(theme === 'valley' ? 0xd49a3c : 0xc9c25a);
+    const floor = new THREE.Color(theme === 'valley' ? 0x6a4a26 : 0x34522a), dirt = new THREE.Color(0x8a7454), shore = new THREE.Color(0xa89a74);
     const sandLight = new THREE.Color(theme === 'yas' ? 0xe6c99a : 0xe0a066), scrub = new THREE.Color(0x76845a);
     const band = new THREE.Color(0x8c3e22);
     const c = new THREE.Color();
@@ -543,7 +616,7 @@ export function buildWorld(scene, track, quality, renderer) {
       const slope = Math.hypot(hx, hz) * w; // the road's own banks stay grassy
       const nz = fbm(x / 25, z / 25), big = fbm(x / 90 + 2, z / 90);
       c.copy(g1).lerp(g2, nz * 0.7 + big * 0.5);
-      if (theme === 'alpen' || theme === 'ridge') {
+      if (theme === 'alpen' || theme === 'ridge' || theme === 'valley') {
         const m = smooth(0.55, 0.68, fbm(x / 70 - 9, z / 70 + 4));
         c.lerp(meadow, m * 0.75);
         c.lerp(bloom, m * smooth(0.6, 0.75, fbm(x / 14, z / 14)) * 0.45);
@@ -614,6 +687,7 @@ export function buildWorld(scene, track, quality, renderer) {
     canyon: { amp: 190, ramp: 300, lo: 0xc8743e, mid: 0xb45a36, hi: 0xd08850, mesa: true,
       h: (x, z) => { const v = fbm(x / 420, z / 420) * 1.6 - 0.55; if (v <= 0) return 0; const s = Math.floor(v * 4), f = v * 4 - s; return (s + smooth(0.55, 0.8, f)) / 4 * 0.9 + fbm(x / 60, z / 60) * 0.04; } },
     monaco: { amp: 430, ramp: 340, lo: 0x6f8058, mid: 0x8f9c8a, hi: 0xb4b8ae, h: (x, z) => Math.pow(fbm(x / 480, z / 480) * 0.9 + ridged(x / 700, z / 700) * 0.45, 1.5) },
+    valley: { amp: 520, ramp: 380, lo: 0x6f6a3a, mid: 0x857868, hi: 0xc4bcb2, h: (x, z) => Math.pow(fbm(x / 480, z / 480) * 0.8 + ridged(x / 620, z / 620) * 0.45, 1.5) },
     yas: { amp: 60, ramp: 400, lo: 0xc79a6c, mid: 0xb98a62, hi: 0xd8b088, h: (x, z) => Math.pow(fbm(x / 260, z / 260), 1.3) },
   }[theme];
   if (RING) {
@@ -714,7 +788,7 @@ export function buildWorld(scene, track, quality, renderer) {
       const m = add(new THREE.Mesh(g, deckMat)); m.receiveShadow = shadows;
     }
     const cols = [], caps = [];
-    const stone = theme === 'ridge';
+    const stone = theme === 'ridge' || theme === 'valley';
     for (const [a, b] of bridgeRuns) for (let i = a + 4; i <= b - 4; i += stone ? 9 : 7) {
       const top = track.y[i] - th, yaw = Math.atan2(track.tx[i], track.tz[i]);
       let any = false;
@@ -751,6 +825,17 @@ export function buildWorld(scene, track, quality, renderer) {
     }
     return out;
   }
+  // Is there road within r metres that runs more than dy metres above the ground here?
+  // (Tall things with wide tops, like palms, would hang over it.)
+  function roadAbove(x, z, r, dy) {
+    const h = terrainHeight(x, z), cx0 = Math.floor(x / track.cell), cz0 = Math.floor(z / track.cell);
+    for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) {
+      for (const k of track.grid.get(track.key(cx0 + a, cz0 + b2)) || []) {
+        if (track.y[k] > h + dy && Math.hypot(track.x[k] - x, track.z[k] - z) < r) return true;
+      }
+    }
+    return false;
+  }
   function instanced(geo, mat, items, fn) {
     const im = new THREE.InstancedMesh(geo, mat, items.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -780,6 +865,19 @@ export function buildWorld(scene, track, quality, renderer) {
       return true;
     });
   }
+
+  // Does a box (local x from x0 to x1, z from z0 to z1) placed at pos with yaw keep `clear` metres
+  // from the centreline of every part of the track?
+  function footprintClear(px, pz, yaw, x0, x1, z0, z1, clear) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    for (let lx = x0; lx <= x1 + 1e-6; lx += Math.max(1, (x1 - x0) / Math.ceil((x1 - x0) / 3))) {
+      for (let lz = z0; lz <= z1 + 1e-6; lz += Math.max(1, (z1 - z0) / Math.ceil((z1 - z0) / 3))) {
+        if (track.distanceTo(px + lx * c + lz * sn, pz - lx * sn + lz * c) < clear) return false;
+      }
+    }
+    return true;
+  }
+  let standAt = null;
 
   // ----- start/finish gantry with start lights
   const gantryLights = [];
@@ -813,7 +911,7 @@ export function buildWorld(scene, track, quality, renderer) {
       const s = track.length - 12 - row * 9 - col * 4.5 + 2.4;
       const p = track.pointAt(s, col ? 2.8 : -2.8);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.25), gridMat);
-      m.rotation.set(-Math.PI / 2, 0, -p.heading + Math.PI); m.position.set(p.x, p.y + 0.05, p.z);
+      m.rotation.set(-Math.PI / 2, 0, p.heading); m.position.set(p.x, p.y + 0.05, p.z);
       add(m);
     }
     // Grandstand by the straight.
@@ -838,11 +936,24 @@ export function buildWorld(scene, track, quality, renderer) {
       cim.setColorAt(k, cc.setHSL(R(), 0.6, 0.55));
     });
     stand.add(cim);
-    const si = Math.floor(n * 0.985) % n;
-    const side = -1, d = wall + 12;
-    stand.position.set(track.x[si] - track.tz[si] * d * side - track.tx[si] * 10, track.y[si], track.z[si] + track.tx[si] * d * side - track.tz[si] * 10);
-    stand.rotation.y = Math.atan2(track.tx[si], track.tz[si]) + Math.PI / 2 * side;
-    add(stand);
+    // By the straight just before the line, on the left; somewhere it does not touch any road.
+    const s0 = track.s[Math.floor(n * 0.985) % n];
+    for (const off of [-10, -30, 10, -50, 25, -75, -100, 40]) {
+      for (const d of [wall + 12, wall + 18]) {
+        const sc = s0 + off, p = track.pointAt(sc, -d);
+        const yaw = p.heading - Math.PI / 2;
+        if (!footprintClear(p.x, p.z, yaw, -31.5, 31.5, -6.2, 5.2, wall + 1.5)) continue;
+        if (Math.abs(track.pointAt(sc).y - track.pointAt(sc + 30).y) > 2 || Math.abs(track.pointAt(sc).y - track.pointAt(sc - 30).y) > 2) continue;
+        standAt = { x: p.x, z: p.z, y: track.pointAt(sc).y, yaw };
+        break;
+      }
+      if (standAt) break;
+    }
+    if (standAt) {
+      stand.position.set(standAt.x, standAt.y, standAt.z);
+      stand.rotation.y = standAt.yaw;
+      add(stand);
+    }
   }
 
   // ----- race-circuit details: run-off, debris fence, trackside boards, pit building, braking boards
@@ -955,11 +1066,7 @@ export function buildWorld(scene, track, quality, renderer) {
   }
   // Keep scenery out of these circles (pit building, grandstand).
   const reserved = [];
-  {
-    const sp = Math.floor(n * 0.985) % n;
-    const p = track.pointAt(track.s[sp] - 10, -(wall + 12));
-    reserved.push({ x: p.x, z: p.z, r: 38 });
-  }
+  if (standAt) reserved.push({ x: standAt.x, z: standAt.z, r: 38 });
   let pitsAt = null;
   // Pit building with garages along the start straight (on the other side from the grandstand).
   {
@@ -1009,7 +1116,7 @@ export function buildWorld(scene, track, quality, renderer) {
       const line = new THREE.Mesh(new THREE.PlaneGeometry(L + 30, 0.25), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       line.rotation.x = -Math.PI / 2; line.position.set(0, 0.06, depth / 2 + lane - 1.2); g.add(line);
       const pw = new THREE.Mesh(new THREE.BoxGeometry(L, 0.6, 1.4), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.6 }));
-      pw.position.set(0, wallTop + 1.6, depth / 2 + lane + 0.2); g.add(pw); // timing stands on the pit wall
+      pw.position.set(0, wallTop + 1.6, depth / 2 + lane - 0.8); g.add(pw); // timing stands on the pit wall
       add(g);
       for (let a = -L / 2; a <= L / 2 + 12; a += 16) { const q = track.pointAt(c + a, wall + lane + depth / 2); reserved.push({ x: q.x, z: q.z, r: 18 }); }
     }
@@ -1124,7 +1231,7 @@ export function buildWorld(scene, track, quality, renderer) {
   }
   const greenTint = (k, a, b) => new THREE.Color(a).lerp(new THREE.Color(b), hash2(k * 1.7, 3.1));
   function woods(count, { pineShare = 1, minD = 4, maxD = 220, test = null, pineCols = [0x2a5228, 0x3d6a32], leafCols = [0x4a7f2e, 0x7a9a36] } = {}) {
-    const items = scatter(count, minD, maxD, (x, z) => !inLake(x, z) && (!test || test(x, z))
+    const items = scatter(count, minD, maxD, (x, z) => !inLake(x, z) && (!test || test(x, z)) && !roadAbove(x, z, wall + 5, 3)
       && R() < 0.12 + 0.88 * smooth(0.36, 0.5, forestAt(x, z)));
     for (const it of items) it.h = it.s * (0.8 + R() * 0.45);
     const pines = items.filter((it, k) => hash2(k, 9.1) < pineShare), round = items.filter((it, k) => hash2(k, 9.1) >= pineShare);
@@ -1252,6 +1359,75 @@ export function buildWorld(scene, track, quality, renderer) {
     instanced(body, new THREE.MeshLambertMaterial({ color: 0xece4d2 }), farms, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     const roofG = new THREE.CylinderGeometry(0.01, 5.8, 3, 4, 1); roofG.rotateY(Math.PI / 4); roofG.scale(1.25, 1, 0.95); roofG.translate(0, 6, 0);
     instanced(roofG, new THREE.MeshLambertMaterial({ color: 0xa23a26 }), farms, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
+  } else if (theme === 'valley') {
+    // Autumn woods: mostly broadleaf trees in reds, oranges and yellows, with dark pines between.
+    woods(many(1500, 750), { pineShare: 0.3, pineCols: [0x24452a, 0x35583a], leafCols: [0xc4421c, 0xe8b232] });
+    boulders(many(170, 90), 3, 150, 0x8c8478, 0xa09888);
+    bushes(many(260, 130), 2, 40, 0x9a5a22, 0xc08a30);
+    grass(many(900, 350), 30, 0x8a8a40, 0xb8a452);
+    // Log cabins with slate roofs.
+    const cabins = scatter(12, 14, 90, (x, z) => forestAt(x, z) < 0.55 && !inLake(x, z));
+    const body = new THREE.BoxGeometry(8, 4, 6); body.translate(0, 2, 0);
+    instanced(body, new THREE.MeshLambertMaterial({ color: 0x7a4a26 }), cabins, (it) => ({ yaw: facing(it), scale: [1, 1, 1], dy: -0.4 }));
+    const roofG = new THREE.CylinderGeometry(0.01, 5.4, 3, 4, 1); roofG.rotateY(Math.PI / 4); roofG.scale(1.25, 1, 0.95); roofG.translate(0, 5.1, 0);
+    instanced(roofG, new THREE.MeshLambertMaterial({ color: 0x4a4a52 }), cabins, (it) => ({ yaw: facing(it), scale: [1, 1, 1], dy: -0.4 }));
+    // Rowing boats on the lake.
+    const boats = [];
+    for (const L of lakes) for (let t = 0; t < 600 && boats.length < 7; t++) {
+      const a = R() * Math.PI * 2, q = Math.sqrt(R()) * L.r * 0.85;
+      const x = L.x + Math.sin(a) * q, z = L.z + Math.cos(a) * q;
+      if (terrainHeight(x, z) > L.y - 0.8 || boats.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+      boats.push({ x, z, y: L.y, s: 1, yaw: R() * Math.PI * 2 });
+    }
+    if (boats.length) {
+      const hull = new THREE.BoxGeometry(1.5, 0.55, 4.2); hull.translate(0, 0.1, 0);
+      instanced(hull, new THREE.MeshLambertMaterial({ color: 0xffffff }), boats, (it, k) => ({ color: new THREE.Color([0xb5442a, 0xe8e2d4, 0x2f5f8a][k % 3]) }));
+    }
+    // A castle on high ground, looking down on the valley.
+    {
+      let spot = null;
+      for (let t = 0; t < 900; t++) {
+        const i = Math.floor(R() * n), side = R() < 0.5 ? -1 : 1, d = wall + 45 + R() * 140;
+        const x = track.x[i] - track.tz[i] * d * side, z = track.z[i] + track.tx[i] * d * side;
+        if (track.distanceTo(x, z) < wall + 30 || inLake(x, z) || reserved.some((r) => Math.hypot(x - r.x, z - r.z) < r.r + 20)) continue;
+        const h = terrainHeight(x, z);
+        if (!spot || h > spot.h) spot = { x, z, h, i };
+      }
+      if (spot) {
+        const g = new THREE.Group();
+        const stoneM = new THREE.MeshLambertMaterial({ color: 0x9c9284 });
+        const roofM = new THREE.MeshLambertMaterial({ color: 0x6a3426 });
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(11, 24, 11), stoneM); keep.position.y = 9; g.add(keep);
+        const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 8, 4), roofM); keepRoof.position.y = 25; keepRoof.rotation.y = Math.PI / 4; g.add(keepRoof);
+        for (const [tx, tz] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) {
+          const tw2 = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 21, 12), stoneM); tw2.position.set(tx, 7.5, tz); g.add(tw2);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(3.7, 6, 12), roofM); cap.position.set(tx, 21, tz); g.add(cap);
+        }
+        for (const [wx, wz, ry] of [[0, -13, 0], [0, 13, 0], [-13, 0, Math.PI / 2], [13, 0, Math.PI / 2]]) {
+          const wl = new THREE.Mesh(new THREE.BoxGeometry(26, 11, 1.8), stoneM); wl.position.set(wx, 2.5, wz); wl.rotation.y = ry; g.add(wl);
+        }
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.8), new THREE.MeshLambertMaterial({ color: 0xc8202a, side: THREE.DoubleSide }));
+        flag.position.set(1.5, 31.5, 0); g.add(flag);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4, 5), stoneM); pole.position.set(0, 31, 0); g.add(pole);
+        g.position.set(spot.x, spot.h - 3, spot.z);
+        g.rotation.y = R() * Math.PI;
+        g.traverse((m) => { if (m.isMesh) { m.castShadow = shadows; m.receiveShadow = shadows; } });
+        add(g);
+      }
+    }
+    // Hot-air balloons drifting high over the valley.
+    const balloons = [];
+    for (let k = 0; k < 7; k++) {
+      const a = R() * Math.PI * 2, d = 120 + R() * 420;
+      balloons.push({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d, y: yMean + 70 + R() * 110, s: 0.8 + R() * 0.5, yaw: R() * 6 });
+    }
+    const env = new THREE.SphereGeometry(7, 18, 12); env.scale(1, 1.2, 1);
+    const balCols = [0xe8262b, 0xf6c61c, 0x1c58d6, 0x22b25e, 0xf47220, 0x8a46e0, 0xf2f2f2];
+    instanced(env, new THREE.MeshLambertMaterial({ color: 0xffffff }), balloons, (it, k) => ({ color: new THREE.Color(balCols[k % balCols.length]) })).castShadow = false;
+    const basket = new THREE.BoxGeometry(2, 1.5, 2); basket.translate(0, -11, 0);
+    instanced(basket, new THREE.MeshLambertMaterial({ color: 0x7a5232 }), balloons).castShadow = false;
+    const ropes = new THREE.CylinderGeometry(1.1, 2.8, 4, 8, 1, true); ropes.translate(0, -8.4, 0);
+    instanced(ropes, new THREE.MeshBasicMaterial({ color: 0x3a3028, wireframe: true }), balloons).castShadow = false;
   } else if (theme === 'monaco') {
     bushes(many(160, 90), 3, 60, 0x55683a, 0x7d8a4e, 0.6, (x, z) => terrainHeight(x, z) > -0.5);
     // Pastel apartment blocks stepping up the hill.
@@ -1280,7 +1456,7 @@ export function buildWorld(scene, track, quality, renderer) {
     const cabin = new THREE.BoxGeometry(3, 1.5, 6); cabin.translate(0, 2.2, -1);
     instanced(cabin, new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.2, metalness: 0.4 }), yachts, (it) => ({ scale: [it.s, it.s, it.s] }));
     // Palm trees along the road.
-    const palms = scatter(110, 1.5, 7, (x, z) => terrainHeight(x, z) > -1);
+    const palms = scatter(110, 1.5, 7, (x, z) => terrainHeight(x, z) > -1 && !roadAbove(x, z, wall + 8, 2));
     const pt = new THREE.CylinderGeometry(0.18, 0.3, 7, 8); pt.translate(0, 3.5, 0);
     instanced(pt, new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), palms);
     instanced(palmCrown(), new THREE.MeshLambertMaterial({ color: 0xffffff }), palms, (it, k) => ({ color: greenTint(k, 0x3a7a30, 0x5f8f38) }));
@@ -1288,21 +1464,34 @@ export function buildWorld(scene, track, quality, renderer) {
     let top = 0;
     for (let i = 0; i < n; i++) if (track.y[i] > track.y[top]) top = i;
     {
-      const side = track.curv[top] > 0 ? 1 : -1, d = wall + 20;
-      const x = track.x[top] - track.tz[top] * d * side, z = track.z[top] + track.tx[top] * d * side;
-      const g = new THREE.Group();
-      const cream = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.7 });
-      const roof = new THREE.MeshStandardMaterial({ color: 0x5c8a7a, roughness: 0.5, metalness: 0.3 });
-      const main = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 20), cream); main.position.y = 7; g.add(main);
-      for (const sx of [-1, 1]) {
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(5, 24, 5), cream); tower.position.set(sx * 15.5, 12, 8); g.add(tower);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.8, 5, 4), roof); cap.position.set(sx * 15.5, 26.5, 8); cap.rotation.y = Math.PI / 4; g.add(cap);
+      // On the outside of the bend at the top of the hill, or wherever it fits nearby.
+      let spot = null;
+      const outside = track.curv[top] > 0 ? -1 : 1;
+      for (const o of [0, -20, 20, -40, 40, -60, 60]) {
+        for (const side of [outside, -outside]) for (const d of [wall + 20, wall + 30, wall + 42]) {
+          if (spot) break;
+          const i = (top + Math.round(o / 2) + n) % n;
+          const x = track.x[i] - track.tz[i] * d * side, z = track.z[i] + track.tx[i] * d * side;
+          const yaw = Math.atan2(-track.tz[i] * -side, track.tx[i] * -side);
+          if (footprintClear(x, z, yaw, -19, 19, -11, 16, wall + 3)) spot = { x, z, yaw };
+        }
       }
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), roof); dome.position.y = 14; g.add(dome);
-      const steps = new THREE.Mesh(new THREE.BoxGeometry(20, 1, 6), cream); steps.position.set(0, 0.5, 12); g.add(steps);
-      g.position.set(x, terrainHeight(x, z), z);
-      g.rotation.y = Math.atan2(-track.tz[top] * -side, track.tx[top] * -side);
-      add(g);
+      if (spot) {
+        const { x, z } = spot;
+        const g = new THREE.Group();
+        const cream = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.7 });
+        const roof = new THREE.MeshStandardMaterial({ color: 0x5c8a7a, roughness: 0.5, metalness: 0.3 });
+        const main = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 20), cream); main.position.y = 7; g.add(main);
+        for (const sx of [-1, 1]) {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(5, 24, 5), cream); tower.position.set(sx * 15.5, 12, 8); g.add(tower);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(3.8, 5, 4), roof); cap.position.set(sx * 15.5, 26.5, 8); cap.rotation.y = Math.PI / 4; g.add(cap);
+        }
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), roof); dome.position.y = 14; g.add(dome);
+        const steps = new THREE.Mesh(new THREE.BoxGeometry(20, 1, 6), cream); steps.position.set(0, 0.5, 12); g.add(steps);
+        g.position.set(x, terrainHeight(x, z), z);
+        g.rotation.y = spot.yaw;
+        add(g);
+      }
     }
   } else if (theme === 'yas') {
     bushes(many(160, 90), 3, 80, 0x8f8a52, 0xb0a068, 0.5, (x, z) => terrainHeight(x, z) > -0.5);
@@ -1332,7 +1521,7 @@ export function buildWorld(scene, track, quality, renderer) {
     const hg = new THREE.BoxGeometry(4, 2.2, 1.6); hg.translate(0, 24, 0);
     instanced(hg, new THREE.MeshBasicMaterial({ color: 0xfff6e0 }), masts, (it) => ({ yaw: facing(it), scale: [1, 1, 1] }));
     // Palms.
-    const palms = scatter(130, 2, 10, (x, z) => terrainHeight(x, z) > -1);
+    const palms = scatter(130, 2, 10, (x, z) => terrainHeight(x, z) > -1 && !roadAbove(x, z, wall + 8, 2));
     const pt = new THREE.CylinderGeometry(0.18, 0.3, 7, 8); pt.translate(0, 3.5, 0);
     instanced(pt, new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), palms);
     instanced(palmCrown(), new THREE.MeshLambertMaterial({ color: 0xffffff }), palms, (it, k) => ({ color: greenTint(k, 0x3a7a30, 0x5f8f38) }));
@@ -1398,7 +1587,7 @@ export function buildWorld(scene, track, quality, renderer) {
     }
     const spires = scatter(many(170, 100), 8, 220);
     instanced(spireG, new THREE.MeshLambertMaterial({ vertexColors: true }), spires, (it) => {
-      const w = 3 + R() * 8, h = 6 + R() * 30 * Math.min(1, it.d / 60);
+      const w = Math.min(3 + R() * 8, Math.max(1.2, (track.distanceTo(it.x, it.z) - wall - 1) / 1.3)), h = 6 + R() * 30 * Math.min(1, it.d / 60);
       return { scale: [w, h, w * (0.6 + R() * 0.7)], dy: -1 };
     });
     boulders(many(160, 90), 4, 200, 0xa8502e, 0xc0683a);
