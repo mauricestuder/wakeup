@@ -116,6 +116,61 @@ Call `onActivity()` on every user interaction (resets the idle timer) and
 - Later: `npx cap init` + `npx cap add android` with `webDir: "."` turns
   this into a real Android app with true background alarms.
 
+## Mast
+
+Mast has moved to its own repository: **[mauricestuder/mast](https://github.com/mauricestuder/mast)** —
+play it at https://mauricestuder.github.io/mast/. The old address (`/wakeup/mast/`) now forwards there,
+and its service worker removes itself so installed copies pick up the new site.
+
+## Late Brake
+
+A playful 3D open-wheel arcade racer (Grand Prix style) with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
+Play it at https://mauricestuder.github.io/wakeup/race/
+
+- **8 tracks:** Alpenpass (hairpins, tunnel, snow line), Neon Docks (night street circuit, wet road),
+  Red Canyon (fast desert circuit at sunset), Night City (downtown at night, a flyover across the start
+  straight), High & Low (rollercoaster hills, a viaduct over the track and a river bridge), Monaco
+  (the real Monte Carlo street circuit: Sainte Dévote, Casino Square, the Grand Hotel hairpin, the tunnel)
+  Yas Marina (Abu Dhabi at dusk: the T5 hairpin, the long back straight over a made-up crest, the
+  marina corners and the hotel bridge over the track) and Viaduct Valley (autumn mountains: a hairpin
+  climb, two tunnels, a stone viaduct over the lake and the start straight, a corkscrew drop).
+- **5 AI rivals** that drive with the same physics as you (Easy / Medium / Hard), 1–5 laps,
+  best lap and best race time saved per track.
+- **Handling:** arcade: quick acceleration, ~250 km/h, strong brakes, walls glance you off.
+  Hold **DRIFT** and steer to slide round a bend: steer in to tighten, out to widen, let go to grip.
+  Tyre smoke, dust and sparks; open-wheel race cars (front and rear wings, halo, coloured tyre walls)
+  with a revving V6 sound and 8 gears.
+- **Circuits:** run-off with painted bands and gravel traps, debris fences, trackside boards (made-up
+  sponsors), a pit building with garages and race control, braking boards before the big stops.
+- **Controls:** W/S or ↑/↓ gas/brake (hold brake when stopped to reverse), A/D or ←/→ steer,
+  Space (or Shift) drift, R back on track, Esc pause. Gamepads work (B / shoulder buttons drift).
+  On phones: drag on the left half to steer (or switch to buttons in Settings); GAS, BRAKE and a
+  big DRIFT button (drift gives gas too) on the right.
+
+Code: `js/trackgen.js` (tracks from straights/arcs, closes the loop), `js/car.js` (physics),
+`js/ai.js` (racing line, braking points), `js/race.js` (laps, positions), `js/world.js` (3D scenery),
+`js/main.js` (menus, camera, HUD). The physics/AI/race files are plain JS, so a whole race can be
+simulated in Node for testing.
+
+## Knife Edge
+
+A dodge game in `knife/` (plain canvas + JS, no build step, works offline once loaded).
+Play it at https://mauricestuder.github.io/wakeup/knife/
+
+- **20 stages in 4 worlds** (Basics, Lasers, Pressure, Storm): blades, knives, lasers, walls,
+  rings and homing knives. Each stage is the same every time, so you can learn it.
+- **One hit = restart**, instantly. The death screen shows how far you got (%).
+- **No top speed:** clear a stage at 1.0× to unlock the next one, then replay it at 1.1×, 1.2×, …
+  Medals: bronze 1.0×, silver 1.3×, gold 1.6×, diamond 2.0×. Medals unlock ship colours.
+  Speeds under 1.0× and "start at 25/50/75 %" practice runs are there for learning; they don't count.
+- **Controls:** arrows/WASD (Shift = slow), or the ship follows the mouse. On phones, drag anywhere:
+  the ship moves by how far you drag. R restart, Esc pause, Space = next speed after a clear.
+
+Code: `js/engine.js` (simulation, fixed 120 Hz, no DOM), `js/stages.js` (stage timelines),
+`js/render.js`, `js/input.js`, `js/audio.js`, `js/main.js` (menus, saving, unlocks).
+Higher speeds just run the same simulation faster, so a stage that can be cleared at 1.0× can be
+cleared at any speed. The engine runs in Node, which is how every stage was checked to be clearable.
+
 ## Seven-Nil (bonus game)
 
 `seven/` is a separate World Cup draft game in the style of 7a0. Spin a nation
