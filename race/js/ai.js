@@ -1,12 +1,12 @@
 // AI drivers use exactly the same car physics as the player. They follow a
 // racing line (cutting to the inside of bends), brake for a target speed that
-// comes from the bend radius, drift through bends that are too tight for grip,
-// and steer round slower cars.
+// comes from the bend radius and the grip (with downforce), and steer round
+// slower cars.
 import { SPEC } from './car.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-// Tuning: how much harder than grip alone the AI corners (it drifts the rest), and braking.
-export const AI = { lat: 1.25, decel: 0.7 };
+// Tuning: share of the grip the AI uses at skill 1, and braking.
+export const AI = { lat: 1.0, decel: 0.7 };
 
 // Racing line offset (+ = right of centre) and a speed limit for every sample.
 export function buildRacingLine(track) {
@@ -49,7 +49,12 @@ export function buildRacingLine(track) {
 // driver dares (m/s²), then a backwards pass so the car brakes in time.
 export function speedProfile(track, line, lat, decel, top = SPEC.top) {
   const n = track.n, v = new Float64Array(n);
-  for (let i = 0; i < n; i++) v[i] = Math.min(top - 1, Math.sqrt(lat / Math.max(line.k[i], 1e-4)));
+  // Grip with downforce: v²·k = lat + aero'·v², aero' scaled like lat.
+  const aero = SPEC.aero * lat / SPEC.latG;
+  for (let i = 0; i < n; i++) {
+    const k = line.k[i] - aero;
+    v[i] = k > 1e-5 ? Math.min(top - 1, Math.sqrt(lat / k)) : top - 1;
+  }
   for (let pass = 0; pass < 2; pass++) {
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n;
@@ -70,7 +75,6 @@ export class AIDriver {
     const lat = SPEC.latG * track.def.grip * AI.lat, decel = SPEC.brake * AI.decel;
     this.speeds = speedProfile(track, line, lat * skill, decel, SPEC.top * (variablePace ? 1.15 : car.power));
     this.cap = variablePace ? speedProfile(track, line, lat * 0.975, decel, SPEC.top * 1.15) : null;
-    this.drift = false;
     this.avoid = 0; this.stuckT = 0; this.boost = 1;
     this.passing = null; this.passSide = 1;
     this.tmp = {};
@@ -116,7 +120,7 @@ export class AIDriver {
     const lat = clamp(this.line.off[iT] + this.avoid + Math.sin(t * 0.3 + this.wobble) * 0.3, -lim, lim);
     const p = tr.pointAt(sT, lat, this.tmp);
 
-    // --- pure-pursuit steering, in the frame of the car's velocity (so it works mid-drift)
+    // --- pure-pursuit steering, in the frame of the car's velocity (so it works mid-slide)
     const spd = car.speed;
     const [vx, vz] = car.worldVel();
     const hv = spd > 3 && u > 0 ? Math.atan2(vx, vz) : car.h;
@@ -125,20 +129,12 @@ export class AIDriver {
     const f = dx * sh + dz * ch, rgt = -dx * ch + dz * sh;
     const rDes = 2 * rgt / Math.max(1, f * f + rgt * rgt) * Math.max(spd, 3);
     const rl = car.rLim || car.yawLimit(spd, tr.def.grip);
-    // Drift when the bend needs more turn than grip gives; stop once it eases.
-    if (!this.drift && u > SPEC.driftMin + 4 && Math.abs(rDes) > rl * 1.1) this.drift = true;
-    else if (this.drift && (Math.abs(rDes) < rl * 0.75 || (car.drifting && Math.sign(rDes) !== car.driftDir) || u < SPEC.driftMin)) this.drift = false;
-    car.input.drift = this.drift;
-    if (car.drifting) {
-      // Path turn while drifting = dir * rLimD * (0.55 + 0.45 * steer * dir).
-      const t = (Math.abs(rDes) / car.rLimD - 0.55) / 0.45;
-      car.input.steer = car.driftDir * clamp(t, -1, 1);
-    } else car.input.steer = clamp(rDes / Math.max(rl, 0.05), -1, 1);
+    car.input.steer = clamp(rDes / Math.max(rl, 0.05), -1, 1);
 
     // --- speed
     const iNow = tr.indexAt(q.s + 4 + Math.max(0, u) * 0.15);
     let vt = this.speeds[iNow] * this.boost;
-    if (this.cap) vt = Math.min(vt, this.cap[iNow], SPEC.top * car.power - 1);
+    if (this.cap) vt = Math.min(vt, this.cap[iNow], car.topSpeed - 1);
     if (want !== 0 && !alongside) vt *= 0.98;
     const err = vt - u;
     car.input.throttle = clamp(err * 0.45 + 0.15, 0, 1);

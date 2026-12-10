@@ -1,4 +1,4 @@
-// Keyboard, gamepad and touch → { throttle, brake, steer, drift } for the player.
+// Keyboard, gamepad and touch → { throttle, brake, steer } for the player.
 // On touch, holding DRIFT also gives full gas, so one thumb can do both.
 export const isTouch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 
@@ -8,8 +8,8 @@ const approach = (v, t, up, down) => (v < t ? Math.min(t, v + up) : Math.max(t, 
 export class Input {
   constructor({ onPause, onReset }) {
     this.keys = new Set();
-    this.out = { throttle: 0, brake: 0, steer: 0, drift: false };
-    this.touch = { steer: 0, gas: false, brake: false, drift: false, left: false, right: false, active: false };
+    this.out = { throttle: 0, brake: 0, steer: 0 };
+    this.touch = { steer: 0, gas: false, brake: false, left: false, right: false, active: false };
     this.mode = 'drag'; // touch steering: 'drag' | 'buttons'
     this.onPause = onPause; this.onReset = onReset;
     this.padPrev = [];
@@ -30,7 +30,7 @@ export class Input {
     document.body.classList.add('touch');
     const ui = document.getElementById('touchUI');
     const stick = document.getElementById('steerGuide'), knob = document.getElementById('steerKnob');
-    const gas = document.getElementById('tGas'), brk = document.getElementById('tBrake'), dft = document.getElementById('tDrift');
+    const gas = document.getElementById('tGas'), brk = document.getElementById('tBrake');
     const left = document.getElementById('tLeft'), right = document.getElementById('tRight');
     const roles = new Map(); // touch id → role
     let steerId = null, sx = 0;
@@ -40,18 +40,17 @@ export class Input {
       const r = el.getBoundingClientRect(), pad = 14;
       return t.clientX >= r.left - pad && t.clientX <= r.right + pad && t.clientY >= r.top - pad && t.clientY <= r.bottom + pad;
     };
-    const pedalAt = (t) => (hit(gas, t) ? 'gas' : hit(dft, t) ? 'drift' : hit(brk, t) ? 'brake' : null);
+    const pedalAt = (t) => (hit(gas, t) ? 'gas' : hit(brk, t) ? 'brake' : null);
     const refresh = () => {
       const T = this.touch;
-      T.gas = false; T.brake = false; T.drift = false; T.left = false; T.right = false;
+      T.gas = false; T.brake = false; T.left = false; T.right = false;
       for (const role of roles.values()) {
         if (role === 'gas') T.gas = true;
         if (role === 'brake') T.brake = true;
-        if (role === 'drift') T.drift = true;
         if (role === 'left') T.left = true;
         if (role === 'right') T.right = true;
       }
-      gas.classList.toggle('on', T.gas); brk.classList.toggle('on', T.brake); dft.classList.toggle('on', T.drift);
+      gas.classList.toggle('on', T.gas); brk.classList.toggle('on', T.brake);
       left.classList.toggle('on', T.left); right.classList.toggle('on', T.right);
     };
     const btn = (sel, fn) => document.querySelector(sel).addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
@@ -88,7 +87,7 @@ export class Input {
           const dx = clamp(t.clientX - sx, -RANGE, RANGE);
           this.touch.steer = dx / RANGE;
           knob.style.transform = `translateX(${dx}px)`;
-        } else if (role === 'gas' || role === 'brake' || role === 'drift') {
+        } else if (role === 'gas' || role === 'brake') {
           // Slide between the pedals without lifting.
           const ped = pedalAt(t);
           if (ped) roles.set(t.identifier, ped);
@@ -119,7 +118,6 @@ export class Input {
     let thr = (k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0;
     let brk = (k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0;
     let st = ((k.has('KeyD') || k.has('ArrowRight')) ? 1 : 0) - ((k.has('KeyA') || k.has('ArrowLeft')) ? 1 : 0);
-    let drift = k.has('Space') || k.has('ShiftLeft') || k.has('ShiftRight');
     let analogSteer = null, analogThr = null, analogBrk = null;
 
     // Gamepad (standard mapping).
@@ -131,7 +129,6 @@ export class Input {
       const rt = p.buttons[7]?.value || 0, lt = p.buttons[6]?.value || 0;
       if (rt > 0.02 || p.buttons[0]?.pressed) analogThr = Math.max(rt, p.buttons[0]?.pressed ? 1 : 0);
       if (lt > 0.02 || p.buttons[2]?.pressed) analogBrk = Math.max(lt, p.buttons[2]?.pressed ? 1 : 0);
-      if (p.buttons[1]?.pressed || p.buttons[5]?.pressed || p.buttons[4]?.pressed) drift = true;
       const pressed = (i) => p.buttons[i]?.pressed && !this.padPrev[i];
       if (pressed(9)) this.onPause();
       if (pressed(3)) this.onReset();
@@ -143,7 +140,6 @@ export class Input {
     const T = this.touch;
     if (T.gas) thr = 1;
     if (T.brake) brk = 1;
-    if (T.drift) { drift = true; thr = 1; }
     if (this.mode === 'buttons') { if (T.left || T.right) st = (T.right ? 1 : 0) - (T.left ? 1 : 0); }
     else if (T.steer !== 0) analogSteer = Math.sign(T.steer) * Math.abs(T.steer) ** 1.25;
 
@@ -155,7 +151,6 @@ export class Input {
       const back = Math.sign(st) !== Math.sign(o.steer) ? 7 : 3.2;
       o.steer = approach(o.steer, st, dt * (st === 0 ? 5 : back), dt * (st === 0 ? 5 : back));
     }
-    o.drift = drift;
     return o;
   }
 }

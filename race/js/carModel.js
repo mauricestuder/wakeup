@@ -51,6 +51,10 @@ function sharedGeo() {
   shared.fin = frustum(-1.85, -0.75, [0.04, 0.42, 0.62], [0.04, 0.05, 1.12]);
   shared.floor = box(1.55, 0.05, 3.3, 0, 0.13, -0.3);
   shared.diffuser = frustum(-2.05, -1.55, [1.05, 0.28, 0.13], [1.05, 0.04, 0.13]);
+  // Nitro flame: a cone pointing backwards, glowing blue.
+  shared.flame = new THREE.ConeGeometry(0.13, 1.0, 10, 1, true);
+  shared.flame.rotateX(-Math.PI / 2); shared.flame.translate(0, 0, -0.5);
+  shared.flameMat = new THREE.MeshBasicMaterial({ color: 0x1f7dff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   shared.fwMain = box(2.0, 0.05, 0.46, 0, 0.13, 2.2);
   shared.fwFlap = box(1.9, 0.04, 0.24, 0, 0, 0);
   shared.fwEnd = box(0.04, 0.26, 0.56, 0, 0.22, 2.16);
@@ -141,6 +145,11 @@ export class CarModel {
     this.brakeMat = new THREE.MeshBasicMaterial({ color: 0x661010 });
     add(S.rain, this.brakeMat, 0, 0.42, -2.08, false);
 
+    // Nitro flame out of the back (betting races), hidden until it burns.
+    this.flame = new THREE.Mesh(S.flame, S.flameMat);
+    this.flame.position.set(0, 0.45, -2.2); this.flame.visible = false;
+    this.body.add(this.flame);
+
     // Wheels and suspension arms
     const compound = new THREE.MeshStandardMaterial({ color: COMPOUNDS[compoundNext++ % 3], roughness: 0.6 });
     this.wheels = [];
@@ -202,5 +211,7 @@ export class CarModel {
     }
     const braking = car.input.brake > 0.05 && !car.reverse;
     this.brakeMat.color.setHex(braking ? 0xff2a2a : 0x661010);
+    this.flame.visible = car.nitroT > 0;
+    if (this.flame.visible) { const f = 0.8 + Math.random() * 0.45; this.flame.scale.set(f, f, 0.9 + Math.random() * 0.5); }
   }
 }
