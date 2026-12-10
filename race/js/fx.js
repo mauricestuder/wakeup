@@ -61,9 +61,9 @@ export class Effects {
       const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx;
       const [vx, vz] = c.worldVel();
       const sp = c.speed;
-      const slide = Math.abs(c.driftAngle);
+      const slide = Math.abs(c.slideAngle);
       let smoke = 0;
-      if (c.drifting || slide > 0.22) smoke = 26 + slide * 30;
+      if (slide > 0.22) smoke = c.oilT > 0 ? 8 + slide * 14 : 26 + slide * 30;
       if (c.spin > 0.4) smoke = Math.max(smoke, 16 * c.spin);
       if (c.lock > 0) smoke = Math.max(smoke, 10);
       const dusty = c.offroad && sp > 6;
@@ -90,7 +90,7 @@ export class Effects {
       if (c.impact > 3) this.sparks(c.x, c.y + 0.6, c.z, vx, vz, Math.min(18, Math.round(c.impact * 1.5)));
     }
 
-    // Smoke: drift, rise, swell, then shrink to nothing.
+    // Smoke: slide, rise, swell, then shrink to nothing.
     const S = this.smokeP;
     const drag = Math.exp(-2.2 * dt);
     for (let i = 0; i < S.n; i++) {

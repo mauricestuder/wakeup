@@ -9,6 +9,7 @@ import { SPEC } from './car.js';
 import { Input, isTouch } from './input.js';
 import * as audio from './audio.js';
 import { Effects } from './fx.js';
+import { buildHazards } from './hazardsView.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -23,8 +24,8 @@ const defaults = {
 };
 let save = structuredClone(defaults);
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch { /* private mode */ }
-// Lap records from the old realistic handling don't compare with arcade times.
-if (save.handling !== 'arcade') { save.records = {}; save.handling = 'arcade'; }
+// Lap records from older handling models (realistic, drift) don't compare with F1 grip times.
+if (save.handling !== 'f1') { save.records = {}; save.handling = 'f1'; }
 delete save.assists;
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* ignore */ } };
 
@@ -107,7 +108,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'ArrowRight') watchStep(1);
   else if (e.code === 'ArrowUp' || e.code === 'KeyM') $('wMine').onclick();
 });
-if (isTouch) $('keysHelp').innerHTML = 'Left thumb: drag to steer · right thumb: <b>GAS</b>, <b>BRAKE</b> and <b>DRIFT</b> (drift gives gas too). Hold brake when stopped to reverse. ↺ puts you back on the track.<br>Hold <b>drift</b> and steer to slide round bends: steer in to tighten, out to widen.';
+if (isTouch) $('keysHelp').innerHTML = 'Left thumb: drag to steer · right thumb: <b>GAS</b> and <b>BRAKE</b>. Hold brake when stopped to reverse. ↺ puts you back on the track.<br>Lots of grip, more the faster you go: brake hard before slow bends, carry speed through fast ones.';
 else $('setSteerMode').style.display = 'none';
 
 function seg(el, items, cur, onPick) {
@@ -194,8 +195,9 @@ function clearRace() {
   models = []; world = null; race = null;
   if (headlight) { scene.remove(headlight); scene.remove(headlight.target); headlight = null; }
   if (fx) { fx.dispose(); fx = null; }
+  if (hazardView) { hazardView.dispose(); hazardView = null; }
 }
-let fx = null;
+let fx = null, hazardView = null;
 
 let headlight = null;
 function startRace() {
@@ -211,6 +213,7 @@ function startRace() {
     race = betMode ? pendingRace : new Race(track, { laps: params.has('laps') ? +params.get('laps') : save.laps, difficulty: save.difficulty, playerAuto: params.has('auto') });
     pendingRace = null;
     fx = new Effects(scene, save.quality, world.theme.dust ?? 0xa08a68);
+    if (race.hazards.length) hazardView = buildHazards(scene, track, race.hazards);
     const others = COLORS.map((c, k) => k).filter((k) => k !== save.color);
     race.cars.forEach((car, k) => {
       const col = betMode ? car.hex : car.isPlayer ? COLORS[save.color].hex : COLORS[others[k % others.length]].hex;
@@ -378,7 +381,7 @@ function updateCamera(dt) {
 // ---------- HUD
 const hud = {
   pos: $('pos'), lap: $('lap'), cur: $('tCur'), last: $('tLast'), best: $('tBest'), speed: $('speed'), gear: $('gear'),
-  rpm: $('rpm').firstElementChild, lights: $('lights'), stand: $('standings'), drift: $('driftTag'),
+  rpm: $('rpm').firstElementChild, lights: $('lights'), stand: $('standings'), tag: $('fxTag'),
 };
 let standT = 0;
 function updateHud(dt) {
@@ -395,7 +398,13 @@ function updateHud(dt) {
   hud.speed.nextElementSibling.textContent = save.unit === 'mph' ? 'mph' : 'km/h';
   hud.gear.textContent = p.reverse ? 'R' : (Math.abs(p.u) < 0.5 && p.input.throttle < 0.1 ? 'N' : p.gear);
   hud.rpm.style.width = `${Math.min(100, ((p.rpm - SPEC.idle) / (SPEC.redline - SPEC.idle)) * 100)}%`;
-  hud.drift.classList.toggle('on', p.drifting && Math.abs(p.driftAngle) > 0.25);
+  // NITRO! / OIL! while the car on screen is boosting or sliding.
+  const tag = p.nitroT > 0 ? 'nitro' : p.oilT > 0 ? 'oil' : '';
+  if (hud.tag.dataset.k !== tag) {
+    hud.tag.dataset.k = tag;
+    if (tag) hud.tag.textContent = tag === 'nitro' ? 'Nitro!' : 'Oil!';
+    hud.tag.className = 'it' + (tag ? ` on ${tag}` : '');
+  }
   // Start lights.
   hud.lights.hidden = race.phase !== 'lights';
   if (race.phase === 'lights') {
@@ -412,7 +421,7 @@ function updateHud(dt) {
     hud.stand.innerHTML = race.order.map((c, k) => {
       const gap = k === 0 ? '' : c.finished ? '' : `+${Math.max(0, (lead.dist - c.dist) / Math.max(15, Math.abs(c.u))).toFixed(1)}`;
       const cls = (c === race.player ? 'me' : '') + (betMode && c.index === bet.car ? ' bet' : '');
-      const push = betMode && c.pushing && !c.finished ? '<s title="Pushing">⚡</s>' : '';
+      const push = !betMode || c.finished ? '' : c.nitroT > 0 ? '<s title="Nitro">🚀</s>' : c.pushing ? '<s title="Pushing">⚡</s>' : '';
       return `<div class="${cls}"><b>${k + 1}</b><i style="background:${c.color}"></i>${c.name}${push}<em>${gap}</em></div>`;
     }).join('');
   }
@@ -439,6 +448,7 @@ function frame(now) {
     if (p.impact > 2.5 && now - lastImpact > 150) { audio.hit(p.impact); camState.shake = Math.min(1.5, p.impact * 0.12); lastImpact = now; }
     race.cars.forEach((c, k) => models[k].sync(c, dt));
     fx.update(dt, race.cars, p);
+    hazardView?.update(dt);
     for (const c of race.cars) c.impact = 0;
     updateCamera(dt);
     world.follow(p.x, p.y, p.z);

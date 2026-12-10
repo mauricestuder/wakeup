@@ -1,8 +1,8 @@
-// Arcade car handling. Steering sets how fast the car's path turns; the nose
-// sits at a small slide angle to the path. Hold DRIFT while steering and the
-// path turns tighter while the tail swings out; steer into the drift to
-// tighten it, against it to open it up, let go to grip again. Strong brakes,
-// walls that glance you off instead of stopping you.
+// F1-style arcade handling. Steering sets how fast the car's path turns, up to
+// what the tyres hold; grip grows with speed (downforce), so fast bends can be
+// taken flat and slow hairpins need braking. Ask for more than the grip and the
+// car runs wide. Oil (betting races) makes the tail step out for a moment.
+// Strong brakes, walls that glance you off instead of stopping you.
 // Frame: u = forward speed, v = sideways speed (+ = right), r = yaw rate (+ = turning right).
 // Heading h: forward = (sin h, cos h) in world x/z; right = (-cos h, sin h).
 
@@ -14,11 +14,11 @@ export const SPEC = {
   accel: 13,        // m/s² from a standstill
   brake: 24,        // m/s²
   coast: 1.4,       // m/s² rolling resistance when off the gas (plus air drag)
-  latG: 14,         // cornering grip (m/s²) at track grip 1.0
+  latG: 16,         // mechanical cornering grip (m/s²) at track grip 1.0
+  aero: 0.0035,     // downforce: extra grip per (m/s)², so 2.9 g at 220 km/h
   turnMin: 5,       // tightest turning radius (m) at low speed
-  rMax: 2.1,        // fastest yaw (rad/s) with grip
-  gripK: 11,        // how fast the velocity follows the nose (1/s)
-  driftMin: 9,      // m/s needed to start a drift
+  rMax: 2.4,        // fastest yaw (rad/s) with grip
+  gripK: 14,        // how fast the velocity follows the nose (1/s)
   idle: 4000, redline: 12000, // revs like a race engine
   gearAt: [0, 0.12, 0.22, 0.33, 0.44, 0.56, 0.69, 0.83], // fraction of top speed where each of the 8 gears starts
   halfLen: 2.1, halfWid: 1.0,
@@ -30,7 +30,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Car {
   constructor(track) {
     this.track = track;
-    this.input = { throttle: 0, brake: 0, steer: 0, drift: false };
+    this.input = { throttle: 0, brake: 0, steer: 0 };
     this.power = 1; // engine strength (top speed and pull); only varied in betting races
     this.q = {};
     this.place(0, 0);
@@ -43,23 +43,27 @@ export class Car {
     this.u = 0; this.v = 0; this.r = 0;
     this.delta = 0; this.gear = 1; this.rpm = SPEC.idle; this.ax = 0;
     this.reverse = false;
-    this.drifting = false; this.driftAngle = 0; this.driftDir = 0; this.k = SPEC.gripK;
-    this.rLim = 0; this.rLimD = 0; this.w = 0;
+    this.slideAngle = 0; this.k = SPEC.gripK;
+    this.rLim = 0; this.w = 0;
+    this.oilT = 0; this.oilDir = 0; this.nitroT = 0;
     this.slipF = 0; this.slipR = 0; this.spin = 0; this.lock = 0;
     this.offroad = false; this.impact = 0; this.scrape = 0; this.wheelRot = 0;
     this.track.query(this.x, this.z, p.index, this.q);
     this.pitch = 0;
   }
 
+  // Top speed now: engine power, plus nitro while it burns.
+  get topSpeed() { return SPEC.top * this.power * (this.nitroT > 0 ? 1.15 : 1); }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { return this.speed * 3.6; }
 
-  // Fastest yaw rate with grip at a given speed, and while drifting.
+  // Cornering grip (m/s²) at a speed, with downforce.
+  static gripAt(u, grip = 1) { return (SPEC.latG + SPEC.aero * u * u) * grip; }
+  // Fastest yaw rate with grip at a given speed.
   yawLimit(u, grip = 1) {
     const au = Math.abs(u);
-    return Math.min(au / SPEC.turnMin, SPEC.rMax, SPEC.latG * grip / Math.max(au, 1));
+    return Math.min(au / SPEC.turnMin, SPEC.rMax, Car.gripAt(au, grip) / Math.max(au, 1));
   }
-  driftLimit(rLim) { return Math.min(1.6, rLim * 1.35 + 0.2); }
   // Front-wheel angle shown on the model for a steer input.
   maxLock(u) { return 0.55 / (1 + u * u / 1600); }
 
@@ -78,7 +82,10 @@ export class Car {
     const u0 = this.u;
     const onRoad = Math.abs(q.lat) <= this.track.halfWidth + 0.9;
     this.offroad = !onRoad;
-    const g = grip * (onRoad ? 1 : 0.8);
+    const oil = this.oilT > 0;
+    if (oil) this.oilT -= dt;
+    if (this.nitroT > 0) this.nitroT -= dt;
+    const g = grip * (onRoad ? 1 : 0.8) * (oil ? 0.35 : 1);
 
     // ---- pedals and reverse (hold brake at a standstill to reverse)
     const throttle = locked ? 0 : inp.throttle, brake = inp.brake;
@@ -89,18 +96,11 @@ export class Car {
     let spd = Math.hypot(this.u, this.v);
     const fwd = this.u >= -0.5 && !this.reverse;
 
-    // ---- drift: hold DRIFT and steer while moving fast enough
     const steer = clamp(inp.steer, -1, 1);
-    if (!this.drifting) {
-      if (inp.drift && fwd && !locked && this.u > SPEC.driftMin && Math.abs(steer) > 0.15) {
-        this.drifting = true; this.driftDir = Math.sign(steer);
-      }
-    } else if (!inp.drift || this.u < SPEC.driftMin * 0.6 || !fwd) this.drifting = false;
-    // Grip comes back smoothly after a drift instead of snapping.
+    // Grip comes back smoothly after an oil slide instead of snapping.
     const kWant = SPEC.gripK * (onRoad ? 1 : 0.6);
-    this.k = this.drifting ? 2 : this.k + (kWant - this.k) * Math.min(1, dt * 3);
+    this.k = oil ? 2.5 : this.k + (kWant - this.k) * Math.min(1, dt * 3);
     this.rLim = this.yawLimit(spd, g);
-    this.rLimD = this.driftLimit(this.rLim);
     this.delta += (steer * this.maxLock(this.u) - this.delta) * Math.min(1, dt * 12);
 
     // ---- engine and brakes
@@ -109,9 +109,9 @@ export class Car {
       a = this.u > -9 ? -brake * 7 : 0;
       if (throttle > 0.05 && this.u < 0) a += throttle * SPEC.brake;
     } else {
-      const top = SPEC.top * this.power * (onRoad ? 1 : 0.72);
+      const top = this.topSpeed * (onRoad ? 1 : 0.72);
       const f = spd / top;
-      if (f < 1) a = throttle * SPEC.accel * this.power * (1 - f * f);
+      if (f < 1) a = throttle * SPEC.accel * this.power * (this.nitroT > 0 ? 1.6 : 1) * (1 - f * f);
       else a = -(spd - top) * 0.8;
       if (brake > 0.02 && this.u > 0.3) a -= brake * SPEC.brake;
     }
@@ -123,26 +123,17 @@ export class Car {
     let beta = 0;
 
     if (fwd) {
-      // Forward: the path turns at rate w (steering), and the nose sits at a slide
-      // angle beta to the path. Drifting turns tighter and swings the tail out;
-      // steering into the drift tightens it, counter-steering opens it up.
+      // Forward: the path turns at rate w (steering, capped by grip), and the
+      // nose sits at a small slip angle beta to the path. On oil the tail
+      // steps out to one side and the path barely turns.
       beta = spd > 0.3 ? Math.atan2(this.v, Math.max(this.u, 0.01)) : 0;
       let phi = this.h - beta; // direction of travel
-      let wWant, bWant, bRate;
-      if (this.drifting) {
-        const t = clamp(0.55 + 0.45 * steer * this.driftDir, 0.12, 1);
-        wWant = this.driftDir * this.rLimD * t;
-        bWant = -this.driftDir * (0.32 + 0.3 * t);
-        bRate = 6;
-      } else {
-        wWant = steer * this.rLim;
-        bWant = -wWant * 0.06;
-        bRate = this.k;
-      }
-      this.w += (wWant - this.w) * Math.min(1, dt * (this.drifting ? 5 : 10));
+      const wWant = steer * this.rLim;
+      const bWant = oil ? this.oilDir * 0.55 : -wWant * 0.04;
+      this.w += (wWant - this.w) * Math.min(1, dt * 14);
       phi -= this.w * dt;
-      beta += (bWant - beta) * Math.min(1, dt * bRate);
-      spd *= 1 - Math.abs(beta) * (this.drifting ? 0.08 : 0.25) * dt;
+      beta += (bWant - beta) * Math.min(1, dt * this.k);
+      spd *= 1 - Math.abs(beta) * 0.25 * dt;
       let su = spd + a * dt;
       if (su <= dc && throttle < 0.05 && !this.reverse) su = Math.max(0, su - dc);
       else su -= dc;
@@ -161,7 +152,7 @@ export class Car {
     }
     this.r = wrap(h0 - this.h) / dt;
 
-    this.driftAngle = beta;
+    this.slideAngle = beta;
     this.slipR = Math.abs(beta);
     this.slipF = Math.abs(beta) * 0.6;
     // Wheelspin at launch: lots of smoke, no real effect.
@@ -178,7 +169,7 @@ export class Car {
     const inGear = this.reverse ? fr * 4 : (fr - lo) / (hi - lo);
     let rpm = SPEC.idle + (SPEC.redline - SPEC.idle) * (0.42 + 0.58 * clamp(inGear, 0, 1));
     if (Math.abs(this.u) < 2) rpm = SPEC.idle + throttle * 5500;
-    rpm += this.spin * 2200 + (this.drifting ? 800 * throttle : 0);
+    rpm += this.spin * 2200;
     this.rpm += (Math.min(SPEC.redline, rpm) - this.rpm) * Math.min(1, dt * 10);
 
     // ---- move

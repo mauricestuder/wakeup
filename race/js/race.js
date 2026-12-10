@@ -2,6 +2,7 @@
 // Pure JS so a whole race can be simulated in Node.
 import { Car, collideCars } from './car.js';
 import { AIDriver, buildRacingLine } from './ai.js';
+import { placeHazards, checkHazards } from './hazards.js';
 
 export const BOT_NAMES = ['Lea Imhof', 'Nico Brandt', 'Sara Vogel', 'Jonas Frey', 'Mia Keller', 'Tim Huber', 'Ana Ruiz', 'Luca Moser'];
 export const SKILL = { easy: 0.78, medium: 0.88, hard: 0.965 };
@@ -59,6 +60,8 @@ export class Race {
       this.drivers.push(ai);
     }
     this.player = this.cars[N - 1]; // when spectating: the car being watched
+    // Betting races: oil slicks and nitro pads on the track.
+    this.hazards = this.spectate ? placeHazards(track, this.line) : [];
     this.order = this.cars.slice();
   }
 
@@ -94,6 +97,7 @@ export class Race {
       if (ds < -L / 2) ds += L; else if (ds > L / 2) ds -= L;
       car.lastS = car.q.s;
       if (car.respawned) { car.respawned = false; }
+      if (racing && this.hazards.length) checkHazards(car, this.hazards, L);
       const before = car.dist;
       car.dist += ds;
       if (!racing || car.finished) continue;
