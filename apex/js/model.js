@@ -84,11 +84,10 @@ export function createCarModel({ ghost = false } = {}) {
   // diffuser
   add(taperBox(1.0, 0.04, 1.0, 0.25, 0.4, 0.09, 0.2), M.carbon, 0, 0, -2.85).rotation.y = Math.PI;
 
-  // halo: ring over the driver's head + centre pillar
+  // halo: ring over the driver's head (centre pillar left out so the view ahead is clear)
   const haloMat = ghost ? M.carbon : new THREE.MeshStandardMaterial({ color: '#0d0f12', metalness: 0.4, roughness: 0.35 });
   body.add(tube([[0.31, 0.67, -0.62], [0.32, 0.84, -0.42], [0.29, 0.92, -0.12], [0.18, 0.94, 0.14], [0, 0.945, 0.24],
     [-0.18, 0.94, 0.14], [-0.29, 0.92, -0.12], [-0.32, 0.84, -0.42], [-0.31, 0.67, -0.62]], 0.024, haloMat));
-  body.add(tube([[0, 0.945, 0.24], [0, 0.88, 0.36], [0, 0.76, 0.46], [0, 0.66, 0.52]], 0.026, haloMat));
 
   // mirrors on stalks
   for (const sx of [1, -1]) {
