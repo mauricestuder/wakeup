@@ -55,10 +55,13 @@ head.add(camera);
 
 // ---------- settings + records
 const defaults = { abs: true, tc: true, autoGear: true, steerAssist: true, fov: 60, ghost: true, muted: false };
-let settings = { ...defaults, ...(JSON.parse(localStorage.getItem(SET_STORE) || '{}')) };
-const saveSettings = () => localStorage.setItem(SET_STORE, JSON.stringify(settings));
-let rec = JSON.parse(localStorage.getItem(STORE) || 'null') || { best: null, bestSectors: [null, null, null], lapSectors: null, profile: null, ghost: null };
-const saveRec = () => { try { localStorage.setItem(STORE, JSON.stringify(rec)); } catch (e) { console.warn('save failed', e); } };
+// storage may be missing or throw (private mode, sandboxed frames): never let that stop the game
+const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (e) { return fb; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
+let settings = { ...defaults, ...load(SET_STORE, {}) };
+const saveSettings = () => store(SET_STORE, settings);
+let rec = load(STORE, null) || { best: null, bestSectors: [null, null, null], lapSectors: null, profile: null, ghost: null };
+const saveRec = () => store(STORE, rec);
 
 const audio = new CarAudio();
 audio.muted = settings.muted;
@@ -411,8 +414,11 @@ $('drive').addEventListener('click', () => {
 $('resume').addEventListener('click', resume);
 $('restartBtn').addEventListener('click', () => { resume(); restart(); });
 $('menuBtn').addEventListener('click', () => { $('pause').hidden = true; state = 'menu'; syncMenu(); $('menu').hidden = false; });
+let resetArmed = 0;
 $('resetBest').addEventListener('click', () => {
-  if (!confirm('Delete your best lap and ghost?')) return;
+  // two clicks instead of confirm(), which sandboxed frames block
+  if (Date.now() - resetArmed > 3000) { resetArmed = Date.now(); $('resetBest').textContent = 'Click again to delete'; setTimeout(() => ($('resetBest').textContent = 'Delete best lap'), 3000); return; }
+  resetArmed = 0; $('resetBest').textContent = 'Delete best lap';
   rec = { best: null, bestSectors: [null, null, null], lapSectors: null, profile: null, ghost: null };
   saveRec(); syncMenu();
 });
