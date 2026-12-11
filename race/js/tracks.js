@@ -302,4 +302,24 @@ export const TRACKS = [
     close: [0, 23],
     theme: 'valley',
   },
+  {
+    id: 'oval',
+    name: 'Thunder Speedway',
+    desc: 'Stock-car oval: 24° banked turns, a tri-oval front stretch and pack racing. Tuck in behind a car to draft past it.',
+    width: 17, runoff: 3, grip: 1.0,
+    car: 'stock', draft: true,
+    bank: 24, bankR: 240, // degrees in the turns (the tri-oval kink gets about half)
+    // Counter-clockwise, left turns only.
+    segs: [
+      ['S', 150, 0],             // start/finish line, front stretch into turn 1
+      ['L', 165, 240, 0],        // turns 1 and 2
+      ['S', 520, 0],             // back stretch
+      ['L', 165, 240, 0],        // turns 3 and 4
+      ['S', 110, 0],
+      ['L', 30, 480, 0],         // tri-oval kink in front of the grandstands
+      ['S', 70, 0],              // the grid
+    ],
+    close: [4, 2],
+    theme: 'speedway',
+  },
 ];

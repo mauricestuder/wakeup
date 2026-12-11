@@ -22,7 +22,25 @@ export const SPEC = {
   idle: 4000, redline: 12000, // revs like a race engine
   gearAt: [0, 0.12, 0.22, 0.33, 0.44, 0.56, 0.69, 0.83], // fraction of top speed where each of the 8 gears starts
   halfLen: 2.1, halfWid: 1.0,
+  bankGrip: 1.3,    // how much banking helps: extra grip = G × bank slope × this
 };
+
+// Stock cars (the oval): heavier and boxier. Less grip and almost no downforce,
+// but a big engine for a higher top speed; banked turns hold them in.
+export const STOCK = {
+  ...SPEC,
+  top: 85,          // m/s (about 285 km/h flat out)
+  accel: 15,
+  brake: 18,
+  latG: 13,
+  aero: 0.001,
+  rMax: 2.0,
+  gripK: 11,
+  idle: 3500, redline: 9500, // big V8
+  gearAt: [0, 0.22, 0.45, 0.68], // 4 gears
+  halfLen: 2.5, halfWid: 1.0,
+};
+export const specFor = (def) => (def && def.car === 'stock' ? STOCK : SPEC);
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -30,6 +48,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Car {
   constructor(track) {
     this.track = track;
+    this.spec = specFor(track.def);
     this.input = { throttle: 0, brake: 0, steer: 0 };
     this.power = 1; // engine strength (top speed and pull); only varied in betting races
     this.q = {};
@@ -41,28 +60,28 @@ export class Car {
     this.x = p.x; this.z = p.z; this.y = p.y;
     this.h = heading ?? p.heading;
     this.u = 0; this.v = 0; this.r = 0;
-    this.delta = 0; this.gear = 1; this.rpm = SPEC.idle; this.ax = 0;
+    this.delta = 0; this.gear = 1; this.rpm = this.spec.idle; this.ax = 0;
     this.reverse = false;
-    this.slideAngle = 0; this.k = SPEC.gripK;
+    this.slideAngle = 0; this.k = this.spec.gripK;
     this.rLim = 0; this.w = 0;
     this.oilT = 0; this.oilDir = 0; this.nitroT = 0;
     this.slipF = 0; this.slipR = 0; this.spin = 0; this.lock = 0;
     this.offroad = false; this.impact = 0; this.scrape = 0; this.wheelRot = 0;
     this.track.query(this.x, this.z, p.index, this.q);
-    this.pitch = 0;
+    this.pitch = 0; this.roll = Math.atan(this.q.bank || 0);
   }
 
   // Top speed now: engine power, plus nitro while it burns.
-  get topSpeed() { return SPEC.top * this.power * (this.nitroT > 0 ? 1.15 : 1); }
+  get topSpeed() { return this.spec.top * this.power * (this.nitroT > 0 ? 1.15 : 1); }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { return this.speed * 3.6; }
 
-  // Cornering grip (m/s²) at a speed, with downforce.
-  static gripAt(u, grip = 1) { return (SPEC.latG + SPEC.aero * u * u) * grip; }
+  // Cornering grip (m/s²) at a speed, with downforce, plus what the banking gives.
+  gripAt(u, grip = 1, bank = 0) { const sp = this.spec; return (sp.latG + sp.aero * u * u) * grip + G * Math.abs(bank) * sp.bankGrip; }
   // Fastest yaw rate with grip at a given speed.
-  yawLimit(u, grip = 1) {
-    const au = Math.abs(u);
-    return Math.min(au / SPEC.turnMin, SPEC.rMax, Car.gripAt(au, grip) / Math.max(au, 1));
+  yawLimit(u, grip = 1, bank = 0) {
+    const au = Math.abs(u), sp = this.spec;
+    return Math.min(au / sp.turnMin, sp.rMax, this.gripAt(au, grip, bank) / Math.max(au, 1));
   }
   // Front-wheel angle shown on the model for a steer input.
   maxLock(u) { return 0.55 / (1 + u * u / 1600); }
@@ -98,27 +117,27 @@ export class Car {
 
     const steer = clamp(inp.steer, -1, 1);
     // Grip comes back smoothly after an oil slide instead of snapping.
-    const kWant = SPEC.gripK * (onRoad ? 1 : 0.6);
+    const kWant = this.spec.gripK * (onRoad ? 1 : 0.6);
     this.k = oil ? 2.5 : this.k + (kWant - this.k) * Math.min(1, dt * 3);
-    this.rLim = this.yawLimit(spd, g);
+    this.rLim = this.yawLimit(spd, g, onRoad ? q.bank : 0);
     this.delta += (steer * this.maxLock(this.u) - this.delta) * Math.min(1, dt * 12);
 
     // ---- engine and brakes
     let a = 0;
     if (this.reverse) {
       a = this.u > -9 ? -brake * 7 : 0;
-      if (throttle > 0.05 && this.u < 0) a += throttle * SPEC.brake;
+      if (throttle > 0.05 && this.u < 0) a += throttle * this.spec.brake;
     } else {
       const top = this.topSpeed * (onRoad ? 1 : 0.72);
       const f = spd / top;
-      if (f < 1) a = throttle * SPEC.accel * this.power * (this.nitroT > 0 ? 1.6 : 1) * (1 - f * f * f);
+      if (f < 1) a = throttle * this.spec.accel * this.power * (this.nitroT > 0 ? 1.6 : 1) * (1 - f * f * f);
       else a = -(spd - top) * 0.8;
-      if (brake > 0.02 && this.u > 0.3) a -= brake * SPEC.brake;
+      if (brake > 0.02 && this.u > 0.3) a -= brake * this.spec.brake;
     }
     const slope = G * q.grade * (Math.sin(this.h) * q.tx + Math.cos(this.h) * q.tz);
     a -= slope * 0.6;
     if (locked) a = Math.abs(this.u) > 0.3 ? -6 * Math.sign(this.u) : 0;
-    const dc = (SPEC.coast + (onRoad ? 0 : 3) + 0.0002 * spd * spd) * dt;
+    const dc = (this.spec.coast + (onRoad ? 0 : 3) + 0.0002 * spd * spd) * dt;
     const h0 = this.h;
     let beta = 0;
 
@@ -161,30 +180,32 @@ export class Car {
     this.ax += ((this.u - u0) / dt - this.ax) * Math.min(1, dt * 8);
 
     // ---- pretend gearbox for the HUD and engine sound
-    const fr = clamp(Math.abs(this.u) / SPEC.top, 0, 1);
+    const fr = clamp(Math.abs(this.u) / this.spec.top, 0, 1);
     let gi = 0;
-    if (!this.reverse) for (let i = 0; i < SPEC.gearAt.length; i++) if (fr >= SPEC.gearAt[i]) gi = i;
+    if (!this.reverse) for (let i = 0; i < this.spec.gearAt.length; i++) if (fr >= this.spec.gearAt[i]) gi = i;
     this.gear = gi + 1;
-    const lo = SPEC.gearAt[gi], hi = SPEC.gearAt[gi + 1] ?? 1.02;
+    const lo = this.spec.gearAt[gi], hi = this.spec.gearAt[gi + 1] ?? 1.02;
     const inGear = this.reverse ? fr * 4 : (fr - lo) / (hi - lo);
-    let rpm = SPEC.idle + (SPEC.redline - SPEC.idle) * (0.42 + 0.58 * clamp(inGear, 0, 1));
-    if (Math.abs(this.u) < 2) rpm = SPEC.idle + throttle * 5500;
+    let rpm = this.spec.idle + (this.spec.redline - this.spec.idle) * (0.42 + 0.58 * clamp(inGear, 0, 1));
+    if (Math.abs(this.u) < 2) rpm = this.spec.idle + throttle * 5500;
     rpm += this.spin * 2200;
-    this.rpm += (Math.min(SPEC.redline, rpm) - this.rpm) * Math.min(1, dt * 10);
+    this.rpm += (Math.min(this.spec.redline, rpm) - this.rpm) * Math.min(1, dt * 10);
 
     // ---- move
     const sh = Math.sin(this.h), ch = Math.cos(this.h);
     this.x += (this.u * sh - this.v * ch) * dt;
     this.z += (this.u * ch + this.v * sh) * dt;
-    this.wheelRot += (this.u + this.spin * 25) / SPEC.wheelR * dt;
+    this.wheelRot += (this.u + this.spin * 25) / this.spec.wheelR * dt;
 
     // ---- track position and barriers
     this.track.query(this.x, this.z, q.index ?? -1, q);
     this.y = q.y;
     this.pitch += (Math.atan(q.grade * (sh * q.tx + ch * q.tz)) - this.pitch) * Math.min(1, dt * 10);
+    // Lean with the banking (+ = right side up).
+    this.roll += (Math.atan(q.bank * (sh * q.tx + ch * q.tz)) - this.roll) * Math.min(1, dt * 10);
     this.scrape = Math.max(0, this.scrape - dt * 6);
     const tang = Math.atan2(q.tx, q.tz);
-    const reach = SPEC.halfWid + (SPEC.halfLen - SPEC.halfWid) * Math.abs(Math.sin(this.h - tang));
+    const reach = this.spec.halfWid + (this.spec.halfLen - this.spec.halfWid) * Math.abs(Math.sin(this.h - tang));
     const limit = this.track.wall - reach;
     if (Math.abs(q.lat) > limit) {
       const side = Math.sign(q.lat);
