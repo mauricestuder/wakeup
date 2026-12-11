@@ -12,6 +12,8 @@ export const N_CARS = 6;
 // random and sometimes it pushes hard for a few seconds, so overtakes happen
 // and nobody is a favourite.
 export const SPECTATE = { skill: 0.9, pace: [0.91, 1.01], push: [1.07, 1.13], pushP: 0.35, hold: [2, 6], tow: 1.04, towGap: 30 };
+// Ovals: tuck in right behind another car and its slipstream pulls you along.
+export const DRAFT = { boost: 1.06, gap: 28, lat: 2.6 };
 const rnd = (r) => r[0] + Math.random() * (r[1] - r[0]);
 
 export class Race {
@@ -55,7 +57,7 @@ export class Race {
       const skill = this.spectate ? SPECTATE.skill
         : base * (1.03 - 0.025 * k) + (Math.random() - 0.5) * 0.015;
       car.skill = isPlayer ? SKILL.hard : skill;
-      const ai = new AIDriver(car, track, this.line, isPlayer ? SKILL.hard : skill, this.spectate);
+      const ai = new AIDriver(car, track, this.line, isPlayer ? SKILL.hard : skill, this.spectate || !!track.def.draft);
       car.pace = 1; car.paceT = rnd(SPECTATE.hold); car.pushing = false;
       this.drivers.push(ai);
     }
@@ -63,6 +65,17 @@ export class Race {
     // Betting races: oil slicks and nitro pads on the track.
     this.hazards = this.spectate ? placeHazards(track, this.line) : [];
     this.order = this.cars.slice();
+  }
+
+  // Speed factor from the car ahead: a tow in betting races, a proper draft on ovals.
+  towOf(car) {
+    const oval = !!this.track.def.draft;
+    for (const o of this.cars) {
+      if (o === car) continue;
+      const g = o.dist - car.dist;
+      if (g > 2 && g < (oval ? DRAFT.gap : SPECTATE.towGap) && (!oval || Math.abs(o.q.lat - car.q.lat) < DRAFT.lat)) return oval ? DRAFT.boost : SPECTATE.tow;
+    }
+    return 1;
   }
 
   startLights() { this.phase = 'lights'; this.lightsT = 0; }
@@ -138,9 +151,14 @@ export class Race {
           car.paceT = rnd(SPECTATE.hold);
         }
         // DRS-style tow: a car close behind gets a little extra.
-        let tow = 1;
-        for (const o of this.cars) { const g = o.dist - car.dist; if (o !== car && g > 2 && g < SPECTATE.towGap) { tow = SPECTATE.tow; break; } }
+        const tow = this.towOf(car);
+        car.drafting = tow > 1;
         car.power = car.pace * tow; ai.boost = car.pace * tow;
+      }
+    } else if (racing && this.track.def.draft) {
+      for (const car of this.cars) {
+        const tow = car.finished ? 1 : this.towOf(car);
+        car.drafting = tow > 1; car.power = tow;
       }
     }
 
@@ -150,7 +168,7 @@ export class Race {
         const ai = this.drivers[k], car = this.cars[k];
         if (!ai || car.isPlayer) continue;
         const gap = car.dist - this.player.dist;
-        ai.boost = gap > 150 ? 0.97 : gap < -150 ? 1.02 : 1;
+        ai.boost = (gap > 150 ? 0.97 : gap < -150 ? 1.02 : 1) * car.power;
       }
     }
   }

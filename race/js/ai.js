@@ -2,7 +2,7 @@
 // racing line (cutting to the inside of bends), brake for a target speed that
 // comes from the bend radius and the grip (with downforce), and steer round
 // slower cars.
-import { SPEC } from './car.js';
+import { SPEC, G } from './car.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Tuning: share of the grip the AI uses at skill 1, and braking.
@@ -47,13 +47,13 @@ export function buildRacingLine(track) {
 
 // Speed profile: corner speed from radius and the lateral acceleration the
 // driver dares (m/s²), then a backwards pass so the car brakes in time.
-export function speedProfile(track, line, lat, decel, top = SPEC.top) {
+export function speedProfile(track, line, lat, decel, top = SPEC.top, spec = SPEC) {
   const n = track.n, v = new Float64Array(n);
-  // Grip with downforce: v²·k = lat + aero'·v², aero' scaled like lat.
-  const aero = SPEC.aero * lat / SPEC.latG;
+  // Grip with downforce: v²·k = lat + aero'·v², aero' scaled like lat. Banking adds grip too.
+  const share = lat / spec.latG, aero = spec.aero * share;
   for (let i = 0; i < n; i++) {
-    const k = line.k[i] - aero;
-    v[i] = k > 1e-5 ? Math.min(top - 1, Math.sqrt(lat / k)) : top - 1;
+    const k = line.k[i] - aero, l = lat + G * Math.abs(track.bank[i]) * spec.bankGrip * share;
+    v[i] = k > 1e-5 ? Math.min(top - 1, Math.sqrt(l / k)) : top - 1;
   }
   for (let pass = 0; pass < 2; pass++) {
     for (let i = n - 1; i >= 0; i--) {
@@ -72,9 +72,10 @@ export class AIDriver {
   constructor(car, track, line, skill, variablePace = false) {
     this.car = car; this.track = track; this.line = line;
     this.skill = skill;
-    const lat = SPEC.latG * track.def.grip * AI.lat, decel = SPEC.brake * AI.decel;
-    this.speeds = speedProfile(track, line, lat * skill, decel, SPEC.top * (variablePace ? 1.15 : car.power));
-    this.cap = variablePace ? speedProfile(track, line, lat * 0.975, decel, SPEC.top * 1.15) : null;
+    const sp = car.spec;
+    const lat = sp.latG * track.def.grip * AI.lat, decel = sp.brake * AI.decel;
+    this.speeds = speedProfile(track, line, lat * skill, decel, sp.top * (variablePace ? 1.15 : car.power), sp);
+    this.cap = variablePace ? speedProfile(track, line, lat * 0.975, decel, sp.top * 1.15, sp) : null;
     this.avoid = 0; this.stuckT = 0; this.boost = 1;
     this.passing = null; this.passSide = 1;
     this.tmp = {};
@@ -128,7 +129,7 @@ export class AIDriver {
     const sh = Math.sin(hv), ch = Math.cos(hv);
     const f = dx * sh + dz * ch, rgt = -dx * ch + dz * sh;
     const rDes = 2 * rgt / Math.max(1, f * f + rgt * rgt) * Math.max(spd, 3);
-    const rl = car.rLim || car.yawLimit(spd, tr.def.grip);
+    const rl = car.rLim || car.yawLimit(spd, tr.def.grip, q.bank);
     car.input.steer = clamp(rDes / Math.max(rl, 0.05), -1, 1);
 
     // --- speed
