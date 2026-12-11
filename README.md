@@ -135,11 +135,11 @@ Play it at https://mauricestuder.github.io/wakeup/apex/
   accelerating costs cornering grip), load transfer, downforce and drag rising with speed,
   8-speed gearbox with a V6 torque curve, rev limiter, slopes. ~320 km/h top speed.
   Assists (each can be switched off): ABS, traction control, automatic gears, steering assist.
-- **Cockpit:** halo, mirrors, front tyres and wishbones in view; a steering wheel that turns with
+- **Cockpit:** halo ring (no centre pillar, so the view ahead is clear), mirrors, front tyres and wishbones in view; a steering wheel that turns with
   your steering, with a live screen: rev lights, gear, speed, rpm and the delta to your best lap.
 - **Time trial:** out lap, then flying laps; three sectors (purple / green / yellow), track limits
   (all four wheels over the white line = lap invalid), best lap and a ghost car of it saved.
-- **Controls:** ↑/W throttle, ↓/S/Space brake, ←→/A D steer, E/Q shift, R rejoin, T restart,
+- **Controls:** ↑/W throttle, ↓/S/Space brake, ←→/A D steer, E/Q shift, R restart the run, T rejoin,
   G ghost, M mute, Esc pause. Keyboard only.
 
 Code: `js/trackData.js` (circuit layout, kerbs, run-off, surfaces), `js/car.js` (physics),

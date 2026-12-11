@@ -81,8 +81,8 @@ addEventListener('keydown', (e) => {
   switch (e.code) {
     case 'KeyE': car.shift(1); break;
     case 'KeyQ': car.shift(-1); break;
-    case 'KeyR': rejoin(); break;
-    case 'KeyT': restart(); break;
+    case 'KeyR': restart(); break;
+    case 'KeyT': rejoin(); break;
     case 'KeyG': settings.ghost = !settings.ghost; saveSettings(); flash(settings.ghost ? 'Ghost on' : 'Ghost off', 1.2); break;
     case 'KeyM': settings.muted = !settings.muted; audio.setMuted(settings.muted); saveSettings(); break;
     case 'Escape': case 'KeyP': pause(); break;
@@ -210,7 +210,7 @@ function placeAtStart() {
   timing.phase = 'out'; timing.invalid = false; timing.sectors = [null, null, null]; timing.lapNo = 0;
   hud.sectorsDirty = true;
 }
-function restart() { placeAtStart(); flash('Out lap — cross the line to start timing', 2.5); }
+function restart() { placeAtStart(); last = null; flash('Out lap — cross the line to start timing', 2.5); }
 function rejoin() {
   const L = locate(td, car.x, car.z, -1);
   car.reset(L.i, Math.max(-3, Math.min(3, L.d * 0.2)), 0);
@@ -431,4 +431,4 @@ $('loading').hidden = true;
 requestAnimationFrame(frame);
 
 // for automated testing
-window.__apex = { car, td, timing, ctl, settings, SPEC, keys, get state() { return state; }, get simT() { return simT; } };
+window.__apex = { scene, player, ghost, car, td, timing, ctl, settings, SPEC, keys, get state() { return state; }, get simT() { return simT; } };
