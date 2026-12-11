@@ -11,7 +11,7 @@ export const G = 9.81;
 export const SPEC = {
   wheelR: 0.4,
   top: 75,          // m/s (270 km/h)
-  accel: 13,        // m/s² from a standstill
+  accel: 20,        // m/s² from a standstill (F1-like: 0-100 km/h in about 1.5 s)
   brake: 24,        // m/s²
   coast: 1.4,       // m/s² rolling resistance when off the gas (plus air drag)
   latG: 16,         // mechanical cornering grip (m/s²) at track grip 1.0
@@ -111,7 +111,7 @@ export class Car {
     } else {
       const top = this.topSpeed * (onRoad ? 1 : 0.72);
       const f = spd / top;
-      if (f < 1) a = throttle * SPEC.accel * this.power * (this.nitroT > 0 ? 1.6 : 1) * (1 - f * f);
+      if (f < 1) a = throttle * SPEC.accel * this.power * (this.nitroT > 0 ? 1.6 : 1) * (1 - f * f * f);
       else a = -(spd - top) * 0.8;
       if (brake > 0.02 && this.u > 0.3) a -= brake * SPEC.brake;
     }
