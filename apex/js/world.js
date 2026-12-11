@@ -449,6 +449,23 @@ export function buildWorld(scene, td, renderer) {
     const o = (side > 0 ? td.wallL[P(i)] + 5 : -(td.wallR[P(i)] + 5));
     g.position.copy(at(i, o, -0.4));
     g.rotation.y = yawAt(i) + (side > 0 ? 0 : Math.PI); // local +x points away from the track
+    // keep the whole footprint behind the barriers of every part of the track:
+    // a straight stand next to a bending section can otherwise poke onto the road
+    const away = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+    const margin = () => {
+      let worst = Infinity;
+      for (let fx = -1; fx <= depth + 2; fx += 2) for (let fz = -length / 2 - 1; fz <= length / 2 + 1; fz += 4) {
+        const x = g.position.x + away.x * fx + fwd.x * fz, z = g.position.z + away.z * fx + fwd.z * fz;
+        let bd = Infinity, bi = 0;
+        for (let k = 0; k < N; k += 2) { const d = (x - td.px[k]) ** 2 + (z - td.pz[k]) ** 2; if (d < bd) { bd = d; bi = k; } }
+        worst = Math.min(worst, Math.sqrt(bd) - (Math.max(td.wallL[bi], td.wallR[bi]) + 3));
+      }
+      return worst;
+    };
+    let tries = 0, mg = margin();
+    while (mg < 0 && tries++ < 12) { g.position.addScaledVector(away, -mg + 1); mg = margin(); }
+    if (mg < 0) return; // no room here: leave this stand out
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(g);
   }

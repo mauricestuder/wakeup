@@ -431,4 +431,4 @@ $('loading').hidden = true;
 requestAnimationFrame(frame);
 
 // for automated testing
-window.__apex = { car, td, timing, ctl, settings, SPEC, keys, get state() { return state; }, get simT() { return simT; } };
+window.__apex = { scene, player, ghost, car, td, timing, ctl, settings, SPEC, keys, get state() { return state; }, get simT() { return simT; } };
