@@ -106,8 +106,44 @@ function spring(s, target, k, c, dt) {
   s.x += s.v * dt;
 }
 
+// Stock car (the oval): a closed, boxy body with a big number on the doors and roof.
+function stockGeo() {
+  if (shared.sBody) return shared;
+  // Side profile (z forward, y up): low nose, long hood, rear deck with a spoiler lip.
+  shared.sBody = extrudeSide([[-2.45, 0.2], [2.3, 0.2], [2.48, 0.3], [2.42, 0.6], [1.0, 0.84], [-1.7, 0.92], [-2.42, 0.95], [-2.5, 0.6]], 1.96, 0.09);
+  shared.sCabin = extrudeSide([[-1.55, 0.86], [0.75, 0.84], [-0.05, 1.32], [-1.15, 1.34]], 1.56, 0.06);
+  shared.sRoof = box(1.36, 0.04, 1.02, 0, 1.36, -0.62);
+  shared.sStripe = box(2.0, 0.14, 4.6, 0, 0.42, 0);
+  shared.sHood = box(0.5, 0.012, 1.4, 0, 0, 0);
+  shared.sSpoiler = box(1.8, 0.24, 0.04, 0, 0, 0);
+  shared.sSplitter = box(2.0, 0.04, 0.36, 0, 0.17, 2.42);
+  shared.sNumber = new THREE.PlaneGeometry(0.95, 0.62);
+  shared.sRoofNum = new THREE.PlaneGeometry(0.9, 0.9); shared.sRoofNum.rotateX(-Math.PI / 2); shared.sRoofNum.rotateY(Math.PI / 2);
+  shared.sLight = new THREE.PlaneGeometry(0.4, 0.14);
+  shared.sGrille = new THREE.PlaneGeometry(1.2, 0.22);
+  shared.sBumper = box(1.9, 0.16, 0.05);
+  shared.sTyre = new THREE.CylinderGeometry(R, R, 0.34, 20); shared.sTyre.rotateZ(Math.PI / 2);
+  shared.decal = new THREE.MeshStandardMaterial({ color: 0xf6d23a, roughness: 0.5 });
+  return shared;
+}
+const numTex = {};
+function numberTex(num, color) {
+  const key = num + ':' + color;
+  if (numTex[key]) return numTex[key];
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4f4f4'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#' + new THREE.Color(color).getHexString();
+  g.font = 'italic 900 78px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = '#111';
+  g.strokeText(String(num), 64, 68); g.fillText(String(num), 64, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  numTex[key] = t;
+  return t;
+}
+
 export class CarModel {
-  constructor(color, { shadows = false } = {}) {
+  constructor(color, { shadows = false, type = 'f1', number = 1 } = {}) {
     const S = sharedGeo();
     this.root = new THREE.Group();
     this.body = new THREE.Group();   // sprung part
@@ -119,57 +155,60 @@ export class CarModel {
     const add = (geo, mat, x = 0, y = 0, z = 0, cast = true) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadows && cast; this.body.add(m); return m;
     };
-    // Bodywork
-    add(S.nose, paint); add(S.tub, paint); add(S.pods, paint); add(S.cover, paint); add(S.fin, paint, 0, 0, 0, false);
-    add(S.stripe, accent, 0, 0.005, 0, false); add(S.coverStripe, accent, 0, 0.005, 0, false);
-    add(S.floor, S.carbon); add(S.diffuser, S.carbon, 0, 0, 0, false);
-    for (const x of [-0.74, 0.74]) add(S.inlet, S.black, x, 0.44, 0.46, false);
-    add(S.airbox, S.black, 0, 0, 0, false);
-    // Cockpit, driver and halo
-    add(S.cockpit, S.black, 0, 0, 0, false);
-    add(S.helmet, helmetMat, 0, 0.92, -0.02);
-    add(S.visor, S.visorMat, 0, 0.92, -0.02, false);
-    add(S.halo, S.carbon, 0, 1.04, 0.0, false);
-    const post = add(S.haloPost, S.carbon, 0, 0.93, 0.4, false); post.rotation.x = -0.35;
-    // Front wing: main plane, two flaps and end plates
-    add(S.fwMain, S.carbon);
-    const f1 = add(S.fwFlap, paint, 0, 0.22, 2.08, false); f1.rotation.x = 0.35;
-    const f2 = add(S.fwFlap, accent, 0, 0.3, 1.95, false); f2.rotation.x = 0.6; f2.scale.set(0.95, 1, 0.7);
-    for (const x of [-1.0, 1.0]) add(S.fwEnd, paint, x, 0, 0, false);
-    // Rear wing: main plane, flap, end plates, beam wing and pylon
-    add(S.rwMain, S.carbon, 0, 1.0, -2.02);
-    const rf = add(S.rwFlap, paint, 0, 1.13, -2.08, false); rf.rotation.x = 0.4;
-    for (const x of [-0.545, 0.545]) add(S.rwEnd, paint, x, 0.86, -2.02);
-    add(S.beam, S.carbon, 0, 0, 0, false); add(S.pylon, S.carbon, 0, 0, 0, false);
-    // Rain light (also the brake light)
-    this.brakeMat = new THREE.MeshBasicMaterial({ color: 0x661010 });
-    add(S.rain, this.brakeMat, 0, 0.42, -2.08, false);
+    if (type === 'stock') this.buildStock(S, paint, accent, add, color, number, shadows);
+    else {
+      // Bodywork
+      add(S.nose, paint); add(S.tub, paint); add(S.pods, paint); add(S.cover, paint); add(S.fin, paint, 0, 0, 0, false);
+      add(S.stripe, accent, 0, 0.005, 0, false); add(S.coverStripe, accent, 0, 0.005, 0, false);
+      add(S.floor, S.carbon); add(S.diffuser, S.carbon, 0, 0, 0, false);
+      for (const x of [-0.74, 0.74]) add(S.inlet, S.black, x, 0.44, 0.46, false);
+      add(S.airbox, S.black, 0, 0, 0, false);
+      // Cockpit, driver and halo
+      add(S.cockpit, S.black, 0, 0, 0, false);
+      add(S.helmet, helmetMat, 0, 0.92, -0.02);
+      add(S.visor, S.visorMat, 0, 0.92, -0.02, false);
+      add(S.halo, S.carbon, 0, 1.04, 0.0, false);
+      const post = add(S.haloPost, S.carbon, 0, 0.93, 0.4, false); post.rotation.x = -0.35;
+      // Front wing: main plane, two flaps and end plates
+      add(S.fwMain, S.carbon);
+      const f1 = add(S.fwFlap, paint, 0, 0.22, 2.08, false); f1.rotation.x = 0.35;
+      const f2 = add(S.fwFlap, accent, 0, 0.3, 1.95, false); f2.rotation.x = 0.6; f2.scale.set(0.95, 1, 0.7);
+      for (const x of [-1.0, 1.0]) add(S.fwEnd, paint, x, 0, 0, false);
+      // Rear wing: main plane, flap, end plates, beam wing and pylon
+      add(S.rwMain, S.carbon, 0, 1.0, -2.02);
+      const rf = add(S.rwFlap, paint, 0, 1.13, -2.08, false); rf.rotation.x = 0.4;
+      for (const x of [-0.545, 0.545]) add(S.rwEnd, paint, x, 0.86, -2.02);
+      add(S.beam, S.carbon, 0, 0, 0, false); add(S.pylon, S.carbon, 0, 0, 0, false);
+      // Rain light (also the brake light)
+      this.brakeMat = new THREE.MeshBasicMaterial({ color: 0x661010 });
+      add(S.rain, this.brakeMat, 0, 0.42, -2.08, false);
 
-    // Nitro flame out of the back (betting races), hidden until it burns.
-    this.flame = new THREE.Mesh(S.flame, S.flameMat);
-    this.flame.position.set(0, 0.45, -2.2); this.flame.visible = false;
-    this.body.add(this.flame);
+      // Nitro flame out of the back (betting races), hidden until it burns.
+      this.flame = new THREE.Mesh(S.flame, S.flameMat);
+      this.flame.position.set(0, 0.45, -2.2); this.flame.visible = false;
+      this.body.add(this.flame);
 
-    // Wheels and suspension arms
-    const compound = new THREE.MeshStandardMaterial({ color: COMPOUNDS[compoundNext++ % 3], roughness: 0.6 });
-    this.wheels = [];
-    for (const [x, z] of [[-0.86, 1.45], [0.86, 1.45], [-0.84, -1.35], [0.84, -1.35]]) {
-      const front = z > 0, wide = front ? 0.36 : 0.48;
-      const pivot = new THREE.Group(); pivot.position.set(x, R, z);
-      const spin = new THREE.Group();
-      const tyre = new THREE.Mesh(front ? S.tyreF : S.tyreR, S.tyre); tyre.castShadow = shadows;
-      const rim = new THREE.Mesh(S.rim, S.rimMat); rim.scale.x = wide + 0.02;
-      const hub = new THREE.Mesh(S.hub, compound); hub.scale.x = wide + 0.04;
-      spin.add(tyre, rim, hub);
-      for (const sx of [-1, 1]) { const b = new THREE.Mesh(S.band, compound); b.position.x = sx * (wide / 2 + 0.005); spin.add(b); }
-      pivot.add(spin);
-      this.root.add(pivot);
-      this.wheels.push({ pivot, spin, front });
-      // Upper and lower wishbones from the body to the wheel centre.
-      const inner = front ? 0.3 : 0.42, len = Math.abs(x) - wide / 2 - inner;
-      for (const [dy, dz] of [[0.12, 0.12], [-0.08, -0.1]]) {
-        const a = add(S.arm, S.carbon, Math.sign(x) * (inner + len / 2), R + dy, z + dz, false);
-        a.scale.x = len + 0.04; a.rotation.y = Math.sign(x) * dz * 0.9;
+      // Wheels and suspension arms
+      const compound = new THREE.MeshStandardMaterial({ color: COMPOUNDS[compoundNext++ % 3], roughness: 0.6 });
+      this.wheels = [];
+      for (const [x, z] of [[-0.86, 1.45], [0.86, 1.45], [-0.84, -1.35], [0.84, -1.35]]) {
+        const front = z > 0, wide = front ? 0.36 : 0.48;
+        const pivot = new THREE.Group(); pivot.position.set(x, R, z);
+        const spin = new THREE.Group();
+        const tyre = new THREE.Mesh(front ? S.tyreF : S.tyreR, S.tyre); tyre.castShadow = shadows;
+        const rim = new THREE.Mesh(S.rim, S.rimMat); rim.scale.x = wide + 0.02;
+        const hub = new THREE.Mesh(S.hub, compound); hub.scale.x = wide + 0.04;
+        spin.add(tyre, rim, hub);
+        for (const sx of [-1, 1]) { const b = new THREE.Mesh(S.band, compound); b.position.x = sx * (wide / 2 + 0.005); spin.add(b); }
+        pivot.add(spin);
+        this.root.add(pivot);
+        this.wheels.push({ pivot, spin, front });
+        // Upper and lower wishbones from the body to the wheel centre.
+        const inner = front ? 0.3 : 0.42, len = Math.abs(x) - wide / 2 - inner;
+        for (const [dy, dz] of [[0.12, 0.12], [-0.08, -0.1]]) {
+          const a = add(S.arm, S.carbon, Math.sign(x) * (inner + len / 2), R + dy, z + dz, false);
+          a.scale.x = len + 0.04; a.rotation.y = Math.sign(x) * dz * 0.9;
+        }
       }
     }
     const blob = new THREE.Mesh(S.shadow, new THREE.MeshBasicMaterial({ map: S.shadowTex, transparent: true, depthWrite: false }));
@@ -180,11 +219,49 @@ export class CarModel {
     this.lastY = null; this.lastVy = 0;
   }
 
+  buildStock(S, paint, accent, add, color, number, shadows) {
+    stockGeo();
+    add(S.sBody, paint);
+    add(S.sCabin, S.visorMat, 0, 0, 0, false);
+    add(S.sRoof, paint, 0, 0, 0, false);
+    add(S.sStripe, accent, 0, 0, 0, false);
+    // Hood stripe and a sponsor-yellow bumper decal.
+    const hood = add(S.sHood, accent, 0, 0.81, 1.55, false); hood.rotation.x = 0.08;
+    const sp = add(S.sSpoiler, S.carbon, 0, 1.06, -2.4, false); sp.rotation.x = -0.35;
+    add(S.sSplitter, S.black, 0, 0, 0, false);
+    // Numbers on both doors and the roof.
+    const numMat = new THREE.MeshBasicMaterial({ map: numberTex(number, color), transparent: true });
+    for (const sx of [-1, 1]) { const m = add(S.sNumber, numMat, sx * 1.0, 0.6, -0.2, false); m.rotation.y = sx * Math.PI / 2; m.scale.set(1, 1, 1); }
+    add(S.sRoofNum, numMat, 0, 1.385, -0.62, false);
+    // Headlight decals and grille on the nose, tail lights at the back.
+    for (const sx of [-1, 1]) { const l = add(S.sLight, S.decal, sx * 0.6, 0.47, 2.585, false); l.rotation.x = -0.2; }
+    const gr = add(S.sGrille, S.black, 0, 0.3, 2.6, false); gr.rotation.x = -0.1;
+    add(S.sBumper, S.black, 0, 0.3, -2.59, false);
+    this.brakeMat = new THREE.MeshBasicMaterial({ color: 0x661010 });
+    for (const sx of [-1, 1]) { const t = add(S.sLight, this.brakeMat, sx * 0.6, 0.72, -2.6, false); t.rotation.y = Math.PI; }
+    this.flame = new THREE.Mesh(S.flame, S.flameMat);
+    this.flame.position.set(0.5, 0.3, -2.62); this.flame.visible = false;
+    this.body.add(this.flame);
+    // Wheels tucked under the body.
+    this.wheels = [];
+    for (const [x, z] of [[-0.82, 1.5], [0.82, 1.5], [-0.82, -1.5], [0.82, -1.5]]) {
+      const pivot = new THREE.Group(); pivot.position.set(x, R, z);
+      const spin = new THREE.Group();
+      const tyre = new THREE.Mesh(S.sTyre, S.tyre); tyre.castShadow = shadows;
+      const rim = new THREE.Mesh(S.rim, S.rimMat); rim.scale.x = 0.36;
+      const hub = new THREE.Mesh(S.hub, S.decal); hub.scale.x = 0.38;
+      spin.add(tyre, rim, hub);
+      pivot.add(spin);
+      this.root.add(pivot);
+      this.wheels.push({ pivot, spin, front: z > 0 });
+    }
+  }
+
   // Copy the physics state onto the model.
   sync(car, dt = 1 / 60) {
     dt = Math.min(dt, 0.05);
     this.root.position.set(car.x, car.y, car.z);
-    this.root.rotation.set(-car.pitch, car.h, 0, 'YXZ');
+    this.root.rotation.set(-car.pitch, car.h, -(car.roll || 0), 'YXZ');
     // Ground going up or down fast (crests, dips) kicks the suspension.
     if (this.lastY !== null) {
       const vy = (car.y - this.lastY) / dt;

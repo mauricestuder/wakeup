@@ -122,6 +122,22 @@ export class Track {
     // Smooth curvature a little (it is the basis for kerbs, AI line and speeds).
     const c = Array.from(this.curv); smoothClosed(c, 4); this.curv = Float64Array.from(c);
 
+    // Banking (ovals): the outside of every bend is raised. bank[i] = rise per metre to the
+    // right; def.bank is the angle (degrees) in bends of radius def.bankR or tighter.
+    this.bank = new Float64Array(n);
+    if (def.bank) {
+      const full = Math.tan(def.bank * Math.PI / 180), R0 = def.bankR || 250;
+      const bk = Array.from(this.curv, (k) => -Math.sign(k) * full * Math.min(1, Math.abs(k) * R0));
+      smoothClosed(bk, 500); // long, smooth transitions in and out of the banking
+      this.bank = Float64Array.from(bk);
+      // Lift the centreline so the low (inside) barrier stays at the original height.
+      for (let i = 0; i < n; i++) this.y[i] += Math.abs(this.bank[i]) * this.wall;
+      for (let i = 0; i < n; i++) {
+        const a = (i - 1 + n) % n, b = (i + 1) % n;
+        this.grade[i] = (this.y[b] - this.y[a]) / Math.hypot(this.x[b] - this.x[a], this.z[b] - this.z[a]);
+      }
+    }
+
     // Spatial hash for full searches.
     this.cell = 25;
     this.grid = new Map();
@@ -201,7 +217,8 @@ export class Track {
     out.lat = (x - sx) * (-out.tz) + (z - sz) * out.tx;
     let s = this.s[i] + t * (j === 0 ? this.length - this.s[i] : this.s[j] - this.s[i]);
     out.s = s % this.length;
-    out.y = this.y[i] + (this.y[j] - this.y[i]) * t;
+    out.bank = this.bank[i] + (this.bank[j] - this.bank[i]) * t;
+    out.y = this.y[i] + (this.y[j] - this.y[i]) * t + out.bank * out.lat;
     out.grade = this.grade[i] + (this.grade[j] - this.grade[i]) * t;
     out.curv = this.curv[i];
     out.flag = this.flag[i];
@@ -212,6 +229,9 @@ export class Track {
     const dx = this.x[j] - this.x[i], dz = this.z[j] - this.z[i];
     return ((x - this.x[i]) * dx + (z - this.z[i]) * dz) / (dx * dx + dz * dz);
   }
+
+  // Road height at sample i, `lat` metres right of the centreline (banking included).
+  yAt(i, lat) { return this.y[i] + this.bank[i] * lat; }
 
   // Sample index for a distance along the lap.
   indexAt(s) {
@@ -232,7 +252,8 @@ export class Track {
     out.tx = tx / tl; out.tz = tz / tl;
     out.x = this.x[i] + (this.x[j] - this.x[i]) * t - out.tz * lat;
     out.z = this.z[i] + (this.z[j] - this.z[i]) * t + out.tx * lat;
-    out.y = this.y[i] + (this.y[j] - this.y[i]) * t;
+    out.bank = this.bank[i] + (this.bank[j] - this.bank[i]) * t;
+    out.y = this.y[i] + (this.y[j] - this.y[i]) * t + out.bank * lat;
     out.heading = Math.atan2(out.tx, out.tz);
     out.index = i;
     return out;

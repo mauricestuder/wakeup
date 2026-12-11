@@ -5,7 +5,7 @@ import { generateTrack } from './trackgen.js';
 import { Race, DT } from './race.js';
 import { buildWorld } from './world.js';
 import { CarModel, COLORS } from './carModel.js';
-import { SPEC } from './car.js';
+const CAR_NUMBERS = [7, 14, 22, 31, 42, 77, 9, 3];
 import { Input, isTouch } from './input.js';
 import * as audio from './audio.js';
 import { Effects } from './fx.js';
@@ -218,7 +218,8 @@ function startRace() {
     race.cars.forEach((car, k) => {
       const col = betMode ? car.hex : car.isPlayer ? COLORS[save.color].hex : COLORS[others[k % others.length]].hex;
       car.color = '#' + col.toString(16).padStart(6, '0');
-      const m = new CarModel(col, { shadows: save.quality === 'high' });
+      car.number = car.isPlayer ? 1 : CAR_NUMBERS[k % CAR_NUMBERS.length];
+      const m = new CarModel(col, { shadows: save.quality === 'high', type: track.def.car === 'stock' ? 'stock' : 'f1', number: car.number });
       scene.add(m.root); models.push(m); m.sync(car);
     });
     if (world.theme.night) {
@@ -348,7 +349,8 @@ function updateCamera(dt) {
   const targetYaw = car.h + (car.u > 0 ? dyaw * 0.5 : 0);
   if (!camState.init) camState.yaw = targetYaw;
   camState.yaw += Math.atan2(Math.sin(targetYaw - camState.yaw), Math.cos(targetYaw - camState.yaw)) * Math.min(1, dt * 6);
-  const back = 6.2 + sp * 0.03, up = 1.9 + sp * 0.01;
+  const tall = car.spec.halfLen > 2.3; // stock cars: a bit further back and higher
+  const back = (tall ? 7.6 : 6.2) + sp * 0.03, up = (tall ? 2.6 : 1.9) + sp * 0.01;
   const tx = car.x - Math.sin(camState.yaw) * back, tz = car.z - Math.cos(camState.yaw) * back;
   let ty = car.y + up;
   // Stay inside the barriers, above the ground and under tunnel roofs.
@@ -371,7 +373,7 @@ function updateCamera(dt) {
     camState.shake = Math.max(0, camState.shake - dt * 4);
   }
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
-  camState.look.set(car.x + fx * 4, car.y + 1.1, car.z + fz * 4);
+  camState.look.set(car.x + fx * 4, car.y + (tall ? 1.5 : 1.1), car.z + fz * 4);
   camera.lookAt(camState.look);
   const aspectBoost = camera.aspect < 1 ? 14 : 0;
   camera.fov = 60 + Math.min(16, sp * 0.16) + aspectBoost;
@@ -397,12 +399,12 @@ function updateHud(dt) {
   hud.speed.textContent = Math.round(v);
   hud.speed.nextElementSibling.textContent = save.unit === 'mph' ? 'mph' : 'km/h';
   hud.gear.textContent = p.reverse ? 'R' : (Math.abs(p.u) < 0.5 && p.input.throttle < 0.1 ? 'N' : p.gear);
-  hud.rpm.style.width = `${Math.min(100, ((p.rpm - SPEC.idle) / (SPEC.redline - SPEC.idle)) * 100)}%`;
-  // NITRO! / OIL! while the car on screen is boosting or sliding.
-  const tag = p.nitroT > 0 ? 'nitro' : p.oilT > 0 ? 'oil' : '';
+  hud.rpm.style.width = `${Math.min(100, ((p.rpm - p.spec.idle) / (p.spec.redline - p.spec.idle)) * 100)}%`;
+  // NITRO! / OIL! while the car on screen is boosting or sliding; DRAFT while in a slipstream on the oval.
+  const tag = p.nitroT > 0 ? 'nitro' : p.oilT > 0 ? 'oil' : p.drafting && track.def.draft && race.phase === 'racing' && p.kmh > 150 ? 'draft' : '';
   if (hud.tag.dataset.k !== tag) {
     hud.tag.dataset.k = tag;
-    if (tag) hud.tag.textContent = tag === 'nitro' ? 'Nitro!' : 'Oil!';
+    if (tag) hud.tag.textContent = tag === 'nitro' ? 'Nitro!' : tag === 'oil' ? 'Oil!' : 'Drafting';
     hud.tag.className = 'it' + (tag ? ` on ${tag}` : '');
   }
   // Start lights.
