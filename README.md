@@ -122,6 +122,30 @@ Mast has moved to its own repository: **[mauricestuder/mast](https://github.com/
 play it at https://mauricestuder.github.io/mast/. The old address (`/wakeup/mast/`) now forwards there,
 and its service worker removes itself so installed copies pick up the new site.
 
+## Apex
+
+A realistic Formula-style time-trial racer in `apex/` (Three.js, no build step). Cockpit view only.
+Play it at https://mauricestuder.github.io/wakeup/apex/
+
+- **Jura Ring:** an original 3.93 km circuit with 14 m of elevation change: a long main straight,
+  a heavy-braking Turn 1, a downhill sweeper, an uphill hairpin, a 1 km back straight, a chicane,
+  climbing esses and a double-apex final corner. Kerbs, grass, gravel traps, catch fences,
+  braking boards, grandstands, pit building and a start gantry.
+- **Sim-lite physics:** tyre slip angles with a Pacejka-style curve, friction circle (braking or
+  accelerating costs cornering grip), load transfer, downforce and drag rising with speed,
+  8-speed gearbox with a V6 torque curve, rev limiter, slopes. ~320 km/h top speed.
+  Assists (each can be switched off): ABS, traction control, automatic gears, steering assist.
+- **Cockpit:** halo, mirrors, front tyres and wishbones in view; a steering wheel that turns with
+  your steering, with a live screen: rev lights, gear, speed, rpm and the delta to your best lap.
+- **Time trial:** out lap, then flying laps; three sectors (purple / green / yellow), track limits
+  (all four wheels over the white line = lap invalid), best lap and a ghost car of it saved.
+- **Controls:** ↑/W throttle, ↓/S/Space brake, ←→/A D steer, E/Q shift, R rejoin, T restart,
+  G ghost, M mute, Esc pause. Keyboard only.
+
+Code: `js/trackData.js` (circuit layout, kerbs, run-off, surfaces), `js/car.js` (physics),
+`js/world.js` (3D scenery), `js/model.js` (car, cockpit and steering-wheel screen),
+`js/audio.js` (engine sound), `js/main.js` (timing, ghost, HUD, menus).
+
 ## Late Brake
 
 A playful 3D open-wheel arcade racer (Grand Prix style) with easy drifting in `race/` (Three.js, no build step, works offline once loaded).
