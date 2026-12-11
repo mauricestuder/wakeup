@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#101218">
+  <title>Desk Toy</title>
+  <style>
+    :root { --bg: #101218; --card: #191c25; --line: #272b38; --text: #eef1f7; --dim: #8b93a7; --accent: #ffb547; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none;
+      padding: max(16px, env(safe-area-inset-top)) 14px 40px; touch-action: manipulation; }
+    main { max-width: 900px; margin: 0 auto; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+    header { max-width: 900px; margin: 0 auto 14px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: var(--dim); text-decoration: none; font-size: 14px; }
+    header h1 { margin: 0; font-size: 20px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
+    .card h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+      display: flex; justify-content: space-between; align-items: center; }
+    .card h2 span { color: var(--accent); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+    .wide { grid-column: 1 / -1; }
+    button.small { background: #262b38; color: var(--text); border: 0; border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+
+    /* Bubble wrap */
+    .wrap { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+    .bub { aspect-ratio: 1; border-radius: 50%; cursor: pointer; position: relative;
+      background: radial-gradient(circle at 32% 28%, #ffffffcc 0 8%, #c9e7ff55 18%, #7fb7e033 55%, #5a8fbf44 100%);
+      box-shadow: inset -3px -4px 8px #00000033, inset 2px 2px 6px #ffffff33, 0 2px 4px #0005;
+      transition: transform .08s; }
+    .bub:active { transform: scale(.92); }
+    .bub.popped { background: radial-gradient(circle at 50% 50%, #2a3140 0 40%, #313a4c 70%, #262c3a 100%);
+      box-shadow: inset 1px 2px 4px #0008; transform: scale(.9); cursor: default; }
+    .bub.popped::after { content: ''; position: absolute; inset: 30%; border-radius: 40%;
+      border: 2px solid #4a5468; border-top-color: transparent; transform: rotate(var(--r, 20deg)); }
+
+    /* Spinner */
+    .spin-area { display: grid; place-items: center; height: 280px; position: relative; touch-action: none; cursor: grab; }
+    .spin-area:active { cursor: grabbing; }
+    #spinner { width: 240px; height: 240px; will-change: transform; }
+    .rpm { position: absolute; bottom: 4px; right: 4px; font-size: 12px; color: var(--dim); }
+    .hint { text-align: center; font-size: 13px; color: var(--dim); margin-top: 4px; }
+
+    /* Switches */
+    .switches { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 22px; }
+    .sw { width: 46px; height: 78px; border-radius: 12px; background: #0b0d12; border: 1px solid var(--line);
+      position: relative; cursor: pointer; box-shadow: inset 0 2px 6px #000a; }
+    .sw::before { content: ''; position: absolute; left: 6px; right: 6px; height: 32px; top: 38px; border-radius: 8px;
+      background: linear-gradient(#5a6175, #3a4050); box-shadow: 0 3px 0 #22262f, 0 4px 8px #0008; transition: top .09s cubic-bezier(.5,1.8,.6,1); }
+    .sw::after { content: ''; position: absolute; top: -12px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
+      border-radius: 50%; background: #333; transition: background .1s, box-shadow .1s; }
+    .sw.on::before { top: 6px; background: linear-gradient(#ffd27a, #e89a1e); box-shadow: 0 3px 0 #9b6110, 0 4px 8px #0008; }
+    .sw.on::after { background: #7dff8c; box-shadow: 0 0 10px #7dff8c; }
+    .big-wrap { display: grid; place-items: center; }
+    .big { width: 150px; height: 150px; border-radius: 50%; border: 0; cursor: pointer;
+      background: radial-gradient(circle at 40% 32%, #ff7a6b, #e3271b 55%, #9a120b);
+      box-shadow: 0 10px 0 #6d0b06, 0 14px 22px #000a, inset 0 -6px 14px #0004;
+      color: #fff; font: 700 18px system-ui; letter-spacing: .1em; text-shadow: 0 2px 2px #0006;
+      transition: transform .06s, box-shadow .06s; }
+    .big.down { transform: translateY(8px); box-shadow: 0 2px 0 #6d0b06, 0 4px 8px #000a, inset 0 -6px 14px #0004; }
+    .big-base { background: #0b0d12; border-radius: 50%; padding: 14px; box-shadow: inset 0 3px 10px #000c; }
+
+    /* Slider click wheel */
+    .dial-row { display: flex; gap: 22px; align-items: center; justify-content: center; flex-wrap: wrap; }
+    .dial { width: 130px; height: 130px; border-radius: 50%; touch-action: none; cursor: grab; position: relative;
+      background: conic-gradient(from 0deg, #2b3040, #3a4155, #2b3040, #3a4155, #2b3040);
+      box-shadow: 0 6px 14px #0009, inset 0 2px 3px #ffffff22; }
+    .dial::before { content: ''; position: absolute; inset: 16px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #464e64, #262b38); }
+    .dial i { position: absolute; left: 50%; top: 10px; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .dial-val { font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 90px; text-align: center; }
+    .stats { text-align: center; color: var(--dim); font-size: 13px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>🫧 Desk Toy</h1>
+  <a href="../me/">← Home base</a>
+</header>
+<main>
+  <section class="card wide">
+    <h2>Bubble wrap <span><span id="popped">0</span> popped · <button class="small" id="refill">Refill</button></span></h2>
+    <div class="wrap" id="wrap"></div>
+  </section>
+
+  <section class="card">
+    <h2>Spinner <span id="best">best 0 rpm</span></h2>
+    <div class="spin-area" id="spin-area">
+      <svg id="spinner" viewBox="-120 -120 240 240" aria-label="Fidget spinner">
+        <defs>
+          <radialGradient id="bear" cx="40%" cy="35%"><stop offset="0" stop-color="#f4f6fb"/><stop offset="1" stop-color="#8a91a3"/></radialGradient>
+          <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc35c"/><stop offset="1" stop-color="#e2731b"/></linearGradient>
+        </defs>
+        <g id="arms"></g>
+      </svg>
+      <div class="rpm" id="rpm">0 rpm</div>
+    </div>
+    <div class="hint">Flick it. Harder = faster.</div>
+  </section>
+
+  <section class="card">
+    <h2>Click click <span id="clicks">0</span></h2>
+    <div class="switches" id="switches"></div>
+    <div class="big-wrap"><div class="big-base"><button class="big" id="big">PUSH</button></div></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Clicky dial</h2>
+    <div class="dial-row">
+      <div class="dial" id="dial"><i></i></div>
+      <div>
+        <div class="dial-val" id="dial-val">0</div>
+        <div class="stats">turn it, each notch clicks</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- Sound (Web Audio, no files) ----------
+let ac;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+function noiseBurst({ dur = 0.06, freq = 1800, q = 1.5, gain = 0.6 } = {}) {
+  const a = audio(), n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  const g = a.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(a.destination); src.start();
+}
+function tone({ freq = 600, dur = 0.05, type = 'square', gain = 0.08, slide = 0 } = {}) {
+  const a = audio(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const buzz = ms => navigator.vibrate && navigator.vibrate(ms);
+
+// ---------- Bubble wrap ----------
+const wrap = document.getElementById('wrap');
+let popped = +localStorage.getItem('toy.popped') || 0;
+document.getElementById('popped').textContent = popped;
+function fillWrap() {
+  wrap.innerHTML = '';
+  for (let i = 0; i < 40; i++) {
+    const b = document.createElement('div');
+    b.className = 'bub';
+    b.addEventListener('pointerdown', () => {
+      if (b.classList.contains('popped')) return;
+      b.classList.add('popped');
+      b.style.setProperty('--r', (Math.random() * 360) + 'deg');
+      noiseBurst({ dur: 0.05 + Math.random() * 0.04, freq: 1200 + Math.random() * 1600, gain: 0.9 });
+      buzz(12);
+      popped++; localStorage.setItem('toy.popped', popped);
+      document.getElementById('popped').textContent = popped;
+      if (!wrap.querySelector('.bub:not(.popped)')) setTimeout(fillWrap, 600);
+    });
+    wrap.appendChild(b);
+  }
+}
+document.getElementById('refill').onclick = () => { tone({ freq: 300, slide: 500, dur: 0.15, type: 'sine', gain: 0.15 }); fillWrap(); };
+fillWrap();
+
+// ---------- Spinner ----------
+const arms = document.getElementById('arms');
+let armsSvg = '<path fill="url(#body)" stroke="#0004" stroke-width="2" d="';
+for (let k = 0; k < 3; k++) {
+  const a = k * 2 * Math.PI / 3 - Math.PI / 2, x = Math.cos(a) * 72, y = Math.sin(a) * 72;
+  armsSvg += `M${x + 38} ${y} A38 38 0 1 0 ${x - 38} ${y} A38 38 0 1 0 ${x + 38} ${y} Z `;
+}
+armsSvg += '"/>';
+// connecting body triangle under the lobes
+armsSvg = '<circle r="58" fill="url(#body)"/>' + armsSvg;
+for (let k = 0; k < 3; k++) {
+  const a = k * 2 * Math.PI / 3 - Math.PI / 2;
+  armsSvg += `<circle cx="${Math.cos(a) * 72}" cy="${Math.sin(a) * 72}" r="24" fill="url(#bear)" stroke="#0005" stroke-width="3"/>`;
+}
+armsSvg += '<circle r="26" fill="#2a2f3c" stroke="#0006" stroke-width="3"/><circle r="15" fill="url(#bear)"/>';
+arms.innerHTML = armsSvg;
+
+const spinner = document.getElementById('spinner'), area = document.getElementById('spin-area');
+let angle = 0, vel = 0;            // degrees, degrees per second
+let dragging = false, lastA = 0, lastT = 0, samples = [];
+let best = +localStorage.getItem('toy.best') || 0;
+document.getElementById('best').textContent = `best ${best} rpm`;
+const FRICTION = 0.35;             // fraction of speed lost per second
+function pointerAngle(e) {
+  const r = spinner.getBoundingClientRect();
+  return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+}
+area.addEventListener('pointerdown', e => {
+  audio(); dragging = true; area.setPointerCapture(e.pointerId);
+  lastA = pointerAngle(e); lastT = performance.now(); samples = []; vel *= 0.3;
+});
+area.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const a = pointerAngle(e), t = performance.now();
+  let d = a - lastA; if (d > 180) d -= 360; if (d < -180) d += 360;
+  angle += d;
+  const dt = Math.max(1, t - lastT) / 1000;
+  samples.push(d / dt); if (samples.length > 5) samples.shift();
+  lastA = a; lastT = t;
+});
+const release = () => {
+  if (!dragging) return; dragging = false;
+  if (samples.length) vel = samples.reduce((s, v) => s + v, 0) / samples.length * 1.4;
+};
+area.addEventListener('pointerup', release);
+area.addEventListener('pointercancel', release);
+
+let prevT = performance.now(), tickAcc = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - prevT) / 1000); prevT = t;
+  if (!dragging) {
+    vel *= Math.pow(1 - FRICTION, dt);            // smooth exponential slowdown
+    if (Math.abs(vel) < 8) vel *= 0.9;            // settle at the end
+    angle += vel * dt;
+    // a soft whir tick, faster when spinning faster
+    tickAcc += Math.abs(vel) * dt;
+    if (tickAcc > 120 && Math.abs(vel) > 60) { tickAcc = 0; tone({ freq: 180 + Math.min(600, Math.abs(vel) / 6), dur: 0.02, gain: 0.025, type: 'triangle' }); }
+  }
+  spinner.style.transform = `rotate(${angle}deg)`;
+  const rpm = Math.round(Math.abs(vel) / 6);
+  document.getElementById('rpm').textContent = `${rpm} rpm`;
+  if (rpm > best) { best = rpm; localStorage.setItem('toy.best', best); document.getElementById('best').textContent = `best ${best} rpm`; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- Switches + big button ----------
+let clicks = +localStorage.getItem('toy.clicks') || 0;
+const clicksEl = document.getElementById('clicks');
+clicksEl.textContent = clicks;
+const countClick = () => { clicks++; clicksEl.textContent = clicks; localStorage.setItem('toy.clicks', clicks); };
+const swWrap = document.getElementById('switches');
+for (let i = 0; i < 5; i++) {
+  const s = document.createElement('div'); s.className = 'sw'; s.setAttribute('role', 'switch');
+  s.addEventListener('pointerdown', () => {
+    s.classList.toggle('on');
+    const on = s.classList.contains('on');
+    noiseBurst({ dur: 0.025, freq: on ? 3200 : 2400, q: 4, gain: 0.8 });
+    tone({ freq: on ? 1400 : 900, dur: 0.02, gain: 0.05 });
+    buzz(8); countClick();
+  });
+  swWrap.appendChild(s);
+}
+const big = document.getElementById('big');
+const SAYINGS = ['PUSH', 'AGAIN', 'MORE', 'NICE', 'HEHE', 'OK', 'WOW', 'STOP', 'NO', 'FINE', 'PUSH'];
+big.addEventListener('pointerdown', () => {
+  big.classList.add('down');
+  tone({ freq: 140, slide: -80, dur: 0.12, type: 'sine', gain: 0.4 });
+  noiseBurst({ dur: 0.03, freq: 900, q: 1, gain: 0.5 });
+  buzz(25); countClick();
+});
+const bigUp = () => {
+  if (!big.classList.contains('down')) return;
+  big.classList.remove('down');
+  noiseBurst({ dur: 0.02, freq: 1500, q: 3, gain: 0.4 });
+  big.textContent = clicks % 25 === 0 ? '🎉' : SAYINGS[Math.floor(Math.random() * SAYINGS.length)];
+};
+big.addEventListener('pointerup', bigUp);
+big.addEventListener('pointerleave', bigUp);
+
+// ---------- Clicky dial ----------
+const dial = document.getElementById('dial'), dialVal = document.getElementById('dial-val');
+let dAngle = 0, dLast = 0, dDrag = false, notch = 0;
+function dialAngle(e) {
+  const r = dial.getBoundingClientRect();
+  return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+}
+dial.addEventListener('pointerdown', e => { audio(); dDrag = true; dial.setPointerCapture(e.pointerId); dLast = dialAngle(e); });
+dial.addEventListener('pointermove', e => {
+  if (!dDrag) return;
+  const a = dialAngle(e); let d = a - dLast; if (d > 180) d -= 360; if (d < -180) d += 360;
+  dLast = a; dAngle += d;
+  dial.style.transform = `rotate(${dAngle}deg)`;
+  const n = Math.round(dAngle / 15);
+  if (n !== notch) {
+    const up = n > notch; notch = n;
+    dialVal.textContent = notch;
+    noiseBurst({ dur: 0.012, freq: up ? 4200 : 3400, q: 6, gain: 0.7 });
+    buzz(4);
+  }
+});
+const dialUp = () => { dDrag = false; };
+dial.addEventListener('pointerup', dialUp);
+dial.addEventListener('pointercancel', dialUp);
+</script>
+</body>
+</html>
