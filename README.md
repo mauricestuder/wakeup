@@ -197,6 +197,27 @@ Code: `js/engine.js` (simulation, fixed 120 Hz, no DOM), `js/stages.js` (stage t
 Higher speeds just run the same simulation faster, so a stage that can be cleared at 1.0× can be
 cleared at any speed. The engine runs in Node, which is how every stage was checked to be clearable.
 
+## Sticky Fingers
+
+A cartoon museum heist in `heist/` (Three.js, no build step), played only with the keyboard.
+Play it at https://mauricestuder.github.io/wakeup/heist/
+
+- Sneak through 7 rooms at night: Painting Gallery, Dinosaur Hall, Diamond Vault, Statue Hall,
+  Security Office, Lobby and the Loading Dock where your van waits.
+- **Controls:** WASD/arrows move, Shift sneak (slow, silent), Space sprint (fast, loud),
+  hold E to grab loot or cut the power, Q drop your heaviest loot, Esc pause, M sound.
+- Four guards patrol with view cones on the floor. Being seen fills their suspicion ("?"), full
+  suspicion means "!" and a chase. Sprinting is loud. Caught = loot goes back and you restart at the door;
+  three catches and the heist fails.
+- Cameras and lasers set off the alarm (all guards come running). Cutting the power in the Security Office
+  turns them off for 30 s. The heavier your sack, the slower you get.
+- 8 pieces of loot worth $41,000. 1–3 stars by loot value, plus a Ghost badge if nobody ever chased you.
+
+All 3D models were built in Blender from code: `heist/blender/*.py` (run `heist/blender/build_all.sh` with
+Blender's Python module `bpy`) export `heist/models/*.glb`. Game code: `js/level.js` (map and placements),
+`js/world.js` (walls, collision, pathfinding), `js/player.js`, `js/guards.js`, `js/security.js`,
+`js/assets.js` (toon shading and outlines), `js/audio.js` (sounds made in code), `js/main.js`.
+
 ## Seven-Nil (bonus game)
 
 `seven/` is a separate World Cup draft game in the style of 7a0. Spin a nation
