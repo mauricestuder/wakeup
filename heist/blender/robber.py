@@ -90,36 +90,11 @@ body = bind_rigid(parts, arm, 'robber')
 
 # ---- animations (deg; thigh/upperarm rx<0 swings forward, shin rx>0 bends knee,
 #      forearm rx<0 bends elbow forward, spine rx>0 leans forward)
-def walkcycle(n, th, kn, ar, el, lean=0.0, bob=0.02, base_th=0.0, base_kn=0.0, crouch=0.0,
-              base_ar=0.0, base_el=-10.0, twist=5.0):
-    q = n // 4
-    def pose(sideA, sideB, phase):
-        # phase 0 = A front contact, 1 = passing (B swings)
-        if phase == 0:
-            d = {f'thigh.{sideA}': (base_th - th, 0, 0), f'shin.{sideA}': (base_kn + kn * 0.1, 0, 0),
-                 f'thigh.{sideB}': (base_th + th * 0.8, 0, 0), f'shin.{sideB}': (base_kn + kn * 0.4, 0, 0),
-                 f'upperarm.{sideA}': (base_ar + ar, 0, 0), f'upperarm.{sideB}': (base_ar - ar, 0, 0),
-                 f'forearm.{sideA}': (base_el, 0, 0), f'forearm.{sideB}': (base_el + el, 0, 0),
-                 'hips': {'rot': (0, 0, twist if sideA == 'L' else -twist), 'loc': (0, -crouch - bob, 0)},
-                 'spine': (lean, 0, -twist if sideA == 'L' else twist), 'head': (-lean * 0.6, 0, 0)}
-        else:
-            d = {f'thigh.{sideA}': (base_th + th * 0.2, 0, 0), f'shin.{sideA}': (base_kn + kn * 0.15, 0, 0),
-                 f'thigh.{sideB}': (base_th - th * 0.5, 0, 0), f'shin.{sideB}': (base_kn + kn, 0, 0),
-                 f'upperarm.{sideA}': (base_ar, 0, 0), f'upperarm.{sideB}': (base_ar, 0, 0),
-                 f'forearm.{sideA}': (base_el + el * 0.5, 0, 0), f'forearm.{sideB}': (base_el + el * 0.5, 0, 0),
-                 'hips': {'rot': (0, 0, 0), 'loc': (0, -crouch + bob, 0)},
-                 'spine': (lean, 0, 0), 'head': (-lean * 0.6, 0, 0)}
-        return d
-    k = [(1, pose('L', 'R', 0)), (1 + q, pose('L', 'R', 1)), (1 + 2 * q, pose('R', 'L', 0)),
-         (1 + 3 * q, pose('R', 'L', 1)), (1 + n, pose('L', 'R', 0))]
-    return k
-
-
 arm_rest = {'upperarm.L': (0, 0, 6), 'upperarm.R': (0, 0, -6), 'forearm.L': (-12, 0, 0), 'forearm.R': (-12, 0, 0)}
 
 pose_action(arm, 'idle', [
     (1, {**arm_rest, 'spine': (2, 0, 0), 'head': (0, 0, 0), 'hips': {'loc': (0, 0, 0)}}),
-    (25, {**arm_rest, 'spine': (5, 0, 0), 'head': (-3, 0, 8), 'hips': {'loc': (0, -0.008, 0)},
+    (25, {**arm_rest, 'spine': (5, 0, 0), 'head': (-3, 8, 0), 'hips': {'loc': (0, -0.008, 0)},
           'upperarm.L': (0, 0, 9), 'upperarm.R': (0, 0, -9)}),
     (49, {**arm_rest, 'spine': (2, 0, 0), 'head': (0, 0, 0), 'hips': {'loc': (0, 0, 0)}}),
 ])

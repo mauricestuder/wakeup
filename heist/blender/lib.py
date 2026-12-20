@@ -333,6 +333,31 @@ def pose_action(arm, name, keys, fps=24, loop=True):
     return act
 
 
+def walkcycle(n, th, kn, ar, el, lean=0.0, bob=0.02, base_th=0.0, base_kn=0.0, crouch=0.0,
+              base_ar=0.0, base_el=-10.0, twist=5.0):
+    q = n // 4
+    def pose(sideA, sideB, phase):
+        # phase 0 = A front contact, 1 = passing (B swings)
+        if phase == 0:
+            d = {f'thigh.{sideA}': (base_th - th, 0, 0), f'shin.{sideA}': (base_kn + kn * 0.1, 0, 0),
+                 f'thigh.{sideB}': (base_th + th * 0.8, 0, 0), f'shin.{sideB}': (base_kn + kn * 0.4, 0, 0),
+                 f'upperarm.{sideA}': (base_ar + ar, 0, 0), f'upperarm.{sideB}': (base_ar - ar, 0, 0),
+                 f'forearm.{sideA}': (base_el, 0, 0), f'forearm.{sideB}': (base_el + el, 0, 0),
+                 'hips': {'rot': (0, twist if sideA == 'L' else -twist, 0), 'loc': (0, -crouch - bob, 0)},
+                 'spine': (lean, -twist if sideA == 'L' else twist, 0), 'head': (-lean * 0.6, 0, 0)}
+        else:
+            d = {f'thigh.{sideA}': (base_th + th * 0.2, 0, 0), f'shin.{sideA}': (base_kn + kn * 0.15, 0, 0),
+                 f'thigh.{sideB}': (base_th - th * 0.5, 0, 0), f'shin.{sideB}': (base_kn + kn, 0, 0),
+                 f'upperarm.{sideA}': (base_ar, 0, 0), f'upperarm.{sideB}': (base_ar, 0, 0),
+                 f'forearm.{sideA}': (base_el + el * 0.5, 0, 0), f'forearm.{sideB}': (base_el + el * 0.5, 0, 0),
+                 'hips': {'rot': (0, 0, 0), 'loc': (0, -crouch + bob, 0)},
+                 'spine': (lean, 0, 0), 'head': (-lean * 0.6, 0, 0)}
+        return d
+    k = [(1, pose('L', 'R', 0)), (1 + q, pose('L', 'R', 1)), (1 + 2 * q, pose('R', 'L', 0)),
+         (1 + 3 * q, pose('R', 'L', 1)), (1 + n, pose('L', 'R', 0))]
+    return k
+
+
 # ---------------------------------------------------------------- export & preview
 def export(name, path=None, animations=False):
     path = path or os.path.join(MODELS, name + '.glb')
