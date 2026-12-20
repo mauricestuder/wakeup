@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticky Fingers – a museum heist</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141019; color: #fff;
+    font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  .gold { color: #ffd23a; }
+  .red { color: #ff5a5a; }
+  .blue { color: #7fd8ff; }
+  b { color: #ffd23a; }
+
+  /* overlays */
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20;
+    background: radial-gradient(ellipse at center, rgba(20,16,25,.55), rgba(20,16,25,.92)); }
+  .card { background: #231b2e; border: 4px solid #15111c; border-radius: 22px; padding: 26px 34px; max-width: 560px; width: calc(100% - 32px);
+    box-shadow: 0 10px 0 #15111c, 0 0 0 4px #3b2f4d inset; text-align: center; }
+  h1 { margin: 0; font-size: 56px; letter-spacing: 1px; color: #ffd23a; text-shadow: 4px 4px 0 #15111c, -2px -2px 0 #15111c, 2px -2px 0 #15111c, -2px 2px 0 #15111c;
+    transform: rotate(-3deg); }
+  h1 small { display: block; font-size: 18px; color: #fff; letter-spacing: 4px; margin-top: 6px; text-shadow: 2px 2px 0 #15111c; }
+  h2 { margin: 0 0 10px; font-size: 38px; color: #ffd23a; text-shadow: 3px 3px 0 #15111c; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; margin: 18px auto; max-width: 400px; font-size: 15px; }
+  kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border-radius: 6px; background: #f4ecd8; color: #15111c; font-weight: bold;
+    font-family: inherit; font-size: 13px; text-align: center; box-shadow: 0 3px 0 #8c8270; margin-right: 3px; }
+  .go { display: inline-block; margin-top: 8px; padding: 10px 26px; border-radius: 14px; background: #ffd23a; color: #15111c; font-weight: bold;
+    font-size: 20px; box-shadow: 0 5px 0 #a37d00; animation: bob 1s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .muted { color: #b8a9cc; font-size: 14px; margin-top: 12px; }
+  #loading p { font-size: 20px; }
+  .bar { width: 260px; height: 14px; border-radius: 8px; background: #15111c; overflow: hidden; margin: 10px auto; border: 2px solid #3b2f4d; }
+  #loadbar { height: 100%; width: 0; background: #ffd23a; transition: width .2s; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .panel { position: absolute; background: rgba(21,17,28,.82); border: 3px solid #15111c; border-radius: 14px; padding: 8px 12px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.4); }
+  #h-loot { top: 12px; left: 12px; min-width: 210px; }
+  #h-money { font-size: 30px; font-weight: bold; color: #ffd23a; text-shadow: 2px 2px 0 #15111c; }
+  #h-items { font-size: 12px; color: #d6cbe4; max-width: 240px; }
+  .wbar { height: 7px; background: #3b2f4d; border-radius: 4px; margin-top: 5px; overflow: hidden; }
+  #h-weight { height: 100%; width: 0; background: linear-gradient(90deg, #8de36a, #ffb13a, #ff5a5a); transition: width .3s; }
+  .tiny { font-size: 11px; color: #b8a9cc; }
+  #h-top { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 240px; }
+  .meter { height: 14px; width: 220px; background: #3b2f4d; border-radius: 8px; overflow: hidden; margin: 4px auto 0; border: 2px solid #15111c; }
+  #h-detect-fill { height: 100%; width: 0; background: #ffe066; transition: width .1s; }
+  .meter.warn #h-detect-fill { background: #ffa53a; }
+  .meter.chase #h-detect-fill { background: #ff3b3b; }
+  #h-detect-label { font-size: 14px; font-weight: bold; }
+  #h-status { font-size: 15px; font-weight: bold; min-height: 0; }
+  #h-catches { top: 12px; right: 12px; font-size: 24px; }
+  #h-catches span.used { filter: grayscale(1) brightness(.4); }
+  #mapwrap { bottom: 12px; right: 12px; padding: 6px; }
+  #map { display: block; border-radius: 8px; }
+  #prompt { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); font-size: 18px; white-space: nowrap; }
+  #hints { position: absolute; bottom: 12px; left: 12px; font-size: 12px; color: #d6cbe4; }
+  #hints kbd { font-size: 11px; min-width: 20px; padding: 1px 5px; }
+  #room { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: bold; color: #fff;
+    text-shadow: 3px 3px 0 #15111c; opacity: 0; }
+  #room.pop { animation: roompop 2.4s ease-out; }
+  @keyframes roompop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.8); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+    80% { opacity: 1; } 100% { opacity: 0; } }
+  #toast { position: absolute; top: 130px; left: 50%; transform: translateX(-50%) scale(.8); background: #ffd23a; color: #15111c; font-weight: bold;
+    padding: 8px 18px; border-radius: 12px; border: 3px solid #15111c; opacity: 0; transition: opacity .2s, transform .2s; font-size: 17px; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #mute { position: absolute; top: 60px; right: 14px; font-size: 13px; color: #b8a9cc; }
+
+  /* bubbles over heads */
+  #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 11; overflow: hidden; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #15111c; font-weight: bold; padding: 4px 10px; border-radius: 12px;
+    border: 3px solid #15111c; font-size: 14px; white-space: nowrap; }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -6px; border: 6px solid transparent; border-top-color: #15111c; }
+  .bubble.q { background: #ffe9a8; font-size: 18px; }
+  .bubble.bang { background: #ff4a4a; color: #fff; font-size: 22px; animation: shake .25s infinite; }
+  @keyframes shake { 50% { transform: translate(-50%, -100%) rotate(6deg); } }
+  .float { position: absolute; transform: translate(-50%, -100%); font-size: 24px; font-weight: bold; color: #ffd23a; text-shadow: 2px 2px 0 #15111c, -1px -1px 0 #15111c; white-space: nowrap; }
+  .float.small { font-size: 15px; color: #fff; }
+  #grabring { position: fixed; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; z-index: 12; pointer-events: none;
+    background: conic-gradient(#ffd23a calc(var(--p) * 1%), rgba(21,17,28,.6) 0); border: 3px solid #15111c; }
+  #grabring::after { content: 'E'; position: absolute; inset: 6px; border-radius: 50%; background: #15111c; color: #ffd23a; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  body.alarm::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9; box-shadow: inset 0 0 120px 30px rgba(255,30,30,.55);
+    animation: alarm .9s infinite; }
+  @keyframes alarm { 50% { opacity: .2; } }
+
+  #busted .card { background: #3a1620; }
+  #busted h2 { font-size: 64px; color: #ff5a5a; transform: rotate(-4deg); }
+  #res-money { font-size: 46px; font-weight: bold; color: #ffd23a; text-shadow: 3px 3px 0 #15111c; }
+  #res-stars { font-size: 50px; letter-spacing: 6px; color: #3b2f4d; }
+  #res-stars .on { color: #ffd23a; text-shadow: 3px 3px 0 #15111c; }
+  #res-list { list-style: none; padding: 0; margin: 10px 0; font-size: 15px; }
+  .badge { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 8px; background: #7fd8ff; color: #15111c; font-weight: bold; }
+  @media (max-width: 700px) { h1 { font-size: 40px; } #mapwrap { display: none; } #prompt { font-size: 14px; white-space: normal; width: 90%; text-align: center; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="mapbase" width="224" height="176" class="hidden"></canvas>
+<div id="bubbles"></div>
+<div id="grabring" class="hidden"></div>
+
+<div id="hud" class="hidden">
+  <div class="panel" id="h-loot">
+    <div class="tiny">LOOT</div>
+    <div id="h-money">$0</div>
+    <div id="h-items">empty sack</div>
+    <div class="wbar"><div id="h-weight"></div></div>
+    <div class="tiny">heavier sack = slower</div>
+  </div>
+  <div class="panel" id="h-top">
+    <div id="h-detect-label">Unseen</div>
+    <div class="meter" id="h-detect"><div id="h-detect-fill"></div></div>
+    <div id="h-status"></div>
+  </div>
+  <div class="panel" id="h-catches"></div>
+  <div id="mute">🔊 M</div>
+  <div class="panel" id="mapwrap"><canvas id="map" width="224" height="176"></canvas></div>
+  <div class="panel hidden" id="prompt"></div>
+  <div class="panel" id="hints">
+    <kbd>WASD</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> sprint · <kbd>E</kbd> grab/use · <kbd>Q</kbd> drop heaviest · <kbd>Esc</kbd> pause
+  </div>
+  <div id="room"></div>
+  <div id="toast"></div>
+</div>
+
+<div class="overlay" id="loading">
+  <div class="card"><h1>Sticky Fingers</h1><p>Picking the lock...</p><div class="bar"><div id="loadbar"></div></div></div>
+</div>
+
+<div class="overlay hidden" id="menu">
+  <div class="card">
+    <h1>Sticky Fingers<small>A MUSEUM HEIST</small></h1>
+    <p>Sneak into the museum at night, grab the treasures and get to your getaway van. Don't let the guards catch you!</p>
+    <div class="keys">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>move (or arrow keys)</span>
+      <span><kbd>Shift</kbd></span><span>sneak: slow and silent</span>
+      <span><kbd>Space</kbd></span><span>sprint: fast but loud</span>
+      <span><kbd>E</kbd></span><span>hold to grab loot or cut the power</span>
+      <span><kbd>Q</kbd></span><span>drop your heaviest loot</span>
+      <span><kbd>Esc</kbd></span><span>pause · <kbd>M</kbd> sound</span>
+    </div>
+    <p class="muted">Stay out of the yellow view cones. Lasers and cameras set off the alarm. Cut the power in the Security Office to turn them off for a while.</p>
+    <div class="go">Press Enter</div>
+    <p class="muted" id="best"></p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pause">
+  <div class="card"><h2>Paused</h2>
+    <p><kbd>Esc</kbd> continue · <kbd>R</kbd> restart · <kbd>Q</kbd> quit to menu</p></div>
+</div>
+
+<div class="overlay hidden" id="busted">
+  <div class="card"><h2>BUSTED!</h2><p id="busted-msg"></p></div>
+</div>
+
+<div class="overlay hidden" id="results">
+  <div class="card">
+    <h2 id="res-title">Escaped!</h2>
+    <div id="res-stars"></div>
+    <div id="res-money"></div>
+    <ul id="res-list"></ul>
+    <p class="muted" id="res-extra"></p>
+    <div class="go">Enter: play again</div>
+    <p class="muted"><kbd>Esc</kbd> menu</p>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
