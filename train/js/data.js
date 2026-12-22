@@ -3,7 +3,7 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 
 // speeds in m/s, distances in m
 export const DRIVE = {
-  shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, hotDamage: 5,
+  shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
   v0: 5, v1: 14.5, load: .16, accel: .9, brake: 3.2, crawl: 2.5, slow: 85,
   gapStart: 260, gapMax: 520, gapFail: 230, duskCrawl: 4.1,
 };

@@ -5,7 +5,7 @@ import { clamp } from './noise.js';
 // d: { fire, coal, v, gap, D, hot }   o: { n units, engine level, dead: broken wagons, brake, crawl, halt, dusk, engineHp 0..1 }
 export function drive(d, o, dt) {
   const burn = K.decay + K.burnFull * (d.fire / 100);
-  d.fire = clamp(d.fire - (burn + (o.brake ? K.cool : 0)) * dt, 0, K.max);
+  d.fire = clamp(d.fire - (burn + (o.brake ? (d.fire > K.vent ? K.cool : K.coolLow) : 0)) * dt, 0, K.max);
   d.hot = d.fire > K.hot;
   let want = target(d.fire, o);
   const line = o.brake ? Math.min(want, 5) : want;

@@ -105,7 +105,7 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.clear(); this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    this.fix.traverse((o) => o.isMesh && o.geometry.dispose()); this.fix.clear(); this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
     if (this.leg.haven) { this.flat = [s - 30, s + 130]; put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + (this.id === 'hills' ? 'farm' : 'saloon'), s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
     else { put('sign', s - 4, -6.4); put('station', s + 22 + (this.r0 % 18), -11); put('watertower', s + 56, -8.6); put('coalshed', s + 68, -9.4); if (this.id === 'canyon') put('canyon_saloon', s + 5, -16, -.3, .15); else put('hills_barn', s + 2, -19, -.3, .2); }
     const m = merge(g); m.traverse((q) => { if (q.isMesh) q.frustumCulled = true; }); this.fix.add(m);

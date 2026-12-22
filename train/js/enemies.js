@@ -1,6 +1,6 @@
 // Raiders, their handcars and horses, bombs and bolts.
 import * as THREE from 'three';
-import { rig, dropRig, model, merge } from './assets.js';
+import { rig, dropRig, made } from './assets.js';
 import { pose, gallop } from './pose.js';
 import { FOES, UNITS, GEAR } from './data.js';
 import { S, lvl, stat, give } from './state.js';
@@ -17,7 +17,7 @@ export class Life {
   raid(e) { if (e.by === 'horse') e.foes.forEach((k, i) => this.horse(k, i)); else for (let i = 0; i < e.foes.length; i += 3) this.car(e.foes.slice(i, i + 3), i / 3); sfx.horn(); }
   foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0 }; if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
   car(kinds, n) {
-    const o = new THREE.Group(); o.add(merge(model('handcar'))); const p = merge(model('pump')); p.position.y = 1.5; o.add(p); this.G.scene.add(o); const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), c = { o, p, x: T.tail - 34 - n * 7, z: 4.6, to: gapX(i) + rnd(-1, 1) + n * -5, t: 0, hp: 40, foes: [], next: 1.4, i };
+    const o = new THREE.Group(); o.add(made('handcar')); const p = made('pump'); p.position.y = 1.5; o.add(p); this.G.scene.add(o); const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), c = { o, p, x: T.tail - 34 - n * 7, z: 4.6, to: gapX(i) + rnd(-1, 1) + n * -5, t: 0, hp: 40, foes: [], next: 1.4, i };
     kinds.forEach((k, q) => { const f = this.foe(k, c.x, .8, 4.6); f.car = c; f.off = q === 0 ? -1.15 : q === 1 ? 1.15 : 0; f.r.o.rotation.y = q === 1 ? Math.PI : 0; c.foes.push(f); }); this.cars.push(c); return c;
   }
   horse(kind, n) {
@@ -69,16 +69,16 @@ export class Life {
   // nearest thing the crossbow or the cannon can hit
   targets(far) { const L = []; if (this.boss?.alive) L.push(this.boss.mark()); for (const c of this.cars) if (!c.leave && c.x > this.G.train.tail - 22) L.push({ x: c.x, y: c.h ? 1.5 : 1.3, z: c.z, car: c }); if (far && this.G.block && this.G.block.x < 95 && this.G.block.x > 9) L.push({ x: this.G.block.x, y: 1, z: 0, block: this.G.block }); return L; }
   aim(R) { const P = this.G.player, in_ = P.inside && this.G.train.roof(P.x) !== null, L = in_ ? [] : this.targets(false); for (const f of this.foes) if (!f.car && f.st !== 'dead' && f.st !== 'jump' && Math.abs(f.y - P.y) < 1.3) L.push({ x: f.x, y: f.y + 1.1, z: f.z, foe: f }); return L.filter((t) => Math.abs(t.x - P.x) < R).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; }
-  shoot(x, y, z, t, big) { const o = merge(model(big ? 'ball' : 'bolt')); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, x, y, z, t, k: 0, a: [x, y, z], big, d: Math.hypot(t.x - x, t.y - y, t.z - z) }); }
+  shoot(x, y, z, t, big) { const o = made(big ? 'ball' : 'bolt'); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, x, y, z, t, k: 0, a: [x, y, z], big, d: Math.hypot(t.x - x, t.y - y, t.z - z) }); }
   strike(t, n, big) {
     const G = this.G; if (t.foe) this.damage(t.foe, n, Math.sign(t.foe.x - G.player.x) || 1); else if (t.car) { const c = t.car; if (c.foes.length) this.damage(c.foes[c.foes.length - 1], n, -1); c.hp -= n; if (big && c.hp <= 0 && !c.leave) { for (const f of [...c.foes]) this.damage(f, 99, -1); c.leave = c.t; G.fx.boom(c.x, 1, c.z); sfx.boom(); } if (!c.foes.length) c.leave ||= c.t; }
     else if (t.boss) this.boss?.hurt(n * (big ? this.boss.K.cannon : .5)); else if (t.block && G.block) { G.breakBlock(true); } if (big) { G.fx.boom(t.x, t.y, t.z); sfx.boom(); }
   }
   // ---- bombs: they land on the train and lie there until the fuse is burnt. Hit them back!
-  bomb(x, y, z, to, owner, kind = 'bomb', fuse = 3.2) { const o = merge(model(kind)), T = this.G.train, r = T.roof(to), ring = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(to, (r ?? FLOOR) + .08, .1); this.G.scene.add(o, ring); const b = { o, ring, x, y, z, a: [x, y, z], to: [to, (r ?? FLOOR) + .3, .15], owner, kind, st: 'fly', t: 0, fuse }; this.bombs.push(b); return b; }
+  bomb(x, y, z, to, owner, kind = 'bomb', fuse = 3.2) { const o = made(kind), T = this.G.train, r = T.roof(to), ring = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(to, (r ?? FLOOR) + .08, .1); this.G.scene.add(o, ring); const b = { o, ring, x, y, z, a: [x, y, z], to: [to, (r ?? FLOOR) + .3, .15], owner, kind, st: 'fly', t: 0, fuse }; this.bombs.push(b); return b; }
   back(b) { b.st = 'back'; b.t = 0; b.a = [b.x, b.y, b.z]; b.ring.visible = false; sfx.clang(); this.G.fx.sparks(b.x, b.y, .6, 10); }
   explode(b) {
-    const G = this.G, P = G.player; G.fx.boom(b.x, b.y, b.z); sfx.boom(); G.shake = Math.max(G.shake, .8); b.gone = true; const i = G.train.unitAt(b.x); G.train.hurt(i, b.kind === 'bomb' ? 15 : 11); if (Math.random() < .3 && S.train[i].fire <= 0) { S.train[i].fire = 1; G.alarm('fire', i); }
+    const G = this.G, P = G.player; G.fx.boom(b.x, b.y, b.z); sfx.boom(); G.shake = Math.max(G.shake, .8); b.gone = true; const i = G.train.unitAt(b.x); G.train.hurt(i, b.kind === 'bomb' ? 15 : 11); if (Math.random() < .3 && S.train[i].fire <= 0 && S.train[i].hp > 0) { S.train[i].fire = 1; G.alarm('fire', i); }
     if (P.on !== 'ground' && Math.abs(P.x - b.x) < 2.5 && Math.abs(P.y - b.y) < 2) P.hurt(20, Math.sign(P.x - b.x) || 1); for (const f of this.foes) if (!f.car && Math.abs(f.x - b.x) < 2.4 && Math.abs(f.y - b.y) < 2) this.damage(f, 30, Math.sign(f.x - b.x) || 1);
   }
   step(dt) {
