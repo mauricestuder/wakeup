@@ -290,7 +290,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon and lookout, with 3 levels each.
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
-- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, N train, Esc pause, M sound. On a
+- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
 - Progress is saved in the browser (`lasttrain_v1`). `?q=0`, `1` or `2` sets the graphics quality.
 
