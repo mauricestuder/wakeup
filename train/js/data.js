@@ -25,27 +25,32 @@ export const GEAR = {
   wrench: { name: 'Wrench', text: ['Hits for 14.', 'Hits for 22.', 'Hits for 34 and throws attackers back.'], cost: [{}, { iron: 12, gears: 3 }, { iron: 22, gears: 8, gold: 3 }], dmg: [14, 22, 34] },
   bow: { name: 'Crossbow', text: ['Shoots at attackers that are out of reach.', 'Hits for 18, loads faster.', 'Hits for 28, loads much faster.'], cost: [{ wood: 10, gears: 4 }, { wood: 14, iron: 10, gears: 6 }, { iron: 20, gears: 10, gold: 3 }], dmg: [0, 11, 18, 28], load: [9, 1.4, 1.1, .8], from: 0 },
   shovel: { name: 'Shovel', text: ['Each load gives 13 heat.', 'Each load gives 17 heat.', 'Each load gives 22 heat.'], cost: [{}, { wood: 8, iron: 10 }, { iron: 20, gears: 8 }] },
-  coat: { name: 'Coat', text: ['No protection.', 'You take 20 % less damage.', 'You take 40 % less damage.'], cost: [{}, { iron: 10, gears: 2 }, { iron: 24, gears: 6, gold: 2 }], armour: [1, .8, .6] },
+  coat: { name: 'Coat', text: ['No protection.', 'You take 20 % less damage and stay warm for longer.', 'You take 40 % less damage and stay warm twice as long.'], cost: [{}, { iron: 10, gears: 2 }, { iron: 24, gears: 6, gold: 2 }], armour: [1, .8, .6] },
   boots: { name: 'Boots', text: ['Normal speed.', 'You run 15 % faster.', 'You run 30 % faster.'], cost: [{}, { wood: 10, gears: 2 }, { wood: 14, gears: 7, gold: 1 }], speed: [1, 1.15, 1.3] },
 };
 
 export const FOES = {
   raider: { hp: 30, speed: 2.6, hit: 9, wreck: 6, every: 1.3, size: 1 },
   torcher: { hp: 24, speed: 3, hit: 7, wreck: 3, every: 1.5, size: 1, fire: 3.2 },
+  trapper: { hp: 60, speed: 2.4, hit: 15, wreck: 10, every: 1.6, size: 1.05 },
+  wolf: { hp: 26, speed: 5.2, hit: 9, wreck: 2, every: 1.4, size: .92, beast: 1 },
   bruiser: { hp: 85, speed: 1.7, hit: 20, wreck: 13, every: 2, size: 1.16 },
 };
 export const BOSS = {
   chief: { name: 'The Raider Chief', hp: 130, back: 22, cannon: .8, every: 2.9, fuse: 3.4 },
-  iron: { name: 'Ironhead', hp: 230, back: 24, cannon: .8, every: 2.5, fuse: 3.2 },
+  iron: { name: 'Ironhead', hp: 230, back: 24, cannon: .8, every: 2.5, fuse: 3.2, tall: 1 },
+  plough: { name: 'The Snowbreaker', hp: 310, back: 28, cannon: .8, every: 1.9, fuse: 3.2, tall: 1 },
 };
 
 export const WORLDS = [
   { id: 'hills', name: 'Green Hills', legs: 6, dusk: 10.2, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
   { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.9, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
+  { id: 'north', name: 'White North', legs: 6, dusk: 11.1, rule: 'It is freezing. Roofs and stations make you cold. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
 ];
 export const NAMES = {
   hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],
   canyon: ['Dry Creek', 'Redwater', 'Vulture Point', 'Last Chance', 'Nine Cactus', 'Coppertown', 'Sundown', 'Rattle Gulch', 'Bonefield', 'High Noon'],
+  north: ['Icefall', 'Wolfwood', 'Lantern Lake', 'Frostmoor', 'Long Night', 'Silverpine', 'Whitewater', 'Bear Rock', 'Sledgate', 'Stillwind'],
 };
 // what a track is like. loot, coal: how much lies at the station. foes: size of the raids. len: length of the leg
 export const TRACKS = {
@@ -58,3 +63,5 @@ export const TRACKS = {
 };
 export const SAFE_BRIDGE = 9;
 export const HEALTH = 100;
+// warmth 0..100, per second. Colder: outside, on a roof, at night. coat: how much of it gets through
+export const COLD = { roof: 2.7, ground: 2.3, open: 1.4, inside: .35, night: 1.2, coat: [1, .72, .5], firebox: 17, sleeper: 9, basket: 15, hurt: 4 };

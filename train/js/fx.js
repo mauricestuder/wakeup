@@ -25,7 +25,18 @@ export class Puffs {
   fire(x, y, z, o = {}) { const k = Math.random(); this.add(x, y, z, { vx: (Math.random() - .5) * .8, vy: 1.6 + k * 1.6, s: .55 + k * .3, grow: -.5, l: .5 + k * .25, r: 2.6, g: .9 + k * .8, b: .2, a: .8, drift: .1, ...o }); }
   sparks(x, y, z, n = 8, o = {}) { for (let i = 0; i < n; i++) this.add(x, y, z, { vx: (Math.random() - .5) * 7, vy: Math.random() * 5, vz: (Math.random() - .3) * 4, s: .1, grow: 0, l: .5 + Math.random() * .4, r: 2.8, g: 1.6, b: .5, a: 1, gy: -14, drift: .4, drag: .2, ...o }); }
   dust(x, y, z, c = [.75, .65, .5], o = {}) { this.add(x, y, z, { vx: Math.random() - .5, vy: .6 + Math.random(), vz: Math.random() - .5, s: .4, grow: 1.3, l: .9, r: c[0], g: c[1], b: c[2], a: .4, ...o }); }
+  snow(x, y, z, n = 10, o = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.random() * 5; this.add(x, y, z, { vx: Math.cos(a) * q, vy: Math.sin(a) * q * .7 + 2.5, vz: Math.random() * 3, s: .25 + Math.random() * .5, grow: .9, l: .5 + Math.random() * .6, r: .93, g: .97, b: 1, a: .8, gy: -9, drift: .5, ...o }); } }
   boom(x, y, z) { for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, q = Math.random() * 4; this.add(x, y, z, { vx: Math.cos(a) * q, vy: Math.sin(a) * q + 2, vz: Math.random() * 2, s: 1.1, grow: 1.3, l: .5 + Math.random() * .3, r: 2.8, g: 1.2 + Math.random(), b: .3, a: .9, drift: .1 }); this.smoke(x, y, z, .9, { vx: Math.cos(a) * q, vy: Math.sin(a) * q + 2, l: 1.7, drift: .2 }); } this.sparks(x, y, z, 14); }
+}
+
+// ---------- falling snow, all in the shader. None falls inside the train
+export class Snow {
+  constructor(scene, n) {
+    const r = rng(8), P = new Float32Array(n * 3), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) { P[i * 3] = r() * 60; P[i * 3 + 1] = r() * 22; P[i * 3 + 2] = i % 3 ? -2.2 - r() * 34 : 2 + r() * 8; } g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    this.u = { uT: { value: 0 }, uX: { value: 0 }, uC: { value: 0 }, uA: { value: 0 }, uPx: { value: 1 }, uL: { value: new THREE.Color(1, 1, 1) } };
+    this.o = new THREE.Points(g, pixel(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'uniform float uT, uX, uC, uPx; void main(){ vec3 p = position; p.x = mod(p.x - uX - uT * 1.5 + sin(uT * .9 + p.z) * .8 - uC, 60.) - 30. + uC; p.y = mod(p.y - uT * (1.7 + fract(p.z * 7.3) * 1.3), 22.) - .3; vec4 q = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; gl_PointSize = clamp(.13 * uPx / -q.z, 1.6, 9.); }', fragmentShader: 'uniform vec3 uL; uniform float uA; void main(){ vec2 q = gl_PointCoord - .5; if (dot(q, q) > .25) discard; gl_FragColor = vec4(uL, uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' }))); this.o.frustumCulled = false; this.o.renderOrder = 4; this.o.visible = false; scene.add(this.o);
+  }
+  step(t, D, cx, on) { this.o.visible = on > .02; this.u.uT.value = t; this.u.uX.value = D; this.u.uC.value = cx; this.u.uA.value = on * .9; }
 }
 
 // ---------- the Dusk: a wall of dark clouds behind the last wagon

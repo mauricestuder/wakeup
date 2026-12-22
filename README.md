@@ -285,9 +285,11 @@ A train survival game in `train/` (Three.js, no build step), seen from the side 
 Play it at https://mauricestuder.github.io/wakeup/train/
 
 - **Goal:** a black storm, the Dusk, swallows the land behind you. Keep the last train running, build it longer and reach the end of the
-  line. The first two worlds are playable: Green Hills and Red Canyon, each with a boss and a Haven (a safe station) at the end.
+  line. Three worlds are playable: Green Hills, Red Canyon and White North, each with a boss and a Haven (a safe station) at the end.
 - **A leg:** shovel coal for speed, fight raiders, put out fires, get off the roof before a tunnel, brake for shaky bridges. At a station
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
+- **White North:** it is freezing. Roofs and stations cost warmth; the firebox, the sleeper and fire baskets at stations give it back. Wolves
+  jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon and lookout, with 3 levels each.
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
@@ -295,7 +297,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. The smooth look is
   still there: Pause, Look, or `?look=smooth`. Font: Jersey 15 (`fonts/`, Open Font License).
 - **Logo:** `art/logo.png`, made by the user with ChatGPT.
-- **Pictures:** also by the user, 204 × 112 pixels and 48 colours: worlds, Haven and losing, shown in letters and menus (`pic()` in `js/hud.js`). `city`, `ash` and `end` wait for the next releases.
+- **Pictures:** also by the user, 204 × 112 pixels and 48 colours: worlds, Haven and losing, shown in letters and menus (`pic()` in `js/hud.js`). `ash` and `end` wait for the next releases.
   The app icon is in `icons/`.
 - **Title picture:** `art/title.png` (416 × 234 pixels, always shown with hard pixels, made by the user with ChatGPT) and `art/title-mask.png`, which says what moves:
   smoke, steam, fire, storm and lightning. `js/title.js` draws it and fits it to wide and tall screens.
