@@ -4,7 +4,7 @@ const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
   hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
-  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
+  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
   stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
@@ -24,7 +24,7 @@ export const maxHp = (u) => Math.round(UNITS[u.k].hp * (1 + (u.lv - 1) * .4));
 export const stat = {
   pull: () => UNITS.engine.pull[has('engine').lv - 1], coal: () => UNITS.tender.coal[(has('tender')?.lv || 1) - 1],
   cap: () => { const u = has('storage'); return u ? UNITS.storage.cap[u.lv - 1] : BASECAP; }, health: () => { const u = has('sleeper'); return u ? UNITS.sleeper.health[u.lv - 1] : HEALTH; },
-  run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1], hit: () => GEAR.wrench.dmg[S.gear.wrench - 1], armour: () => GEAR.coat.armour[S.gear.coat - 1],
+  run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1] * (S.fed > 0 ? 1.15 : 1), hit: () => GEAR.wrench.dmg[S.gear.wrench - 1] * (S.fed > 0 ? 1.4 : 1), armour: () => GEAR.coat.armour[S.gear.coat - 1],
   dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - .06 * Math.min(7, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
 };
 export const canPay = (c) => Object.entries(c).every(([k, n]) => (S.mats[k] || 0) >= n);
@@ -35,6 +35,10 @@ export function give(add) { const got = {}; for (const k in add) { if (k === 'co
 export const nextCost = (k) => { const u = has(k), c = UNITS[k].cost; return u ? c[u.lv] || null : c[0]; };
 export const gearCost = (k) => GEAR[k].cost[k === 'bow' ? S.gear.bow : S.gear[k]] || null;
 export const gearNeeds = (k) => { const next = S.gear[k] + 1; return next <= 1 ? 0 : next - 1; };       // workshop level
+
+// what you get back for a wagon: half of what it cost
+export const worth = (u) => { const o = {}; for (let i = 0; i < u.lv; i++) for (const [k, n] of Object.entries(UNITS[u.k].cost[i])) o[k] = (o[k] || 0) + n; for (const k in o) { o[k] = Math.floor(o[k] / 2); if (!o[k]) delete o[k]; } return o; };
+export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i < 1) return null; const o = worth(S.train[i]); S.train.splice(i, 1); for (const q in S.mats) S.mats[q] = Math.min(S.mats[q], stat.cap()); S.hp = Math.min(S.hp, stat.health()); if (k === 'greenhouse') S.food = 0; return give(o); }
 
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }

@@ -290,7 +290,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
 - **White North:** it is freezing. Roofs and stations cost warmth; the firebox, the sleeper and fire baskets at stations give it back. Wolves
   jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
-- **Wagons:** engine, tender, sleeper, storage, workshop, cannon and lookout, with 3 levels each.
+- **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold.
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
@@ -306,6 +306,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
+The crew (`js/crew.js`): Mia repairs, Finn shoots, Otto shovels, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
+
 The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an arrow. It is the first ride of a new game (with Skip) and a practice ride from the title that saves nothing. `node train/test/tutorial.cjs phone` (or `wide`) plays it by following only the arrow. The round pixel frames in `frames.css` come from `python train/art/frames.py`.
 
 Only what is in the picture is drawn (`js/view.js`): the land is built in chunks of 48 m, and every thing in them is checked against the camera with a 6 m edge, together with its shadow. `node train/test/view.cjs 1280 720` draws random moments with and without this and compares every pixel.

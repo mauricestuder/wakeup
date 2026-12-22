@@ -23,7 +23,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   else {
     // places for events every 330 m or so, mixed
     const slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
-    const raids = Math.max(1, Math.round((1.3 + lvl * .13) * T.foes)), kinds = [];
+    const raids = Math.max(1, Math.round((1.3 + lvl * .16) * T.foes)), kinds = [];
     for (let i = 0; i < Math.min(raids, slots.length - 1); i++) kinds.push('raid');
     const others = ['tunnel', ...(lvl > 0 ? ['block'] : []), ...(T.blocks ? ['block', 'block'] : []), ...(world === 1 ? ['bridge', 'bridge'] : ['bridge']), 'hooks', 'tunnel', 'hooks'];
     while (kinds.length < slots.length) kinds.push(others[(kinds.length * 7 + leg + ((r() * 3) | 0)) % others.length]);
@@ -41,10 +41,10 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   if (boss) add('boss', len - 420, { boss: w.boss });
   // the station
   const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 2.3 + r() * 1.1 });
-  const m = T.loot * (1 + lvl * .05), more = (k) => (T.more === k ? 1.9 : 1);
+  const m = T.loot * (1.22 + lvl * .055), more = (k) => (T.more === k ? 1.9 : 1);
   for (let i = 0; i < Math.round((first ? 4 : 5) * T.coal); i++) put('coal', 5);
   for (let i = 0; i < Math.round(3 * m * more('wood')); i++) put('wood', 2 + ((r() * 2) | 0));
-  for (let i = 0; i < Math.round(3.6 * m * more('iron')); i++) put('iron', 2 + ((r() * 2) | 0));
+  for (let i = 0; i < Math.round(4.2 * m * more('iron')); i++) put('iron', 2 + ((r() * 2) | 0));
   for (let i = 0; i < Math.round(2.6 * m); i++) put('gears', 1);
   for (let i = 0; i < Math.round(1.7 * m); i++) put('crate', 0);
   if (T.gold || r() < w.gold) put('chest', 0);

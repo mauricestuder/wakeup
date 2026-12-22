@@ -12,6 +12,7 @@ export function pose(r, how, dt, o = {}) {
   else if (how === 'pump') { const a = Math.sin(o.p || 0); T.body = -.25 - a * .3; T.armL = T.armR = 1.2 + a * .4; T.foreL = T.foreR = .25; T.legL = .2; T.legR = -.2; k = 25; }
   else if (how === 'ride') { T.legL = T.legR = 1.0; T.shinL = T.shinR = -1.2; T.armL = T.armR = .8; T.foreL = T.foreR = .6; T.body = -.25; y = Math.sin(o.p || 0) * .08; }
   else if (how === 'down') { T.body = 0; T.legL = .3; T.legR = -.1; T.shinL = -.5; T.armL = 2.2; T.armR = 1.4; tilt = 1.5; k = 9; }
+  else if (how === 'wave') { const a = Math.sin(t * 7); T.armL = 2.9 + a * .25; T.foreL = .2 + a * .5; T.armR = 2.9 - a * .25; T.foreR = .2 - a * .5; T.body = .03; T.head = .08; y = Math.max(0, Math.sin(t * 7)) * .05; }
   else if (how === 'hang') { T.armL = T.armR = 2.9; T.legL = .2; T.legR = -.2; }
   else { const a = Math.sin(t * 1.9 + r.ph); T.armL = .06 + a * .03; T.armR = .1 - a * .03; T.foreL = .15; T.foreR = .3; T.legL = .06; T.legR = -.06; T.body = a * .012; k = 10; if (o.sit) { T.legL = T.legR = 1.5; T.shinL = T.shinR = -1.5; } }
   if (r.swing > 0) { r.swing = Math.max(0, r.swing - dt / .3); const q = 1 - r.swing; T.armR = q < .35 ? 2.7 : 2.7 - (q - .35) * 3.6; T.foreR = q < .35 ? 1.0 : .15; T.body -= .25 * Math.sin(q * 3.1); k = 40; }

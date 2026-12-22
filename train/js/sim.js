@@ -11,6 +11,7 @@ export function drive(d, o, dt) {
   const line = o.brake ? Math.min(want, 5) : want;
   if (o.crawl) want = K.crawl; else want = line;
   if (o.halt) want = 0;
+  if (o.boost && !o.crawl && !o.halt && !o.brake) { want += 6; d.v += clamp(want - d.v, 0, 3 * dt); }
   const a = want > d.v ? K.accel : o.brake || o.crawl || o.halt ? K.brake : K.accel * .55;
   d.v += clamp(want - d.v, -a * dt, a * dt);
   d.D += d.v * dt;

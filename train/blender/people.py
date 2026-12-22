@@ -263,6 +263,11 @@ add('bolt', ao=0, ground=None, solid=b)
 b = MB()
 b.ball(.16, (0, 0, 0), col=BLACK, n=12)
 add('ball', ao=0, ground=None, solid=b)
+# ---------- the crew: people that you take aboard
+man('mia', rgb('#d9742e'), rgb('#7a3c1e'), rgb('#3f5a78'), rgb('#33261e'), hat='cap', hatc=rgb('#3f5a78'), tool='wrench', hair=rgb('#a8442a'), big=.92)
+man('finn', rgb('#3f7a4a'), rgb('#2c5434'), rgb('#6b5338'), rgb('#33261e'), hat='brim', hatc=rgb('#5a4630'), scarf=rgb('#e0b040'), hair=rgb('#d8b45a'))
+man('otto', rgb('#b8bcc4'), rgb('#3a3e46'), rgb('#3a3e46'), rgb('#24262a'), hat='cap', hatc=BLACK, beard=rgb('#c9ccd2'), scarf=rgb('#b23a2a'), big=1.16)
+man('rosa', rgb('#a8376a'), rgb('#7a2850'), rgb('#4a3a5a'), rgb('#33261e'), hat='brim', hatc=WHITE, apron=WHITE, hair=rgb('#2c1c14'), skin=rgb('#a8714c'))
 # ---------- the White North
 man('trapper', rgb('#6f7f92'), rgb('#e6dcc8'), rgb('#4a4650'), rgb('#2c2622'), hat='hood', hatc=rgb('#e6dcc8'), mask=rgb('#8a2f3a'), tool='club', big=1.15)
 man('brother', rgb('#8a4a32'), rgb('#e6dcc8'), rgb('#3e4654'), rgb('#33261e'), hat='hood', hatc=rgb('#e6dcc8'), scarf=rgb('#3a7a78'), beard=rgb('#7a2e1a'))

@@ -10,16 +10,27 @@ export const DRIVE = {
 
 // cost[i] is the price of level i + 1. pull: how many units (with engine and tender) this engine can move
 export const UNITS = {
-  engine: { name: 'Engine', hp: 160, text: ['Pulls 5 units.', 'Pulls 7 units and is faster.', 'Pulls 9 units. The plough takes most of the force out of roadblocks.'], cost: [{}, { iron: 22, gears: 5 }, { iron: 44, gears: 12, gold: 4 }], pull: [5, 7, 9], v: [0, 1, 2] },
+  engine: { name: 'Engine', hp: 160, text: ['Pulls 5 units.', 'Pulls 7 units and is faster.', 'Pulls 10 units. The plough takes most of the force out of roadblocks.'], cost: [{}, { iron: 22, gears: 5 }, { iron: 28, gears: 16, gold: 6 }], pull: [5, 7, 10], v: [0, 1, 2] },
   tender: { name: 'Tender', hp: 100, text: ['Holds 40 coal.', 'Holds 65 coal.', 'Holds 95 coal.'], cost: [{}, { wood: 14, iron: 10 }, { wood: 20, iron: 24, gears: 6 }], coal: [40, 65, 95] },
   sleeper: { name: 'Sleeper', hp: 100, text: ['Rest here to get healthy again.', 'You have 125 health and rest faster.', 'You have 150 health and rest much faster.'], cost: [{ wood: 8 }, { wood: 18, iron: 6 }, { wood: 28, iron: 12, gears: 6 }], health: [100, 125, 150], rest: [9, 14, 22] },
   storage: { name: 'Storage', hp: 100, text: ['Room for 60 of everything.', 'Room for 100 of everything.', 'Room for 160 of everything.'], cost: [{ wood: 14, iron: 4 }, { wood: 24, iron: 12 }, { wood: 36, iron: 24, gears: 6 }], cap: [60, 100, 160] },
   workshop: { name: 'Workshop', hp: 100, text: ['Make gear of level 2. Repairs cost half.', 'Make gear of level 3.', 'Wagons repair themselves slowly.'], cost: [{ wood: 12, iron: 10 }, { wood: 16, iron: 20, gears: 6 }, { iron: 34, gears: 14, gold: 4 }] },
   cannon: { name: 'Cannon', hp: 130, text: ['Hold Use to fire at attackers and roadblocks.', 'Hits harder and loads faster.', 'Also fires by itself.'], cost: [{ iron: 18, gears: 4 }, { iron: 28, gears: 9 }, { iron: 40, gears: 16, gold: 5 }], dmg: [16, 22, 30], load: [3.4, 2.7, 2.1] },
   lookout: { name: 'Lookout', hp: 100, text: ['You see trouble from much farther away.', 'The Dusk loses 8 % of its speed.', 'Attackers climb aboard with less health.'], cost: [{ wood: 16, gears: 3 }, { wood: 22, iron: 10, gears: 7 }, { wood: 30, gears: 12, gold: 4 }] },
+  crane: { name: 'Crane', hp: 100, text: ['Grabs things beside the track by itself.', 'Is faster. Also takes crates and coal sacks.', 'Is much faster. Also takes chests.'], cost: [{ wood: 10, iron: 12, gears: 3 }, { iron: 24, gears: 8 }, { iron: 34, gears: 12, gold: 3 }], wait: [3.6, 2.4, 1.3] },
+  greenhouse: { name: 'Greenhouse', hp: 80, text: ['Grows up to 2 fruits. One saves you when your health runs out.', 'Up to 3 fruits. They grow faster.', 'Up to 4 fruits. They grow much faster.'], cost: [{ wood: 18, iron: 4 }, { wood: 26, iron: 8, gears: 3 }, { wood: 36, iron: 14, gears: 8 }], room: [2, 3, 4], grow: [75, 52, 36] },
+  kitchen: { name: 'Kitchen', hp: 100, text: ['Cook soup: you and your crew are faster and stronger for 90 seconds.', 'Soup lasts 130 seconds.', 'Soup lasts 3 minutes.'], cost: [{ wood: 14, iron: 8 }, { wood: 20, iron: 16, gears: 4 }, { wood: 26, iron: 26, gears: 9 }], last: [90, 130, 180] },
+  generator: { name: 'Generator', hp: 110, text: ['Full power: very fast for 7 seconds. Then it has to charge.', 'Lasts 9 seconds and charges faster.', 'Lasts 11 seconds. Attackers aboard get a shock.'], cost: [{ iron: 20, gears: 6 }, { iron: 30, gears: 11 }, { iron: 42, gears: 16, gold: 5 }], last: [7, 9, 11], load: [55, 42, 32] },
 };
-export const WAGONS = ['sleeper', 'storage', 'workshop', 'cannon', 'lookout'];
+export const WAGONS = ['sleeper', 'storage', 'workshop', 'cannon', 'lookout', 'crane', 'greenhouse', 'kitchen', 'generator'];
 export const BASECAP = 35;
+// the crew. at: from which leg on they can wait at a station (world * 6 + leg)
+export const CREW = {
+  mia: { name: 'Mia', job: 'Mechanic', text: 'Repairs wagons and puts out fires.', hi: 'If it is broken, I can fix it!', at: 1 },
+  finn: { name: 'Finn', job: 'Guard', text: 'Shoots at everybody who attacks the train.', hi: 'Nobody climbs aboard while I am here.', at: 3 },
+  otto: { name: 'Otto', job: 'Stoker', text: 'Shovels coal when the fire gets low.', hi: 'Give me a shovel and a warm place.', at: 7 },
+  rosa: { name: 'Rosa', job: 'Cook', text: 'Brings you food when you are hurt.', hi: 'You look hungry. I will take care of that.', at: 10 },
+};
 
 export const GEAR = {
   wrench: { name: 'Wrench', text: ['Hits for 14.', 'Hits for 22.', 'Hits for 34 and throws attackers back.'], cost: [{}, { iron: 12, gears: 3 }, { iron: 22, gears: 8, gold: 3 }], dmg: [14, 22, 34] },
