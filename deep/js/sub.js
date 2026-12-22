@@ -16,6 +16,7 @@ export class Sub {
     this.n.lamps.material = mat('glow', { id: 'lamp' });
     this.spot = new THREE.SpotLight('#fff0d0', 0, 60, .4, .7, 1.1); this.spot.castShadow = q > 0; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.camera.near = 1.5; this.spot.shadow.bias = -.006; this.spot.shadow.normalBias = .3;
     this.near = new THREE.PointLight('#ffe2b4', 0, 44, 1.2);
+    this.ham = new THREE.Group(); this.rod = model('ham_rod'); this.head = model('ham_head'); this.ham.add(this.rod, this.head); this.ham.visible = false; scene.add(this.ham);
     this.beam = makeBeam(); scene.add(this.spot, this.spot.target, this.near, this.beam);
     this.x = this.y = 0; this.vx = this.vy = 0; this.face = 1; this.yaw = 4.4; this.pitch = 0; this.aim = 0; this.light = true; this.lit = 1; this.t = 0; this.arm = 0; this.shake = 0; this.noise = 0; this.hurtT = 9; this.warn = 0; this.held = null;
     this.fill();
@@ -40,11 +41,13 @@ export class Sub {
       let d = want - this.aim; d = Math.atan2(Math.sin(d), Math.cos(d)); this.aim += d * (1 - Math.exp(-9 * dt)); this.aim = Math.atan2(Math.sin(this.aim), Math.cos(this.aim));
       const c = Math.cos(this.aim); if (Math.abs(c) > .22) this.face = Math.sign(c);
     }
+    if (this.swing) { const q = this.swing.n; if (Math.abs(q.x - this.x) > .8) this.face = Math.sign(q.x - this.x); }
     // driving
     const max = stat.speed(); this.boosting = inp.boost && moving > .2 && this.bat > 1 && !busy && !this.held;
     if (this.boosting && !this.wasB) sfx.boost(); this.wasB = this.boosting;
-    const sp = max * (this.boosting ? 1.75 : 1) * (this.bat <= 0 ? .55 : 1) * (this.held ? .15 : 1) * (G.photo ? .5 : 1), k = moving > .1 ? 2.1 : 1.15;
+    const sp = max * (this.boosting ? 1.75 : 1) * (this.bat <= 0 ? .55 : 1) * (this.held ? .15 : 1) * (this.swing ? .25 : 1) * (G.photo ? .5 : 1), k = moving > .1 ? 2.1 : 1.15;
     this.vx = damp(this.vx, mx * sp, k, dt); this.vy = damp(this.vy, my * sp * .85, k, dt);
+    if (this.swing && moving < .2) { const n = this.swing.n; this.vx += ((n.x + n.n[0] * 2.7 - this.x) * 2.4 - this.vx * .8) * dt * 4; this.vy += ((n.y + n.n[1] * 2.7 - this.y) * 2.4 - this.vy * .8) * dt * 4; }   // the claw holds on to the rock
     if (!busy) { this.x += this.vx * dt; this.y += this.vy * dt + Math.sin(this.t * .9) * .06 * dt; }
     if (this.y > -2.2) { this.y = -2.2; this.vy = Math.min(0, this.vy); }
     // walls: three balls along the hull
@@ -82,6 +85,12 @@ export class Sub {
     const spin = (3 + this.vx * this.face * 1.6 + (this.boosting ? 14 : 0)) * dt; if (!this.dead) { this.n.prop.rotation.z += spin; this.n.thrL.rotation.z -= spin * 1.4; this.n.thrR.rotation.z += spin * 1.4; }
     this.arm = Math.max(0, this.arm - dt * 1.6); const a = Math.sin(this.arm * Math.PI); this.n.arm.rotation.set(-a * .5, a * .35, 0); this.n.clawL.rotation.y = a * .5; this.n.clawR.rotation.y = -a * .5;
     if (Math.random() < dt * (1 + sp01 * 14)) { G.puffs.add(this.x - this.face * 3 * Math.cos(this.pitch), this.y - this.face * Math.sin(this.pitch) * 3, (Math.random() - .5), -this.vx * .1 - this.face * 1.5, .6, (Math.random() - .5), .05 + Math.random() * .11, 2.4); if (Math.random() < .2) sfx.bubble(); }
+    // hammer: back slowly, then hard onto the ore
+    const w = this.swing; this.ham.visible = !!w || (this.hamT = Math.max(0, (this.hamT || 0) - dt)) > 0; if (w) { this.hamT = .35; this.hamAt = w.n; } else if (!this.hamAt) this.ham.visible = false;
+    if (this.ham.visible) {
+      const n = this.hamAt, px = this.x + this.face * 1.1, py = this.y - .55, dx = n.x + n.n[0] * .25 - px, dy = n.y + n.n[1] * .25 - py, L = Math.max(.8, Math.hypot(dx, dy)), t = w ? w.t : 1, side = dx >= 0 ? 1 : -1, back = t < .4 ? Math.sin(t / .4 * 1.57) : t < .55 ? 1 - ((t - .4) / .15) ** 2 : Math.sin((t - .55) / .45 * 3.14) * .16;
+      this.ham.position.set(px, py, .95); this.ham.rotation.z = Math.atan2(dy, dx) + side * (.16 + back * 1.15); this.rod.scale.x = L; this.head.position.x = L;
+    }
     // lamp
     this.lit = damp(this.lit, this.light && !this.dead ? (this.bat < 12 && Math.random() < .12 ? .2 : 1) : 0, 14, dt);
     const R = stat.range(), cx = Math.cos(this.aim), sy = Math.sin(this.aim), dk = clamp((-this.y - 8) / 60, .12, 1);

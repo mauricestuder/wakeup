@@ -2,8 +2,8 @@
 import { GEAR, PARTS, STAGES } from './data.js';
 const KEY = 'crushdepth_v1';
 const fresh = () => ({
-  mats: {}, carry: {}, parts: {}, spots: {}, want: null, built: false, drone: 0, flown: {}, out: true, reach: 0, outpost: false, gear: { hull: 0, tank: 0, battery: 0, engine: 0, lamp: 0, cargo: 0 }, tech: {}, scans: {}, photos: {}, film: {},
-  taken: {}, chests: {}, rubble: {}, kits: 1, crate: null, seen: {}, won: false, deepest: 0, time: 0, at: 'home', met: {}, trips: 0,
+  mats: {}, carry: {}, parts: {}, spots: {}, want: null, built: false, drone: 0, flown: {}, out: true, reach: 0, outpost: false, gear: { hull: 0, tank: 0, battery: 0, engine: 0, lamp: 0, hammer: 0, cargo: 0 }, tech: {}, scans: {}, photos: {}, film: {},
+  taken: {}, chests: {}, rubble: {}, kits: 1, crate: null, seen: {}, won: false, deepest: 0, time: 0, at: 'home', met: {}, trips: 0, slept: 0, picked: 0, fed: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
 export const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -19,7 +19,7 @@ export function reset() { for (const k in S) delete S[k]; Object.assign(S, fresh
 const lv = (g) => GEAR[g].levels[S.gear[g]];
 export const stat = {
   depth: () => lv('hull'), oxygen: () => lv('tank') + lvl('oxygen') * 50, battery: () => lv('battery') + lvl('generator') * 50,
-  speed: () => lv('engine') * (1 + lvl('reactor') * .08), range: () => lv('lamp') / 3, cargo: () => lv('cargo') + lvl('storage') * 5,
+  speed: () => lv('engine') * (1 + lvl('reactor') * .08), range: () => lv('lamp') / 3, hammer: () => lv('hammer'), cargo: () => lv('cargo') + lvl('storage') * 5,
   hull: () => 100 + (S.tech.armour ? 60 : 0) + lvl('aquarium') * 20, noise: () => (S.tech.quiet ? .5 : 1), breath: () => 1 - lvl('garden') * .1, saved: () => [0, .4, .7, 1][lvl('quarters')],
 };
 export const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);

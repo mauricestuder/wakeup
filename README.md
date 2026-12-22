@@ -228,10 +228,13 @@ Play it at https://mauricestuder.github.io/wakeup/deep/
 - **Base:** 12 buildings in five base levels (Camp, Station, Colony, Deep base, Ocean city). You choose the spot, also on a second
   floor, and can move everything later. Most buildings have three levels. Each one helps your expeditions: more oxygen, more cargo,
   drones that collect while you are away, a crew that saves your cargo when you sink. The command dome completes the base.
+- **Inside:** you start and dock inside the base and walk through it. Every building is a room, in the order you built them, with lifts to
+  the second floor. Rooms do things: planning table, workshop, lab, bed (once per expedition), greenhouse, aquarium, radio.
+- **Mining:** scrap lies on the sea floor, but ores sit in cave walls. Hold E in front of a vein until the hammer breaks it out. Hammering is loud.
 - **Expeditions:** four zones, deeper is scarier and has the better materials: Sunlit Reef, Twilight Slope, Midnight Hollow, The Trench.
   Dock before oxygen, battery or hull run out. The giant squid is attracted by your light, the anglerfish by noise.
 - **On the side:** 14 creatures to scan and photograph (some scans unlock technology), an outpost, chests, hidden caves.
-- **Controls:** WASD drive, mouse aims the light, Shift boost, F light, Q sonar, E grab / dock, R scan, P photo, X shock,
+- **Controls:** WASD drive (inside: A / D walk, W / S lift), mouse aims the light, Shift boost, F light, Q sonar, E use / grab / hold to hammer, R scan, P photo, X shock,
   H repair kit, B book, N map, Esc pause, M sound. On a phone: left thumb steers, buttons on the right.
 - If you die you wake up at your last base. What you carried floats where you went down.
 - Progress is saved in the browser (`crushdepth_v1`). `?q=0`, `1` or `2` sets the graphics quality.
@@ -239,7 +242,8 @@ Play it at https://mauricestuder.github.io/wakeup/deep/
 All 3D models were built in Blender from code: `deep/blender/*.py` (run `deep/blender/build_all.sh`) export `deep/models/*.glb`.
 Colours and baked shading are stored per vertex; the alpha channel says how far a vertex bends in the water, and the material name
 picks the shader settings in `js/water.js`. Other game code: `js/map.js` (shape of the sea as a density function), `js/world.js` (rock mesh
-and plants around the camera), `js/data.js` (buildings, base levels, recipes, equipment, creatures, deposits), `js/sub.js`, `js/creatures.js`, `js/base.js`,
+and plants around the camera), `js/data.js` (buildings, base levels, recipes, equipment, creatures, deposits), `js/sub.js`, `js/creatures.js`, `js/base.js`
+(buildings outside, building menu), `js/inside.js` (rooms, walking),
 `js/hud.js`, `js/input.js`, `js/audio.js` (all sound made in code), `js/state.js` (saving), `js/main.js`.
 
 ## Seven-Nil (bonus game)
