@@ -1,0 +1,266 @@
+"""People, horses and everything that attacks. Figures look towards +X, stand on z = 0 and are made of parts that the game moves."""
+from lib import *
+
+reset(3)
+SKIN, HAIR = rgb('#e2a67e'), rgb('#4a2c1a')
+IRON, STEEL, BRASS = rgb('#3c4147', .6), rgb('#98a1a8', .8), rgb('#d9a13c', .9)
+WOOD, WOOD2, BLACK, WHITE = rgb('#9a6a3e'), rgb('#6f4a2b'), rgb('#24262a'), rgb('#f2eee2')
+
+
+def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, scarf=None, beard=None, tool=None, big=1.0, apron=None, mask=None, hair=HAIR):
+    """1.8 tall. Joints: hips .92, neck 1.5, shoulders 1.4, elbows 1.12, knees .48"""
+    P, w = {}, big
+    b = MB()
+    b.lathe([(.02, .8), (.23, .82), (.25, .95), (.23, 1.05), (.27, 1.28), (.26, 1.42), (.14, 1.52), (.02, 1.54)], Matrix.Diagonal((.82 * w, 1.05 * w, 1, 1)), coat, 16)
+    b.lathe([(.24, .72), (.255, .9), (.24, .98)], Matrix.Diagonal((.86 * w, 1.07 * w, 1, 1)), coat2, 16)
+    b.lathe([(.235, .96), (.262, .97), (.262, 1.04), (.235, 1.05)], Matrix.Diagonal((.86 * w, 1.06 * w, 1, 1)), WOOD2, 16)
+    b.box((.04, .11, .08), (.225 * w, 0, 1.0), col=BRASS)
+    for i in range(3):
+        b.ball(.022, (.215 * w + .01 * i, .05, 1.14 + i * .1), col=BRASS, n=6)
+    if apron:
+        b.box((.03, .34, .62), (.23 * w, 0, 1.02), col=apron)
+    if scarf:
+        b.lathe([(.13, 1.42), (.2, 1.44), (.2, 1.52), (.12, 1.56)], None, scarf, 14)
+        b.box((.05, .1, .34), (-.2, .08, 1.34), (0, .25, 0), scarf)
+    P['body'] = b
+    b = MB()
+    b.ball(.185, (0, 0, 1.68), (1, .95, 1.08), skin, 16)
+    b.ball(.038, (.185, 0, 1.66), col=skin, n=8)
+    for s in (-1, 1):
+        b.ball(.028, (.165, s * .068, 1.71), (.5, .9, 1.25), rgb('#14161a'), 8)
+        b.box((.02, .07, .018), (.178, s * .068, 1.765), (s * .15, 0, 0), hair)
+        b.ball(.04, (0, s * .18, 1.68), (1, .5, 1.2), skin, 8)
+    if mask:
+        b.lathe([(.12, 1.5), (.196, 1.56), (.2, 1.66), (.17, 1.67)], None, mask, 14)
+    if beard:
+        b.ball(.16, (.07, 0, 1.58), (.9, .95, 1.0), beard, 12)
+        b.box((.03, .14, .035), (.19, 0, 1.63), col=beard)
+    b.ball(.195, (-.03, 0, 1.73), (1, .98, 1.0), hair, 14) if hat != 'none' else 0
+    if hat == 'cap':
+        b.lathe([(.2, 1.76), (.215, 1.8), (.23, 1.88), (.02, 1.92)], None, hatc, 16)
+        b.box((.17, .26, .03), (.2, 0, 1.78), (0, .15, 0), BLACK)
+        b.box((.02, .09, .05), (.215, 0, 1.84), col=BRASS)
+    elif hat == 'brim':
+        b.lathe([(.36, 1.8), (.37, 1.82), (.2, 1.82), (.19, 1.98), (.12, 2.04), (.02, 2.0)], None, hatc, 18)
+        b.lathe([(.195, 1.83), (.206, 1.84), (.2, 1.88), (.19, 1.89)], None, scarf or WHITE, 18)
+    elif hat == 'helmet':
+        b.lathe([(.235, 1.72), (.23, 1.84), (.15, 1.96), (.02, 2.0)], None, STEEL, 14)
+        b.lathe([(.23, 1.7), (.26, 1.71), (.26, 1.76), (.23, 1.77)], None, IRON, 14)
+        for s in (-1, 1):
+            b.cone(.05, .005, .24, (0, s * .26, 1.92), (s * -.7, 0, 0), WHITE, 8)
+    elif hat == 'hood':
+        b.ball(.225, (-.03, 0, 1.71), (1, 1, 1.1), hatc, 14)
+        b.ball(.18, (.05, 0, 1.68), (1, .95, 1.05), skin, 12)
+    P['head'] = b
+    for s, S in ((1, 'L'), (-1, 'R')):
+        y = s * .27 * w
+        b = MB()
+        b.ball(.095 * w, (0, y, 1.4), col=coat, n=10)
+        b.tube((0, y, 1.4), (0, y + s * .02, 1.12), .08 * w, .07 * w, coat, 10)
+        P['arm' + S] = b
+        b = MB()
+        b.tube((0, y + s * .02, 1.13), (0, y + s * .02, .9), .07 * w, .06 * w, coat, 10)
+        b.lathe([(.06, .88), (.078, .89), (.078, .95), (.06, .96)], Matrix.Translation((0, y + s * .02, 0)), coat2, 10)
+        b.ball(.068 * w, (.01, y + s * .02, .83), (1, .8, 1.15), skin, 9)
+        if s < 0 and tool:
+            yy = y + s * .02
+            if tool == 'wrench':
+                b.box((.62, .045, .07), (.3, yy, .83), col=STEEL)
+                for q in (-.07, .07):
+                    b.box((.16, .05, .05), (.67, yy, .83 + q), (0, -q * 4, 0), STEEL)
+                b.box((.16, .055, .08), (.03, yy, .83), col=rgb('#b23a2a'))
+            elif tool == 'club':
+                b.tube((-.1, yy, .83), (.62, yy, .83), .03, .07, WOOD, 8)
+                for i in range(5):
+                    b.cone(.02, .003, .08, (.42 + i * .04, yy, .83 + (.1 if i % 2 else -.1)), (0 if i % 2 else math.pi, 0, 0), STEEL, 5)
+            elif tool == 'torch':
+                b.tube((-.05, yy, .83), (.45, yy, .83), .03, col=WOOD2, n=7)
+                b.ball(.075, (.48, yy, .83), col=BLACK, n=8)
+            elif tool == 'hammer':
+                b.tube((-.1, yy, .83), (.75, yy, .83), .035, col=WOOD, n=7)
+                b.box((.22, .2, .42), (.8, yy, .83), col=IRON)
+        P['fore' + S] = b
+        y = s * .115 * w
+        b = MB()
+        b.tube((0, y, .92), (0, y, .48), .115 * w, .09 * w, trousers, 10)
+        P['leg' + S] = b
+        b = MB()
+        b.ball(.088 * w, (0, y, .48), col=trousers, n=9)
+        b.tube((0, y, .48), (0, y, .16), .088 * w, .075 * w, boots, 10)
+        b.ball(.095 * w, (.045, y, .075), (1.6, .9, .8), boots, 10)
+        b.box((.27 * w, .15 * w, .035), (.045, y, .018), col=BLACK)
+        P['shin' + S] = b
+    at = {'body': (0, 0, .92), 'head': (0, 0, 1.52)}
+    for s, S in ((1, 'L'), (-1, 'R')):
+        at['arm' + S] = (0, s * .27 * w, 1.4)
+        at['fore' + S] = (0, s * .27 * w, 1.12)
+        at['leg' + S] = (0, s * .115 * w, .92)
+        at['shin' + S] = (0, s * .115 * w, .48)
+    par = {'head': 'body', 'armL': 'body', 'armR': 'body', 'foreL': 'armL', 'foreR': 'armR', 'shinL': 'legL', 'shinR': 'legR'}
+    limbs(name, {k: {'solid': v} for k, v in P.items()}, par, at, ao=.35)
+
+
+man('hero', rgb('#2f5f8a'), rgb('#24496b'), rgb('#6b5337'), rgb('#3a2a20'), hat='cap', hatc=rgb('#27425e'), scarf=rgb('#d8402c'), tool='wrench')
+man('raider', rgb('#7a4a32'), rgb('#54321f'), rgb('#4a4a42'), rgb('#2a221c'), hat='brim', hatc=rgb('#4a3020'), scarf=rgb('#b8342a'), mask=rgb('#b8342a'), tool='club')
+man('torcher', rgb('#8a7a34'), rgb('#5e5222'), rgb('#3a3630'), rgb('#2a221c'), hat='hood', hatc=rgb('#6a5d28'), mask=rgb('#2a2a2a'), tool='torch')
+man('bruiser', rgb('#54605a'), rgb('#38423e'), rgb('#4e3a2a'), rgb('#241d18'), hat='helmet', beard=rgb('#a8562a'), tool='hammer', big=1.45)
+man('chief', rgb('#8a2430'), rgb('#54121c'), rgb('#2c2c34'), rgb('#1c1a1a'), hat='brim', hatc=rgb('#1e1c22'), scarf=rgb('#e0b040'), beard=rgb('#2a2220'), tool='hammer', big=1.3)
+man('keeper', rgb('#355a48'), rgb('#24402f'), rgb('#4a4238'), rgb('#2a221c'), hat='cap', hatc=rgb('#2c4a3a'), beard=rgb('#dcd8cc'), hair=rgb('#dcd8cc'))
+man('woman', rgb('#c98a3a'), rgb('#96622a'), rgb('#5a4436'), rgb('#33261e'), scarf=rgb('#3a7a78'), apron=rgb('#e8dcc0'), hair=rgb('#7a2e1a'))
+
+
+def horse():
+    H, M, HOOF = rgb('#8a5634'), rgb('#2c1c14'), rgb('#1c1816')
+    P = {}
+    b = MB()
+    secs = [(-.95, 1.42, .1, .1), (-.85, 1.4, .3, .24), (-.45, 1.38, .34, .29), (0, 1.32, .35, .3), (.45, 1.36, .37, .28), (.75, 1.46, .3, .2), (.92, 1.5, .12, .1)]
+
+    def fn(u, v):
+        x, z, h, w = spline(secs, u)
+        a = v * 2 * math.pi
+        return V((x, max(w, .01) * math.sin(a), z - max(h, .01) * math.cos(a)))
+    b.sheet(fn, 14, 12, H)
+    b.path([(.6, 0, 1.55), (.95, 0, 1.95), (1.1, 0, 2.2)], lambda t: .24 - .11 * t, H, 10)
+    b.path([(.42, 0, 1.78), (.75, 0, 2.1), (.98, 0, 2.36)], .06, M, 6, 2.2)
+    b.box((.55, .62, .08), (-.02, 0, 1.68), col=rgb('#5e2a20'))
+    b.box((.5, .3, .1), (-.02, 0, 1.75), col=WOOD2)
+    P['body'] = b
+    b = MB()
+    b.path([(1.02, 0, 2.28), (1.25, 0, 2.18), (1.5, 0, 1.96), (1.56, 0, 1.9)], lambda t: .15 - .05 * t, H, 10)
+    for s in (-1, 1):
+        b.cone(.05, .005, .17, (1.03, s * .08, 2.45), col=H, n=6)
+        b.ball(.025, (1.22, s * .125, 2.23), col=HOOF, n=6)
+    b.box((.05, .24, .05), (1.4, 0, 2.03), (0, .7, 0), rgb('#5e2a20'))
+    P['head'] = b
+    b = MB()
+    b.path([(-.9, 0, 1.55), (-1.12, 0, 1.4), (-1.2, 0, 1.0), (-1.22, 0, .8)], lambda t: .04 + .07 * math.sin(t * 2.6), M, 7)
+    P['tail'] = b
+    at = {'body': (0, 0, 1.4), 'head': (1.02, 0, 2.28), 'tail': (-.9, 0, 1.55)}
+    par = {'head': 'body', 'tail': 'body'}
+    for x, N in ((.55, 'F'), (-.62, 'B')):
+        for s, S in ((1, 'L'), (-1, 'R')):
+            y = s * .17
+            b = MB()
+            b.tube((x, y, 1.3), (x, y, .68), .13, .07, H, 9)
+            P['leg' + N + S] = b
+            b = MB()
+            b.ball(.075, (x, y, .68), col=H, n=8)
+            b.tube((x, y, .68), (x, y, .14), .06, .045, H, 8)
+            b.cone(.085, .06, .14, (x, y, .07), col=HOOF, n=9)
+            P['shin' + N + S] = b
+            at['leg' + N + S], at['shin' + N + S] = (x, y, 1.25), (x, y, .68)
+            par['shin' + N + S] = 'leg' + N + S
+    limbs('horse', {k: {'solid': v} for k, v in P.items()}, par, at, ao=.4)
+
+
+horse()
+
+# ---------- vehicles
+X90 = Matrix.Rotation(math.pi / 2, 4, 'Y')
+
+
+def smallwheel(b, x, y, r=.36):
+    M = Matrix.Translation((x, y, r)) @ Matrix.Rotation(math.pi / 2, 4, 'X')
+    b.lathe([(r * .7, -.06), (r, -.06), (r, .04), (r * 1.1, .05), (r * 1.1, .07), (r * .7, .07), (r * .7, -.06)], M, IRON, 18, False)
+    b.cone(r * .75, r * .75, .06, (x, y, r), (math.pi / 2, 0, 0), rgb('#7a3326'), 14)
+
+
+b = MB()                                        # raiders' handcar, 3.4 m
+for i in range(9):
+    b.box((.36, 1.9, .1), (-1.52 + i * .38, 0, .72), col=WOOD if i % 2 else WOOD2)
+b.box((3.4, .14, .2), (0, -.7, .58), col=WOOD2), b.box((3.4, .14, .2), (0, .7, .58), col=WOOD2)
+for x in (-1.1, 1.1):
+    for y in (-.74, .74):
+        smallwheel(b, x, y)
+for y in (-.2, .2):
+    b.tube((-.3, y, .77), (0, y, 1.5), .05, col=IRON), b.tube((.3, y, .77), (0, y, 1.5), .05, col=IRON)
+b.tube((1.6, .7, .7), (1.6, .7, 2.6), .04, col=WOOD2)
+b.quad([(1.58, .7, 2.55), (.5, .7, 2.4), (.6, .7, 2.0), (1.58, .7, 1.9)], rgb('#a82c24'))
+b.quad([(1.58, .69, 1.9), (.6, .69, 2.0), (.5, .69, 2.4), (1.58, .69, 2.55)], rgb('#a82c24'))
+add('handcar', ao=.7, ground=0, solid=b)
+b = MB()
+b.tube((-1.0, 0, 0), (1.0, 0, 0), .05, col=IRON), b.tube((-1, -.35, 0), (-1, .35, 0), .04, col=WOOD), b.tube((1, -.35, 0), (1, .35, 0), .04, col=WOOD)
+add('pump', ao=0, solid=b)
+
+b, g = MB(), MB()                               # the chief's steam handcar, 6.5 m
+for i in range(17):
+    b.box((.37, 2.1, .12), (-3.04 + i * .38, 0, .85), col=WOOD if i % 2 else WOOD2)
+b.box((6.5, .2, .3), (0, -.75, .66), col=IRON), b.box((6.5, .2, .3), (0, .75, .66), col=IRON)
+for x in (-2.4, -.8, .8, 2.4):
+    for y in (-.78, .78):
+        smallwheel(b, x, y, .42)
+b.lathe([(.02, .9), (.62, .9), (.66, 1.0), (.66, 2.2), (.5, 2.5), (.2, 2.6), (.2, 3.1), (.3, 3.2)], Matrix.Translation((-2.2, 0, 0)), IRON, 18)
+for z in (1.1, 1.6, 2.1):
+    b.lathe([(.65, z), (.7, z + .02), (.7, z + .08), (.65, z + .1)], Matrix.Translation((-2.2, 0, 0)), BRASS, 18)
+g.box((.4, .05, .3), (-2.2, -.66, 1.35), col=rgb('#ff7a22'))
+for i in range(6):                              # armour plates with spikes
+    b.box((.85, .1, .9), (-.9 + i * .82, -1.05, 1.25), (0, 0, 0), STEEL if i % 2 else rgb('#8a2c22', .3))
+    b.cone(.08, .005, .4, (-.9 + i * .82, -1.28, 1.35), (math.pi / 2, 0, 0), STEEL, 7)
+b.lathe([(.02, 0), (.3, .02), (.34, .3), (.34, 1.3), (.27, 1.32), (.25, .4)], Matrix.Translation((1.6, 0, 1.3)) @ Matrix.Rotation(-.6, 4, 'Y') @ Matrix.Translation((0, 0, -.2)), IRON, 16)      # mortar
+b.box((.9, .9, .5), (1.6, 0, 1.15), col=WOOD2)
+b.tube((3.0, .8, .9), (3.0, .8, 4.2), .06, col=WOOD2)
+for s in (0, .02):
+    b.sheet(lambda u, v, s=s: V((2.98 - 1.7 * u, .8 + s + .1 * math.sin(u * 5), 4.1 - 1.0 * v - .15 * u)), 6, 3, rgb('#1c1a1e'))
+b.ball(.2, (2.1, .72, 3.6), (1, .3, 1), WHITE, 10)
+add('bosscar', ao=.8, ground=0, solid=b, glow=g)
+
+
+def armoured(name, gun):
+    b, g = MB(), MB()
+    GR, GR2, RU = rgb('#5b4a3c', .35), rgb('#463a31', .4), rgb('#a24a26', .2)
+    b.box((11, 2.9, .5), (0, 0, .95), col=IRON)
+    for x in (-4.2, -3, 3, 4.2):
+        smallwheel(b, x, -.8, .46), smallwheel(b, x, .8, .46)
+    for i in range(8):
+        for z, h in ((1.9, 1.35), (3.3, 1.35), (4.55, 1.0)):
+            b.box((1.36, 2.9 - (z > 4) * .5, h), (-4.8 + i * 1.37, 0, z), (0, 0, rnd.uniform(-.012, .012)), rnd.choice((GR, GR2, GR, RU)))
+    for i in range(24):
+        for z in (1.35, 2.55, 3.95):
+            b.ball(.05, (-5.4 + i * .47, -1.47, z), col=STEEL, n=5)
+    for x in (-3.6, -1.2, 1.2, 3.6):
+        b.box((.9, .12, .2), (x, -1.47, 3.3), col=BLACK)
+        g.box((.8, .13, .1), (x, -1.47, 3.3), col=rgb('#ff6a22'))
+    for x in (-5.4, 5.4):
+        b.cone(.3, .01, 1.0, (x * 1.05, 0, 1.2), (0, math.pi / 2 * (1 if x > 0 else -1), 0), STEEL, 8)
+    if gun:
+        b.cone(1.25, 1.05, 1.1, (0, 0, 5.5), col=GR2, n=12)
+        b.cone(1.05, .5, .4, (0, 0, 6.2), col=RU, n=12)
+        g.box((.05, .5, .16), (1.13, 0, 5.7), col=rgb('#ff6a22'))
+    else:
+        b.lathe([(.5, 5), (.4, 5.3), (.4, 6.6), (.6, 6.9), (.45, 6.95)], Matrix.Translation((3.4, 0, 0)), IRON, 14)
+        b.box((3, 2, 1.0), (-3.2, 0, 5.4), col=GR2)
+        for s in (-1, 1):
+            b.cone(.35, .02, 1.3, (5.6, s * .8, 2.6), (0, math.pi / 2, s * .2), WHITE, 8)
+    add(name, ao=1.2, ground=0, solid=b, glow=g)
+
+
+rnd = random.Random(5)
+armoured('ironhead', False), armoured('ironcar', True)
+b = MB()
+M = Matrix.Rotation(math.pi / 2, 4, 'Y')
+b.lathe([(.01, -.5), (.35, -.45), (.33, .4), (.22, 2.2), (.3, 2.25), (.3, 2.5), (.19, 2.5), (.17, 2)], M, IRON, 14)
+add('irongun', ao=.4, solid=b)
+
+b, g = MB(), MB()
+b.ball(.3, (0, 0, 0), col=rgb('#2a2c33', .5), n=16)
+b.cone(.09, .08, .12, (0, 0, .31), col=BRASS, n=10)
+b.path([(0, 0, .34), (.05, 0, .44), (.14, 0, .5)], .02, WOOD, 5)
+b.box((.02, .02, .02), (0, 0, 0), col=IRON)
+g.ball(.06, (.15, 0, .51), col=rgb('#ffb030'), n=6)
+add('bomb', ao=0, ground=None, solid=b, glow=g)
+b = MB()
+for i in range(3):
+    b.tube((-.25, (i - 1) * .1, (.08 if i == 1 else 0)), (.25, (i - 1) * .1, (.08 if i == 1 else 0)), .06, col=rgb('#c83424'), n=9)
+b.box((.08, .34, .2), (0, 0, .04), col=WOOD2)
+g = MB()
+g.ball(.05, (.36, 0, .14), col=rgb('#ffb030'), n=6)
+add('dynamite', ao=0, ground=None, solid=b, glow=g)
+b = MB()
+b.tube((-.35, 0, 0), (.25, 0, 0), .018, col=WOOD, n=5), b.cone(.045, .002, .14, (.3, 0, 0), (0, math.pi / 2, 0), STEEL, 5)
+for a in (0, 1.57):
+    b.box((.14, .1, .008), (-.3, 0, 0), (a, 0, 0), WHITE)
+add('bolt', ao=0, ground=None, solid=b)
+b = MB()
+b.ball(.16, (0, 0, 0), col=BLACK, n=12)
+add('ball', ao=0, ground=None, solid=b)
+done('people')

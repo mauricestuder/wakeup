@@ -1,0 +1,60 @@
+// All numbers of the game.
+export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' };
+
+// speeds in m/s, distances in m
+export const DRIVE = {
+  shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, hotDamage: 5,
+  v0: 5, v1: 14.5, load: .16, accel: .9, brake: 3.2, crawl: 2.5, slow: 85,
+  gapStart: 260, gapMax: 520, gapFail: 230, duskCrawl: 4.1,
+};
+
+// cost[i] is the price of level i + 1. pull: how many units (with engine and tender) this engine can move
+export const UNITS = {
+  engine: { name: 'Engine', hp: 160, text: ['Pulls 5 units.', 'Pulls 7 units and is faster.', 'Pulls 9 units. The plough takes most of the force out of roadblocks.'], cost: [{}, { iron: 22, gears: 5 }, { iron: 44, gears: 12, gold: 4 }], pull: [5, 7, 9], v: [0, 1, 2] },
+  tender: { name: 'Tender', hp: 100, text: ['Holds 40 coal.', 'Holds 65 coal.', 'Holds 95 coal.'], cost: [{}, { wood: 14, iron: 10 }, { wood: 20, iron: 24, gears: 6 }], coal: [40, 65, 95] },
+  sleeper: { name: 'Sleeper', hp: 100, text: ['Rest here to get healthy again.', 'You have 125 health and rest faster.', 'You have 150 health and rest much faster.'], cost: [{ wood: 8 }, { wood: 18, iron: 6 }, { wood: 28, iron: 12, gears: 6 }], health: [100, 125, 150], rest: [9, 14, 22] },
+  storage: { name: 'Storage', hp: 100, text: ['Room for 60 of everything.', 'Room for 100 of everything.', 'Room for 160 of everything.'], cost: [{ wood: 14, iron: 4 }, { wood: 24, iron: 12 }, { wood: 36, iron: 24, gears: 6 }], cap: [60, 100, 160] },
+  workshop: { name: 'Workshop', hp: 100, text: ['Make gear of level 2. Repairs cost half.', 'Make gear of level 3.', 'Wagons repair themselves slowly.'], cost: [{ wood: 12, iron: 10 }, { wood: 16, iron: 20, gears: 6 }, { iron: 34, gears: 14, gold: 4 }] },
+  cannon: { name: 'Cannon', hp: 130, text: ['Hold Use to fire at attackers and roadblocks.', 'Hits harder and loads faster.', 'Also fires by itself.'], cost: [{ iron: 18, gears: 4 }, { iron: 28, gears: 9 }, { iron: 40, gears: 16, gold: 5 }], dmg: [16, 22, 30], load: [3.4, 2.7, 2.1] },
+  lookout: { name: 'Lookout', hp: 100, text: ['You see trouble from much farther away.', 'The Dusk loses 8 % of its speed.', 'Attackers climb aboard with less health.'], cost: [{ wood: 16, gears: 3 }, { wood: 22, iron: 10, gears: 7 }, { wood: 30, gears: 12, gold: 4 }] },
+};
+export const WAGONS = ['sleeper', 'storage', 'workshop', 'cannon', 'lookout'];
+export const BASECAP = 35;
+
+export const GEAR = {
+  wrench: { name: 'Wrench', text: ['Hits for 14.', 'Hits for 22.', 'Hits for 34 and throws attackers back.'], cost: [{}, { iron: 12, gears: 3 }, { iron: 22, gears: 8, gold: 3 }], dmg: [14, 22, 34] },
+  bow: { name: 'Crossbow', text: ['Shoots at attackers that are out of reach.', 'Hits for 18, loads faster.', 'Hits for 28, loads much faster.'], cost: [{ wood: 10, gears: 4 }, { wood: 14, iron: 10, gears: 6 }, { iron: 20, gears: 10, gold: 3 }], dmg: [0, 11, 18, 28], load: [9, 1.4, 1.1, .8], from: 0 },
+  shovel: { name: 'Shovel', text: ['Each load gives 13 heat.', 'Each load gives 17 heat.', 'Each load gives 22 heat.'], cost: [{}, { wood: 8, iron: 10 }, { iron: 20, gears: 8 }] },
+  coat: { name: 'Coat', text: ['No protection.', 'You take 20 % less damage.', 'You take 40 % less damage.'], cost: [{}, { iron: 10, gears: 2 }, { iron: 24, gears: 6, gold: 2 }], armour: [1, .8, .6] },
+  boots: { name: 'Boots', text: ['Normal speed.', 'You run 15 % faster.', 'You run 30 % faster.'], cost: [{}, { wood: 10, gears: 2 }, { wood: 14, gears: 7, gold: 1 }], speed: [1, 1.15, 1.3] },
+};
+
+export const FOES = {
+  raider: { hp: 30, speed: 2.6, hit: 9, wreck: 6, every: 1.3, size: 1 },
+  torcher: { hp: 24, speed: 3, hit: 7, wreck: 3, every: 1.5, size: 1, fire: 3.2 },
+  bruiser: { hp: 85, speed: 1.7, hit: 20, wreck: 13, every: 2, size: 1.16 },
+};
+export const BOSS = {
+  chief: { name: 'The Raider Chief', hp: 130, back: 22, cannon: .8, every: 2.9, fuse: 3.4 },
+  iron: { name: 'Ironhead', hp: 230, back: 24, cannon: .8, every: 2.5, fuse: 3.2 },
+};
+
+export const WORLDS = [
+  { id: 'hills', name: 'Green Hills', legs: 6, dusk: 10.2, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
+  { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.9, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
+];
+export const NAMES = {
+  hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],
+  canyon: ['Dry Creek', 'Redwater', 'Vulture Point', 'Last Chance', 'Nine Cactus', 'Coppertown', 'Sundown', 'Rattle Gulch', 'Bonefield', 'High Noon'],
+};
+// what a track is like. loot, coal: how much lies at the station. foes: size of the raids. len: length of the leg
+export const TRACKS = {
+  main: { name: 'Main line', text: 'A bit of everything.', loot: 1, coal: 1, foes: 1, len: 1 },
+  quiet: { name: 'Quiet line', text: 'Few raiders, but not much to find.', loot: .7, coal: .9, foes: .45, len: 1 },
+  mine: { name: 'Mine line', text: 'Lots of coal and iron.', loot: 1, coal: 1.7, foes: 1.1, len: 1.05, more: 'iron' },
+  forest: { name: 'Timber line', text: 'Lots of wood, little coal.', loot: 1.1, coal: .75, foes: .9, len: 1, more: 'wood' },
+  raider: { name: 'Raider land', text: 'Big raids. Big loot, with gold.', loot: 1.6, coal: 1, foes: 1.7, len: 1, gold: 1 },
+  short: { name: 'Shortcut', text: 'Short, with more roadblocks.', loot: .85, coal: .8, foes: .9, len: .7, blocks: 1 },
+};
+export const SAFE_BRIDGE = 9;
+export const HEALTH = 100;
