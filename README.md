@@ -308,6 +308,8 @@ Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/rou
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
 The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an arrow. It is the first ride of a new game (with Skip) and a practice ride from the title that saves nothing. `node train/test/tutorial.cjs phone` (or `wide`) plays it by following only the arrow. The round pixel frames in `frames.css` come from `python train/art/frames.py`.
 
+Only what is in the picture is drawn (`js/view.js`): the land is built in chunks of 48 m, and every thing in them is checked against the camera with a 6 m edge, together with its shadow. `node train/test/view.cjs 1280 720` draws random moments with and without this and compares every pixel.
+
 Tests: `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
 key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
 `node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.
