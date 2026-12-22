@@ -90,10 +90,12 @@ export function mat(name, opt = {}) {
       #endif
       vP=(modelMatrix*gp).xyz; vO=${L.world ? 'vP' : `position+${opt.move ? '0.' : 'ip*.37'}`}; vQ=${L.world ? 'mat3(modelMatrix)*vG' : 'normal'}; vG=mat3(modelMatrix)*vG;`);
     s.fragmentShader = `uniform float uT,uNear,uDens,uCaust,uGlow,uHit; uniform sampler2D uN; uniform vec3 uCam; varying vec3 vP,vO,vG,vQ; ${WATER}
+      // edges of triangles can give values a little outside the normal range. Without these guards one bad pixel becomes a black box in the glow
+      vec3 safeN(vec3 v,vec3 o){ float l=dot(v,v); return l>1e-8?v/sqrt(l):o; } bool badV(vec3 v){ return any(isnan(v))||any(isinf(v)); }
       float hN=0.; vec3 tri(vec3 p,vec3 n){ vec3 b=pow(abs(n)+.001,vec3(4.)); b/=b.x+b.y+b.z; return texture2D(uN,p.zy).rgb*b.x+texture2D(uN,p.xz).rgb*b.y+texture2D(uN,p.xy).rgb*b.z; }
       ` + s.fragmentShader
       .replace('#include <color_fragment>', L.black ? `diffuseColor.rgb=vec3(0.);` : `
-        diffuseColor.rgb*=vColor.rgb; vec3 gN=normalize(vQ);
+        diffuseColor.rgb*=max(vColor.rgb,0.); vec3 gN=safeN(vQ,vec3(0.,1.,0.));
         vec3 n1=tri(vO*${f(L.sc)},gN), n2=tri(vO*${f((L.sc ?? 1) * 4.3)}+.37,gN);
         hN=(n1.r-.5)*1.5+(n2.r-.5)*.6+(n2.g-.5)*.22;
         diffuseColor.rgb*=1.+${f(L.vary)}*((n1.r-.5)*2.+(n2.r-.5)*1.+(n2.g-.5)*.5);
@@ -102,18 +104,19 @@ export function mat(name, opt = {}) {
       .replace('#include <normal_fragment_maps>', L.bump ? `
         { vec3 sx=dFdx(vViewPosition), sy=dFdy(vViewPosition); vec3 r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1);
           vec2 dh=vec2(dFdx(hN),dFdy(hN))*${f(L.bump)}*.55; float lim=length(dh)/ (length(sx)+length(sy)+1e-5); dh*=1./(1.+lim*.35);
-          normal=normalize(abs(det)*normal+sign(det)*(dh.x*r1+dh.y*r2)*(gl_FrontFacing?1.:-1.)*1.0); }` : '')
+          vec3 nn=abs(det)*normal+sign(det)*(dh.x*r1+dh.y*r2)*(gl_FrontFacing?1.:-1.); float nl=length(nn); if(nl>1e-12&&!badV(nn)) normal=nn/nl; }` : '')
       .replace('#include <emissivemap_fragment>', `
-        float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+        float fr=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);
         ${L.rim ? `totalEmissiveRadiance+=water(vP.y+26.)*fr*${f(L.rim)}*(.35+diffuseColor.rgb);` : ''}
-        ${L.glow ? `totalEmissiveRadiance+=vColor.rgb*uGlow*(.85+.15*sin(uT*1.7+vP.x*.8+vP.y));` : ''}
+        ${L.glow ? `totalEmissiveRadiance+=max(vColor.rgb,0.)*uGlow*(.85+.15*sin(uT*1.7+vP.x*.8+vP.y));` : ''}
         ${L.caust ? `{ vec2 q=vP.xz*.055+vP.y*.02; float c1=texture2D(uN,q+vec2(uT*.012,uT*.008)).b, c2=texture2D(uN,q*1.27-vec2(uT*.01,-uT*.013)).b;
-          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,1.,.95)*min(c1,c2)*1.3*uCaust*exp(vP.y*.022)*smoothstep(.05,.7,normalize(vG).y)*${f(L.caust)}; }` : ''}
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,1.,.95)*min(c1,c2)*1.3*uCaust*exp(vP.y*.022)*smoothstep(.05,.7,safeN(vG,vec3(0.,1.,0.)).y)*${f(L.caust)}; }` : ''}
         totalEmissiveRadiance+=uHit*vec3(.5,.9,1.)*(.3+fr);`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         ${L.alpha ? `gl_FragColor.a=clamp(${f(L.alpha)}*(.45+fr*1.2),0.,1.);` : ''}
         { float d=max(0.,distance(vP,uCam)-uNear); float fg=1.-exp(-pow(d*uDens,1.15));
-          gl_FragColor.rgb*=exp(-d*uDens*vec3(.9,.25,.12)); gl_FragColor.rgb=mix(gl_FragColor.rgb,water(vP.y+d*.08),fg); }`)
+          gl_FragColor.rgb*=exp(-d*uDens*vec3(.9,.25,.12)); gl_FragColor.rgb=mix(gl_FragColor.rgb,water(vP.y+d*.08),fg);
+          if(badV(gl_FragColor.rgb)) gl_FragColor.rgb=water(vP.y); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,40.); }`)
       .replace('#include <fog_fragment>', '');
   };
   m.customProgramCacheKey = () => name + (opt.move || '') ;
@@ -182,7 +185,7 @@ export function makeBeam(color = '#ffeccc') {
   const m = new THREE.ShaderMaterial({ ...NOFOG, transparent: true, depthWrite: false, side: 2, blending: THREE.AdditiveBlending, uniforms: { ...U, uCol: { value: new THREE.Color(color) }, uK: { value: 1 } },
     vertexShader: `varying float vL; varying vec3 vN,vV,vP; void main(){ vL=position.x; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec4 v=viewMatrix*w; vV=-v.xyz; vN=normalMatrix*normalize(vec3(-.3,position.y,position.z)+1e-4); gl_Position=projectionMatrix*v; }`,
     fragmentShader: `uniform vec3 uCol; uniform float uK,uT; uniform sampler2D uN; varying float vL; varying vec3 vN,vV,vP;
-      void main(){ float f=abs(dot(normalize(vN),normalize(vV))); float e=pow(f,2.6)*pow(1.-vL,1.9)*smoothstep(0.,.03,vL); float n=texture2D(uN,vP.xy*.03+uT*.01).r;
+      void main(){ float f=min(1.,abs(dot(vN,vV))/max(1e-5,length(vN)*length(vV))); float e=pow(f,2.6)*pow(clamp(1.-vL,0.,1.),1.9)*smoothstep(0.,.03,vL); float n=texture2D(uN,vP.xy*.03+uT*.01).r;
       gl_FragColor=vec4(uCol*e*uK*(.35+1.1*n)*.30,1.); }` });
   const b = new THREE.Mesh(g, m); b.renderOrder = 7; b.frustumCulled = false; return b;
 }

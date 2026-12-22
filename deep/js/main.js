@@ -39,7 +39,7 @@ function setup() {
   makeNoise(); sea = makeSea(scene); G.puffs = makePuffs(scene, quality ? 520 : 260);
   if (quality > 0) {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality > 1 ? 4 : 2 });
-    comp = new EffectComposer(R, rt); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .6, .82); comp.addPass(bloom); comp.addPass(new OutputPass());
+    comp = new EffectComposer(R, rt); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .5, .6, .82); const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.);'); comp.addPass(bloom); comp.addPass(new OutputPass());
   }
 }
 function render() { R.info.reset(); comp ? comp.render() : R.render(scene, cam); }
