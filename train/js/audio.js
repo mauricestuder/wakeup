@@ -1,6 +1,6 @@
 // All sounds and the music are made in code with WebAudio.
 import { clamp } from './noise.js';
-let ctx, master, music, nbuf, wind, windF, rumble, rumbleF, crackle, hiss, verb, dusk, duskG, muted = false;
+let ctx, master, music, nbuf, soft, wind, windF, rumble, rumbleF, crackle, hiss, verb, dusk, duskG, muted = false;
 try { muted = localStorage.getItem('lasttrain_mute') === '1'; } catch { /* private mode */ }
 export const isMuted = () => muted;
 export function toggleMute() { muted = !muted; try { localStorage.setItem('lasttrain_mute', muted ? '1' : '0'); } catch { /* */ } if (master) master.gain.setTargetAtTime(muted ? 0 : .6, ctx.currentTime, .05); return muted; }
@@ -13,8 +13,10 @@ export function initAudio() {
   nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   verb = ctx.createConvolver(); const L = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, L, ctx.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3) * .5; } verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = .8; verb.connect(vg).connect(master);
   music = ctx.createGain(); music.gain.value = .55; music.connect(master); music.connect(verb);
-  const loop = (freq, q, type) => { const s = ctx.createBufferSource(); s.buffer = nbuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(0, Math.random()); return [f, g]; };
-  [windF, wind] = loop(500, .5, 'bandpass'); [rumbleF, rumble] = loop(110, .7, 'lowpass'); [, crackle] = loop(1400, 1.5, 'bandpass'); [, hiss] = loop(4200, .4, 'highpass');
+  // soft noise for the wind: ten seconds without any sharp part, and the end fades into the beginning
+  { const R = ctx.sampleRate, n = R * 10 | 0, x = R * 1.5 | 0, raw = new Float32Array(n + x); let a = 0, b = 0; for (let i = 0; i < n + x; i++) { a += (Math.random() * 2 - 1 - a) * .04; b += (a - b) * .15; raw[i] = b * 4; } soft = ctx.createBuffer(1, n, R); const q = soft.getChannelData(0); for (let i = 0; i < n; i++) { const k = i < x ? i / x : 1; q[i] = raw[i] * Math.sqrt(k) + (i < x ? raw[n + i] * Math.sqrt(1 - k) : 0); } }
+  const loop = (freq, q, type, buf = nbuf) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(0, Math.random()); return [f, g]; };
+  [windF, wind] = loop(300, .3, 'lowpass', soft); [rumbleF, rumble] = loop(110, .7, 'lowpass'); [, crackle] = loop(1400, 1.5, 'bandpass'); [, hiss] = loop(4200, .4, 'highpass');
   dusk = [38, 40.3, 57].map((f) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; return o; }); const lf = ctx.createBiquadFilter(); lf.frequency.value = 160; duskG = ctx.createGain(); duskG.gain.value = 0; dusk.forEach((o) => { o.connect(lf); o.start(); }); lf.connect(duskG).connect(master);
 }
 function tone(f, dur, { type = 'sine', vol = .15, to = 0, at = 0, a = .01, out = master, wet = 0 } = {}) { if (!ctx) return; const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(out); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(verb); } o.start(t); o.stop(t + dur + .05); }
@@ -40,7 +42,8 @@ const SONG = { hills: { bpm: 96, c: [[48, 55, 64], [45, 52, 60], [53, 57, 65], [
 let next = 0, beat = 0, puff = 0, side = 0, mel = 2;
 export function audioFrame(dt, o) {     // o: v, fire, inside, tunnel, dusk 0..1, fight, world, playing
   if (!ctx) return; const t = ctx.currentTime, on = o.playing ? 1 : .35, v = clamp(o.v / 17);
-  wind.gain.setTargetAtTime(on * (.02 + v * .1) * (o.inside ? .4 : 1), t, .3); windF.frequency.setTargetAtTime(350 + v * 500, t, .4); rumble.gain.setTargetAtTime(on * v * (o.tunnel ? .6 : .34), t, .2); rumbleF.frequency.setTargetAtTime(70 + v * 90, t, .2); crackle.gain.setTargetAtTime(on * o.cab * .03, t, .2); hiss.gain.setTargetAtTime(on * (o.vent ? .12 : 0), t, .08); duskG.gain.setTargetAtTime(on * o.dusk * .3, t, .6);
+  const gust = .6 + .25 * Math.sin(t * .43) + .15 * Math.sin(t * 1.07 + 1);      // comes and goes slowly. Almost nothing inside, most on a roof
+  wind.gain.setTargetAtTime(on * (.05 + v * .12) * gust * (o.inside || o.tunnel ? .15 : o.roof ? 1 : .6), t, .8); windF.frequency.setTargetAtTime(260 + v * 160 + gust * 130, t, .8); rumble.gain.setTargetAtTime(on * v * (o.tunnel ? .42 : .2), t, .2); rumbleF.frequency.setTargetAtTime(70 + v * 90, t, .2); crackle.gain.setTargetAtTime(on * o.cab * .03, t, .2); hiss.gain.setTargetAtTime(on * (o.vent ? .12 : 0), t, .08); duskG.gain.setTargetAtTime(on * o.dusk * .3, t, .6);
   // the engine puffs with the wheels, the wheels click on the rails
   puff += o.v * dt; if (puff > 2.45) { puff = 0; side ^= 1; const n = on * (o.inside ? .55 : 1); noise(.16, { f: side ? 430 : 520, to: 190, vol: (.05 + .07 * o.fire) * n, q: .7 }); if (o.v > 5) { noise(.03, { f: 1300, vol: .05 * n, q: 4, at: .05 }); noise(.03, { f: 1100, vol: .045 * n, q: 4, at: .12 }); } }
   if (t > next) {
