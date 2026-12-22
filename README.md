@@ -294,6 +294,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. The smooth look is
   still there: Pause, Look, or `?look=smooth`. Font: Jersey 15 (`fonts/`, Open Font License).
+- **Title picture:** `art/title.png` (416 × 234 pixels, made by the user with ChatGPT) and `art/title-mask.png`, which says what moves:
+  smoke, steam, fire, storm and lightning. `js/title.js` draws it and fits it to wide and tall screens.
 - Progress is saved in the browser (`lasttrain_v1`). `?q=0`, `1` or `2` sets the graphics quality.
 
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
