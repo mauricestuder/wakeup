@@ -22,6 +22,14 @@ export function pose(r, how, dt, o = {}) {
   const f = o.face || 1, yaw = how === 'climb' ? Math.PI / 2 : f > 0 ? -.38 : Math.PI + .38; r.o.rotation.order = 'YXZ'; r.o.rotation.y = damp(r.o.rotation.y, yaw, 16, dt); r.o.rotation.z = r.tl;
   if (r.m.emissive) { r.flash = Math.max(0, (r.flash || 0) - dt * 5); r.m.emissive.setRGB(r.flash * .9, r.flash * .25, r.flash * .15); }
 }
+// wolves
+export function beast(r, how, dt, o = {}) {
+  const b = r.b, f = o.face || 1; r.t = (r.t || 0) + dt; r.swing = Math.max(0, (r.swing || 0) - dt / .3); if (how === 'run') gallop(r, dt, (o.speed || 5) * 1.7);
+  else { const a = how === 'air' ? .9 : how === 'down' ? .4 : 0, k = how === 'air' ? 18 : 10; for (const q of ['FL', 'FR', 'BL', 'BR']) { b['leg' + q].rotation.z = damp(b['leg' + q].rotation.z, q[0] === 'F' ? a : -a, k, dt); b['shin' + q].rotation.z = damp(b['shin' + q].rotation.z, o.low ? -.3 : 0, k, dt); } b.body.rotation.z = damp(b.body.rotation.z, o.low ? -.12 : 0, k, dt); b.body.position.y = damp(b.body.position.y, r.rest[0].y - (o.low ? .12 : 0), k, dt); b.head.rotation.z = damp(b.head.rotation.z, o.low ? -.25 : Math.sin(r.t * 2 + r.ph) * .06, k, dt); b.tail.rotation.z = Math.sin(r.t * 5 + r.ph) * .12; }
+  if (r.swing > 0) { b.head.rotation.z = Math.sin(r.swing * 3.1) * .7; b.body.rotation.z = Math.sin(r.swing * 3.1) * .3; }
+  r.o.rotation.order = 'YXZ'; r.o.rotation.y = damp(r.o.rotation.y, f > 0 ? -.25 : Math.PI + .25, 16, dt); r.o.rotation.x = damp(r.o.rotation.x, how === 'down' ? 1.5 : 0, 9, dt);
+  if (r.m.emissive) { r.flash = Math.max(0, (r.flash || 0) - dt * 5); r.m.emissive.setRGB(r.flash * .9, r.flash * .25, r.flash * .15); }
+}
 export function gallop(r, dt, v = 14) {
   r.ph += dt * (6 + v * .42); const p = r.ph, b = r.b;
   for (const [n, o] of [['FL', 0], ['FR', .6], ['BL', 2.7], ['BR', 3.3]]) { b['leg' + n].rotation.z = Math.sin(p + o) * .85; b['shin' + n].rotation.z = -Math.max(0, Math.cos(p + o)) * 1.4; }

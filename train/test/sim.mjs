@@ -2,7 +2,7 @@
 // node train/test/sim.mjs
 import { drive, shovel } from '../js/sim.js';
 import { makeLeg, choices, open, LOOT } from '../js/route.js';
-import { WORLDS, UNITS, WAGONS, DRIVE } from '../js/data.js';
+import { WORLDS, UNITS, WAGONS, DRIVE, COLD } from '../js/data.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const { S, reset, stat, give, canPay, pay, nextCost, gearCost, gearNeeds, has, lvl, unit, checkpoint, lose, maxHp } = await import('../js/state.js');
 const { rng } = await import('../js/noise.js');
@@ -24,6 +24,7 @@ function leg(P, r) {
       if (e.t === 'hooks' && r() < P.loot * .6) give({ coal: 3 });
     }
     const boss = L.boss && bossHp > 0 && d.D > len - 420; if (boss) { len += d.v * dt; bossHp -= dt * P.fight; if (r() < .004) S.hp -= 12; }
+    if (w.cold) { S.warm -= dt * COLD.coat[S.gear.coat - 1] * (crawl ? 2.4 : boss ? 2.6 : busy > 0 ? 2.2 : .4); if (S.warm < 40 - P.look * 3) { busy = Math.max(busy, 0) + 5; S.warm = 100; S.warmed = (S.warmed || 0) + 1; } if (S.warm < 0) { S.warm = 0; S.hp -= COLD.hurt * dt; } }
     if (look < 0) { look = P.look; stoke = d.fire < P.low; }
     if (busy < 0 && stoke) { if (d.fire > P.high - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel); busy = .75; S.stats.coal++; } else { dry += dt; } }
     // repairs in quiet moments, slower without wood
@@ -48,7 +49,7 @@ for (const [name, P] of Object.entries(KINDS)) for (const hard of [false, true])
   let fin = 0, T = 0, falls = 0, dry = 0, legs = 0, full = {}, mins = [], why = {}; const N = 60;
   for (let g = 0; g < N; g++) {
     reset(hard); S.seed = 1000 + g; const r = rng(g + 1); let tries = 0;
-    while (S.world < WORLDS.length && tries < 60) {
+    while (S.world < WORLDS.length && tries < 30 * WORLDS.length) {
       const c = choices(S.seed, S.world, S.leg); S.track = c[(r() * c.length) | 0]; checkpoint(); const o = leg(P, r); T += o.t; legs++; tries++; dry += o.dry || 0; mins.push(o.min);
       if (o.fail) { falls++; why[o.fail] = (why[o.fail] || 0) + 1; lose(); if (hard) S.coal = Math.max(S.coal, 12); continue; }
       S.again = 0; S.leg++; if (S.leg >= WORLDS[S.world].legs) { S.leg = 0; S.world++; S.coal = Math.max(S.coal, 24); } shop();

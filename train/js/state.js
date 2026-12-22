@@ -4,13 +4,15 @@ const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
   hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
-  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
+  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
   stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
 export const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 export const S = fresh();
-export function restore() { const d = load(KEY, null); if (!d || !Array.isArray(d.train)) return false; const f = fresh(); Object.assign(S, f, d, { gear: { ...f.gear, ...d.gear }, mats: { ...f.mats, ...d.mats }, stats: { ...f.stats, ...d.stats } }); S.world = Math.min(S.world, WORLDS.length); return true; }
+export function restore() { const d = load(KEY, null); if (!d || !Array.isArray(d.train)) return false; const f = fresh(); Object.assign(S, f, d, { gear: { ...f.gear, ...d.gear }, mats: { ...f.mats, ...d.mats }, stats: { ...f.stats, ...d.stats } }); S.world = Math.min(S.world, WORLDS.length);
+  const p = d.parts || 2; if (S.world === p && p < WORLDS.length) Object.assign(S, { leg: 0, at: 'stop', track: 'main', D: 0, push: 0, done: {}, got: {}, bossDead: false, haven: false, gap: Math.max(S.gap, DRIVE.gapStart) });     // a new world has opened since: from the side lines straight to it
+  S.parts = WORLDS.length; return true; }
 export const save = () => store(KEY, S);
 export function reset(hard) { for (const k in S) delete S[k]; Object.assign(S, fresh(), { hard: !!hard }); save(); }
 
@@ -22,7 +24,7 @@ export const stat = {
   pull: () => UNITS.engine.pull[has('engine').lv - 1], coal: () => UNITS.tender.coal[(has('tender')?.lv || 1) - 1],
   cap: () => { const u = has('storage'); return u ? UNITS.storage.cap[u.lv - 1] : BASECAP; }, health: () => { const u = has('sleeper'); return u ? UNITS.sleeper.health[u.lv - 1] : HEALTH; },
   run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1], hit: () => GEAR.wrench.dmg[S.gear.wrench - 1], armour: () => GEAR.coat.armour[S.gear.coat - 1],
-  dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - .06 * Math.min(4, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
+  dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - .06 * Math.min(7, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
 };
 export const canPay = (c) => Object.entries(c).every(([k, n]) => (S.mats[k] || 0) >= n);
 export const pay = (c) => { for (const k in c) { S.mats[k] -= c[k]; } for (const k in c) S.fresh[k] = Math.min(S.fresh[k] || 0, S.mats[k]); };
@@ -36,11 +38,11 @@ export const gearNeeds = (k) => { const next = S.gear[k] + 1; return next <= 1 ?
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
 export function loseCargo() { for (const k in S.fresh) S.mats[k] = Math.max(0, S.mats[k] - S.fresh[k]); S.fresh = {}; }
-export function restartLeg() { S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, Math.min(stat.coal(), 26 + 5 * S.again)); S.hp = stat.health(); for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
+export function restartLeg() { S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, Math.min(stat.coal(), 26 + 5 * S.again)); S.hp = stat.health(); S.warm = 100; for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
 // returns 'station' (back to the last station), 'wagon' (the last wagon is gone) or 'haven' (nothing left, back to the start of this world)
 export function lose() {
   S.stats.falls++; if (!S.hard) S.again++;                       // on Calm the Dusk gets a little slower every time you fail a leg
   if (!S.hard) { loseCargo(); restartLeg(); return { how: 'station' }; }
-  if (S.train.length > 2) { const u = S.train.pop(); S.stats.wagons++; S.hp = stat.health(); S.gap = Math.max(S.gap, DRIVE.gapFail); S.fire = Math.max(S.fire, 60); for (const q of S.train) q.fire = 0; const e = has('engine'); e.hp = Math.max(e.hp, maxHp(e) * .4); for (const k in S.mats) S.mats[k] = Math.min(S.mats[k], stat.cap()); return { how: 'wagon', unit: u }; }
+  if (S.train.length > 2) { const u = S.train.pop(); S.stats.wagons++; S.hp = stat.health(); S.warm = 100; S.gap = Math.max(S.gap, DRIVE.gapFail); S.fire = Math.max(S.fire, 60); for (const q of S.train) q.fire = 0; const e = has('engine'); e.hp = Math.max(e.hp, maxHp(e) * .4); for (const k in S.mats) S.mats[k] = Math.min(S.mats[k], stat.cap()); return { how: 'wagon', unit: u }; }
   loseCargo(); S.leg = 0; S.side = 0; S.track = 'main'; { const k = ['tender', 'sleeper'].find((q) => !has(q)); if (k) S.train.push(unit(k)); } S.coalAt = 24; restartLeg(); return { how: 'haven' };
 }

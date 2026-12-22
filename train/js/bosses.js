@@ -1,4 +1,4 @@
-// The bosses. Both throw bombs that you can hit back; a cannon helps.
+// The bosses. All throw bombs that you can hit back; a cannon helps.
 import * as THREE from 'three';
 import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
@@ -40,4 +40,20 @@ export class Iron extends Boss {
   }
   free() { this.o.removeFromParent(); }
 }
-export const makeBoss = (G, id) => (id === 'iron' ? new Iron(G) : new Chief(G));
+export class Plough extends Boss {     // throws snow on you and on the fire, and bombs in between
+  constructor(G) { super(G, 'plough'); this.z = -6; this.o.add(made('snowbreaker')); this.rotor = made('blades'); this.rotor.position.set(6.1, 2.7, 0); this.pipe = made('snowpipe'); this.pipe.position.set(3.2, 4.1, .2); this.pipe.rotation.order = 'YXZ'; this.o.add(this.rotor, this.pipe); this.w = 16; this.h = 6; this.n = 0; this.x = G.train.tail - 50; this.o.scale.setScalar(1.24); }
+  mark() { return { x: this.x + 4, y: 6.4, z: this.z + .6, boss: true }; }
+  step(dt) {
+    this.t += dt; const G = this.G, T = G.train; if (!this.alive) this.dying(dt, this.z + 1.6); else {
+      const mid = T.tail / 2 + 1; this.sx = mid + Math.sin(this.t * .3) * 10; this.x += clamp((this.sx - this.x) * .7, -5, 12) * dt; this.cd -= dt; const p = this.hp / this.max;
+      if (this.cd < 0 && this.t > 5) {
+        this.cd = this.K.every * (p < .4 ? .8 : 1) * (S.hard ? .9 : 1); this.n++; const snow = this.n % 2, x = this.x + 4, z = this.z + 2, q = p < .5 ? 2 : 1; this.kick = 1;
+        if (snow) for (let i = 0; i < q; i++) G.life.bomb(x, 7.4, z, this.n % 6 === 5 && !i ? -4 : this.spot(i ? 9 : 1.6), this, 'snow'); else for (let i = 0; i < (p < .3 ? 2 : 1); i++) G.life.bomb(x, 7.4, z, this.spot(i ? 7 : 2.4), this, 'bomb', this.K.fuse); G.fx.snow(x, 7.3, z, snow ? 12 : 4); sfx.mortar(); if (snow) sfx.puff();
+      }
+      if ((p < .7 && this.calls < 1) || (p < .38 && this.calls < 2)) { this.calls++; G.life.raid(this.calls > 1 ? { foes: ['trapper', 'raider'], by: 'sled' } : { foes: ['wolf', 'wolf'], by: 'wolves' }); } }
+    this.kick = Math.max(0, (this.kick || 0) - dt * 2); this.pipe.rotation.y = damp(this.pipe.rotation.y, -Math.PI / 2 + clamp((G.player.x - this.x - 3.2) * .05, -.7, .7), 4, dt); this.pipe.scale.setScalar(1 + this.kick * .15); this.rotor.rotation.x += dt * (this.alive ? 9 : 3);
+    if (Math.random() < dt * 45) G.fx.snow(this.x + 8, 1 + Math.random() * 5, this.z + 1.2, 1, { vx: 3 + Math.random() * 3, vy: 3 + Math.random() * 4 }); if (Math.random() < dt * 14) G.fx.smoke(this.x - 3, 9.3, this.z, .85, { s: 1 }); this.o.position.set(this.x, Math.sin(this.t * 11) * .02, this.z);
+  }
+  free() { this.o.removeFromParent(); }
+}
+export const makeBoss = (G, id) => new { chief: Chief, iron: Iron, plough: Plough }[id](G);

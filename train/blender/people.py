@@ -263,4 +263,104 @@ add('bolt', ao=0, ground=None, solid=b)
 b = MB()
 b.ball(.16, (0, 0, 0), col=BLACK, n=12)
 add('ball', ao=0, ground=None, solid=b)
+# ---------- the White North
+man('trapper', rgb('#6f7f92'), rgb('#e6dcc8'), rgb('#4a4650'), rgb('#2c2622'), hat='hood', hatc=rgb('#e6dcc8'), mask=rgb('#8a2f3a'), tool='club', big=1.15)
+man('brother', rgb('#8a4a32'), rgb('#e6dcc8'), rgb('#3e4654'), rgb('#33261e'), hat='hood', hatc=rgb('#e6dcc8'), scarf=rgb('#3a7a78'), beard=rgb('#7a2e1a'))
+
+
+def wolf():
+    F, F2, D = rgb('#7f8ea6'), rgb('#dfe8f2'), rgb('#3a4358')
+    P = {}
+    b = MB()
+    secs = [(-.62, .8, .06, .05), (-.52, .8, .19, .15), (-.2, .78, .21, .16), (.15, .8, .27, .19), (.42, .86, .27, .19), (.62, .95, .14, .11)]
+
+    def fn(u, v):
+        x, z, h, w = spline(secs, u)
+        a = v * 2 * math.pi
+        return V((x, max(w, .01) * math.sin(a), z - max(h, .01) * math.cos(a)))
+    b.sheet(fn, 12, 12, lambda u, v, p: mix(F2, F, (p.z - .62) * 5) if p.z < .85 else mix(F, D, (p.z - .88) * 5))
+    for k in range(6):
+        b.cone(.08, .005, .24, (.42 - k * .1, 0, 1.1 - k * .02), (0, -.7, 0), D, 5)
+    P['body'] = b
+    b = MB()
+    b.path([(.5, 0, .95), (.72, 0, 1.1), (.8, 0, 1.12)], lambda t: .19 - .04 * t, F, 10)
+    b.ball(.17, (.82, 0, 1.13), (1.05, .95, .95), F, 12), b.path([(.88, 0, 1.1), (1.05, 0, 1.05), (1.16, 0, 1.04)], lambda t: .1 - .035 * t, F2, 8)
+    b.ball(.035, (1.2, 0, 1.06), col=rgb('#14161c'), n=6), b.box((.2, .1, .025), (1.05, 0, .97), (0, .18, 0), rgb('#5a1c22'))
+    for s in (-1, 1):
+        b.cone(.065, .005, .2, (.76, s * .1, 1.33), (s * -.15, -.1, 0), D, 5), b.ball(.03, (.95, s * .105, 1.17), col=rgb('#ffe060'), n=6)
+        for q in range(2):
+            b.cone(.014, .002, .06, (1.1 - q * .07, s * .035, .99), (math.pi, 0, 0), F2, 4)
+    P['head'] = b
+    b = MB()
+    b.path([(-.56, 0, .85), (-.8, 0, .82), (-1.02, 0, .68), (-1.16, 0, .6)], lambda t: .05 + .09 * math.sin(t * 2.7), lambda t, p: mix(F, F2, t * t), 8)
+    P['tail'] = b
+    at = {'body': (0, 0, .82), 'head': (.52, 0, .98), 'tail': (-.56, 0, .85)}
+    par = {'head': 'body', 'tail': 'body'}
+    for x, N in ((.4, 'F'), (-.42, 'B')):
+        for s, S in ((1, 'L'), (-1, 'R')):
+            y = s * .12
+            b = MB()
+            b.tube((x, y, .75), (x, y, .38), .1, .055, F, 8)
+            P['leg' + N + S] = b
+            b = MB()
+            b.tube((x, y, .4), (x, y, .06), .05, .035, F2, 7), b.ball(.055, (x + .03, y, .04), (1.4, 1, .75), F2, 7)
+            P['shin' + N + S] = b
+            at['leg' + N + S], at['shin' + N + S] = (x, y, .72), (x, y, .38)
+            par['shin' + N + S] = 'leg' + N + S
+    limbs('wolf', {k: {'solid': v} for k, v in P.items()}, par, at, ao=.25)
+
+
+wolf()
+b, g = MB(), MB()                               # snow sled with a motor and a track, 2.9 m
+RED2, DARK = rgb('#a8323a', .25), rgb('#23262e', .3)
+b.lathe([(.02, 0), (.3, .06), (.36, .4), (.34, .9), (.2, 1.2), (.03, 1.3)], Matrix.Translation((.15, 0, .62)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Diagonal((1, 1.15, 1, 1)), RED2, 12)
+b.box((1.5, .42, .2), (-.65, 0, .86), col=DARK), b.box((1.9, .5, .34), (-.5, 0, .4), col=IRON)
+for k in range(13):
+    b.box((.08, .54, .07), (-1.4 + k * .15, 0, .2), col=DARK)
+for x in (-1.4, .4):
+    b.cone(.22, .22, .52, (x, 0, .4), (math.pi / 2, 0, 0), DARK, 12)
+for s in (-1, 1):
+    b.path([(.2, s * .5, .1), (1.2, s * .5, .08), (1.6, s * .5, .22), (1.75, s * .5, .48)], .05, STEEL, 6, 1.6)
+    b.tube((1.0, s * .5, .12), (.8, s * .2, .6), .04, col=IRON, n=6), b.tube((.35, 0, 1.05), (.2, s * .42, 1.28), .03, col=IRON, n=6), g.ball(.07, (1.42, s * .13, .72), col=rgb('#ffe9a0'), n=7)
+b.quad([(.75, -.26, .95), (.75, .26, .95), (.45, .22, 1.35), (.45, -.22, 1.35)], rgb('#9fc8e0', .4)), b.quad([(.45, -.22, 1.35), (.45, .22, 1.35), (.75, .26, .95), (.75, -.26, .95)], rgb('#9fc8e0', .4))
+b.tube((-1.3, .2, .6), (-1.7, .2, .75), .06, col=IRON, n=7), b.box((.4, .5, .3), (-1.3, 0, 1.05), col=WOOD2)
+add('sled', ao=.5, ground=0, solid=b, glow=g)
+
+b, g = MB(), MB()                               # the Snowbreaker: a rotary snow plough, 17 m
+BL, BL2, HULL = rgb('#3f5a78', .35), rgb('#2c4058', .4), rgb('#6a7f98', .3)
+b.box((16.5, 2.8, .5), (-.6, 0, .95), col=IRON)
+for x in (-7.6, -6.3, -2.6, -1.3, 2.4, 3.7, 5.0):
+    smallwheel(b, x, -.8, .48), smallwheel(b, x, .8, .48)
+for i in range(8):
+    for z, h in ((1.85, 1.3), (3.2, 1.35)):
+        b.box((1.24, 2.8, h), (1.6 + i * .0 - 9.6 + i * 1.26, 0, z), (0, 0, rnd.uniform(-.01, .01)), rnd.choice((BL, BL2, BL, HULL)))
+b.box((10.4, 3.1, .22), (-3.6, 0, 4.0), col=BL2), b.box((4.2, 2.6, 1.5), (-6.2, 0, 4.8), col=BL), b.box((4.6, 3.0, .2), (-6.2, 0, 5.62), col=BL2)
+for x in (-7.4, -6.2, -5.0):
+    g.box((.75, .1, .6), (x, -1.32, 4.9), col=rgb('#ffb347')), b.box((.9, .06, .08), (x, -1.38, 4.9), col=IRON)
+b.lathe([(.95, 0), (1.02, .1), (1.02, 5.6), (.9, 5.7)], Matrix.Translation((-3.8, 0, 5.0)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), HULL, 18)
+for x in (-3, -1.4, .2, 1.4):
+    b.lathe([(1.0, 0), (1.08, .02), (1.08, .16), (1.0, .18)], Matrix.Translation((x, 0, 5.0)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), BRASS, 18)
+b.lathe([(.42, 5.6), (.36, 5.9), (.36, 7.2), (.55, 7.45), (.42, 7.5)], Matrix.Translation((-2.4, 0, 0)), IRON, 14)
+for i in range(30):
+    for z in (1.3, 2.5, 3.8):
+        b.ball(.05, (-8.6 + i * .34, -1.43, z), col=STEEL, n=5)
+b.box((3.0, 3.4, 3.0), (3.4, 0, 2.6), col=BL2), b.box((2.6, 3.5, .5), (3.4, 0, 2.4), col=rgb('#c8a02c', .2))
+for k in range(5):
+    b.box((.3, 3.54, .52), (2.4 + k * .5, 0, 2.4), (0, .6, 0), DARK)
+b.lathe([(1.5, 0), (2.3, 1.7), (2.42, 2.0), (2.3, 2.05), (2.1, 1.8), (1.2, .4)], Matrix.Translation((4.7, 0, 2.7)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), HULL, 22, False)
+b.box((1.4, 3.2, .3), (5.7, 0, .35), (0, .35, 0), STEEL)
+for s in (-1, 1):
+    b.cone(.28, .01, 1.3, (5.6, s * 1.3, 4.5), (0, 1.1, 0), WHITE, 8), g.ball(.24, (4.9, s * 1.25, 5.05), col=rgb('#fff0b0'), n=9)
+add('snowbreaker', ao=1.2, ground=0, solid=b, glow=g)
+b = MB()                                        # its wheel of blades, turns around x
+b.lathe([(.02, -.3), (.5, -.3), (.55, .3), (.2, .7), (.01, .75)], Matrix.Rotation(math.pi / 2, 4, 'Y'), rgb('#c8a02c', .3), 14)
+for k in range(9):
+    b.box((.14, .62, 1.85), (0, 0, 1.15), (0, 0, .6), STEEL if k % 2 else rgb('#a8323a', .3), Matrix.Rotation(k * math.pi * 2 / 9, 4, 'X'))
+add('blades', ao=.4, ground=None, solid=b)
+b = MB()                                        # the pipe that throws the snow, points to +x, turns around z
+b.cone(.75, .6, .5, (0, 0, .2), col=IRON, n=14), b.path([(0, 0, .3), (0, 0, 1.0), (.4, 0, 1.5), (1.3, 0, 1.65)], lambda t: .5 - .12 * t, HULL, 12), b.lathe([(.4, 0), (.56, .05), (.56, .25), (.4, .3)], Matrix.Translation((1.15, 0, 1.63)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), BRASS, 14)
+add('snowpipe', ao=.4, solid=b)
+b = MB()                                        # what it throws
+b.ico(.5, (0, 0, 0), 2, grain('#b8d4ee', '#ffffff', 3), False, lambda p: p * (1 + .3 * noise.noise(p * 5)))
+add('snowball', ao=0, ground=None, solid=b)
 done('people')

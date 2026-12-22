@@ -6,7 +6,7 @@ import { look, pixel } from './look.js';
 
 const src = {}, base = (m) => m.name.replace(/[._]?\d+$/, '');
 const L = new GLTFLoader(), loaded = {};
-const file = (f) => (loaded[f] ||= L.loadAsync(`models/${f}.glb`).then((g) => { g.scene.updateMatrixWorld(true); const pre = ['hills', 'canyon'].includes(f) ? f + '_' : ''; for (const o of [...g.scene.children]) { o.position.set(0, 0, 0); src[pre + o.name] = o; } }));
+const file = (f) => (loaded[f] ||= L.loadAsync(`models/${f}.glb`).then((g) => { g.scene.updateMatrixWorld(true); const pre = ['hills', 'canyon', 'north'].includes(f) ? f + '_' : ''; for (const o of [...g.scene.children]) { o.position.set(0, 0, 0); src[pre + o.name] = o; } }));
 export async function loadAll(names, onProgress = () => {}) { let n = 0; await Promise.all(names.map(async (f) => { await file(f); onProgress(++n / names.length); })); }
 export const has = (n) => !!src[n];
 export function model(name) {
