@@ -4,6 +4,9 @@ let ctx, master, music, nbuf, wind, windF, rumble, rumbleF, crackle, hiss, verb,
 try { muted = localStorage.getItem('lasttrain_mute') === '1'; } catch { /* private mode */ }
 export const isMuted = () => muted;
 export function toggleMute() { muted = !muted; try { localStorage.setItem('lasttrain_mute', muted ? '1' : '0'); } catch { /* */ } if (master) master.gain.setTargetAtTime(muted ? 0 : .6, ctx.currentTime, .05); return muted; }
+// no sound while the page is in the background
+export function audioSleep(on) { if (ctx) (on ? ctx.suspend() : ctx.resume())?.catch?.(() => {}); }
+addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running' && !document.hidden) audioSleep(false); }, true);
 export function initAudio() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   master = ctx.createGain(); master.gain.value = muted ? 0 : .6; const cp = ctx.createDynamicsCompressor(); master.connect(cp).connect(ctx.destination);

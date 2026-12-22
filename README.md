@@ -298,4 +298,5 @@ All models were built in Blender from code: `train/blender/*.py` (run `train/ble
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
 Tests: `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
-key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode.
+key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
+`node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.

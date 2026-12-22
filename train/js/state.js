@@ -36,11 +36,11 @@ export const gearNeeds = (k) => { const next = S.gear[k] + 1; return next <= 1 ?
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
 export function loseCargo() { for (const k in S.fresh) S.mats[k] = Math.max(0, S.mats[k] - S.fresh[k]); S.fresh = {}; }
-export function restartLeg() { S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, 26); S.hp = stat.health(); for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
+export function restartLeg() { S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, Math.min(stat.coal(), 26 + 5 * S.again)); S.hp = stat.health(); for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
 // returns 'station' (back to the last station), 'wagon' (the last wagon is gone) or 'haven' (nothing left, back to the start of this world)
 export function lose() {
   S.stats.falls++; if (!S.hard) S.again++;                       // on Calm the Dusk gets a little slower every time you fail a leg
   if (!S.hard) { loseCargo(); restartLeg(); return { how: 'station' }; }
   if (S.train.length > 2) { const u = S.train.pop(); S.stats.wagons++; S.hp = stat.health(); S.gap = Math.max(S.gap, DRIVE.gapFail); S.fire = Math.max(S.fire, 60); for (const q of S.train) q.fire = 0; const e = has('engine'); e.hp = Math.max(e.hp, maxHp(e) * .4); for (const k in S.mats) S.mats[k] = Math.min(S.mats[k], stat.cap()); return { how: 'wagon', unit: u }; }
-  loseCargo(); S.leg = 0; S.side = 0; S.track = 'main'; S.train.push(unit('sleeper')); S.coalAt = 24; restartLeg(); return { how: 'haven' };
+  loseCargo(); S.leg = 0; S.side = 0; S.track = 'main'; { const k = ['tender', 'sleeper'].find((q) => !has(q)); if (k) S.train.push(unit(k)); } S.coalAt = 24; restartLeg(); return { how: 'haven' };
 }

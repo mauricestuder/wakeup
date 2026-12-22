@@ -1,6 +1,6 @@
 // The bosses. Both throw bombs that you can hit back; a cannon helps.
 import * as THREE from 'three';
-import { model, merge, rig, dropRig } from './assets.js';
+import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { BOSS, UNITS } from './data.js';
 import { S, give } from './state.js';
@@ -16,7 +16,7 @@ class Boss {
   spot(q = 2.4) { const P = this.G.player, T = this.G.train; return clamp(P.x + (Math.random() - .5) * q * 2, T.tail + 1.4, -2.4); }
 }
 export class Chief extends Boss {
-  constructor(G) { super(G, 'chief'); this.o.add(merge(model('bosscar'))); this.r = rig('chief'); this.r.o.position.set(-.3, .92, .1); this.o.add(this.r.o); this.w = 6; this.h = 3; this.z = 4.75; }
+  constructor(G) { super(G, 'chief'); this.o.add(made('bosscar')); this.r = rig('chief'); this.r.o.position.set(-.3, .92, .1); this.o.add(this.r.o); this.w = 6; this.h = 3; this.z = 4.75; }
   mark() { return { x: this.x, y: 1.8, z: this.z, boss: true }; }
   step(dt) {
     this.t += dt; const G = this.G, T = G.train; if (!this.alive) { this.dying(dt, this.z); pose(this.r, 'down', dt); } else {
@@ -28,7 +28,7 @@ export class Chief extends Boss {
   free() { this.o.removeFromParent(); dropRig(this.r); }
 }
 export class Iron extends Boss {
-  constructor(G) { super(G, 'iron'); this.z = -5.4; this.cars = ['ironcar', 'ironcar', 'ironhead'].map((n, i) => { const g = merge(model(n)); g.position.x = -11.8 + i * 11.8; this.o.add(g); return g; }); this.guns = [-11.8, 0].map((x) => { const g = merge(model('irongun')); g.position.set(x, 5.75, 1); this.o.add(g); g.rotation.order = 'YXZ'; return g; }); this.w = 30; this.h = 5; this.n = 0; this.x = G.train.tail - 62; }
+  constructor(G) { super(G, 'iron'); this.z = -5.4; this.cars = ['ironcar', 'ironcar', 'ironhead'].map((n, i) => { const g = made(n); g.position.x = -11.8 + i * 11.8; this.o.add(g); return g; }); this.guns = [-11.8, 0].map((x) => { const g = made('irongun'); g.position.set(x, 5.75, 1); this.o.add(g); g.rotation.order = 'YXZ'; return g; }); this.w = 30; this.h = 5; this.n = 0; this.x = G.train.tail - 62; }
   mark() { const i = this.n % 2; return { x: this.x + [-11.8, 0][i], y: 5.7, z: this.z + 1, boss: true }; }
   step(dt) {
     this.t += dt; const G = this.G, T = G.train; if (!this.alive) this.dying(dt, this.z + 1.6); else {
