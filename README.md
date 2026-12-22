@@ -292,12 +292,12 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold.
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
-- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
+- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
-  of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 12 pictures a second.
+  of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
-- **Damage:** below 40 % a wagon gets holes and a yellow sign, at 0 it is burnt, leans, smokes and has a red sign (`HARM` in `js/train.js`, models
+- **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
   from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine
   loses 5 health a second. Upgrades only at stations.
 - Font: Jersey 15 (`fonts/`, Open Font License).

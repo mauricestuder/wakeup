@@ -1,12 +1,12 @@
 // Keyboard, mouse and touch. Everything ends up in `inp`.
 export const inp = { mx: 0, my: 0, jump: false, use: false, hit: false, brake: false, touch: matchMedia('(pointer:coarse)').matches, pressed: new Set(), stick: null };
 export const K = new Set(); const hold = {};
-const MAP = { Space: 'jump', KeyE: 'use', KeyF: 'hit', KeyN: 'line', KeyB: 'train', Escape: 'pause', KeyM: 'mute', Enter: 'enter' };
+const MAP = { Space: 'jump', KeyE: 'use', KeyF: 'hit', KeyR: 'bow', KeyN: 'line', KeyB: 'train', Escape: 'pause', KeyM: 'mute', Enter: 'enter' };
 export const letGo = () => { K.clear(); for (const k in hold) hold[k] = false; inp.stick = null; document.querySelectorAll('#touch .on').forEach((b) => b.classList.remove('on')); };
 export function initInput(cv) {
   addEventListener('keydown', (e) => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && !e.target.closest?.('button')) e.preventDefault(); if (e.repeat) return; K.add(e.code); inp.touch = false; if (MAP[e.code]) inp.pressed.add(MAP[e.code]); });
   addEventListener('keyup', (e) => K.delete(e.code)); addEventListener('blur', letGo);
-  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { inp.touch = false; if (e.button === 0) { inp.pressed.add('hit'); } return; } inp.touch = true; if (e.clientX < innerWidth * .5 && !inp.stick) { cv.setPointerCapture?.(e.pointerId); inp.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; } });
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { inp.touch = false; if (e.button === 0) { inp.pressed.add('hit'); } else if (e.button === 2) inp.pressed.add('bow'); return; } inp.touch = true; if (e.clientX < innerWidth * .5 && !inp.stick) { cv.setPointerCapture?.(e.pointerId); inp.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; } });
   cv.addEventListener('pointermove', (e) => { const s = inp.stick; if (s?.id !== e.pointerId) return; const R = 50; let x = e.clientX - s.x0, y = e.clientY - s.y0; const l = Math.hypot(x, y); if (l > R) { s.x0 += x * (1 - R / l) * .5; s.y0 += y * (1 - R / l) * .5; x *= R / l; y *= R / l; } s.x = x / R; s.y = y / R; });
   const up = (e) => { if (inp.stick?.id === e.pointerId) inp.stick = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', (e) => e.preventDefault());
   document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { inp.pressed.add(b.dataset.act); b.blur(); }));

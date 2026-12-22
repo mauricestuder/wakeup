@@ -6,16 +6,19 @@ import { WORN } from './data.js';
 import { S, lvl, maxHp, stat } from './state.js';
 import { damp, clamp } from './noise.js';
 
+import { beat } from './pose.js';
 export const FLOOR = 1.2, ROOF = 4.12, CAB = 4.3, BOILER = 3.65, SACK = 6.55;      // SACK: how high the sacks of coal hang
 export const centre = (i) => (i === 0 ? 0 : -11 - (i - 1) * 10);
 export const gapX = (i) => -6 - 10 * i;                              // the platform behind unit i
 export const ladderX = (i) => gapX(i) + .22;
 
 // what is put on a damaged (1) and on a broken (2) wagon: [from which state on, model, on the front wall that folds away?, x, y, z, size]
+// They must never cover a window: next to the windows they may be high, under them they stay below 1.9
 const HARM = {
-  engine: [[1, 'dent', 0, 1.3, 2.75, 1.22, .9], [2, 'dent', 0, 3.1, 2.4, 1.24, 1.05], [2, 'spikes', 0, -4, 4.32, 0, .8]],
-  tender: [[1, 'hole', 1, -2.3, 1.75, 1.6, .75], [1, 'hole', 0, 1.6, 2.3, -1.34, .75], [2, 'hole', 1, 2.5, 1.7, 1.6, .85], [2, 'hole', 0, -2.4, 2.3, -1.34, .85], [2, 'beams', 0, 3, FLOOR, -.7, .7]],
-  wagon: [[1, 'hole', 1, -1.2, 2.5, 1.62, .95], [1, 'hole', 0, -.9, 3, -1.36, .7], [1, 'spikes', 0, 2.6, 4.14, .2, .85], [2, 'hole', 1, 2.7, 2.1, 1.62, 1.15], [2, 'hole', 0, 1.5, 2.6, -1.36, 1.05], [2, 'spikes', 0, -2.4, 4.14, .1, 1.15], [2, 'beams', 0, 3, FLOOR, -.6, .95]],
+  engine: [[1, 'dent', 0, 1.3, 2.75, 1.22, .55], [2, 'dent', 0, 3.1, 2.4, 1.24, .7]],
+  tender: [[1, 'hole', 1, -2.3, 1.62, 1.56, .75], [1, 'hole', 0, 1.6, 2.2, -1.36, .75], [2, 'hole', 1, 2.6, 1.62, 1.56, .75], [2, 'beams', 0, 3, FLOOR, -.7, .5]],
+  greenhouse: [[1, 'hole', 1, -2.8, 1.5, 1.56, .7], [2, 'hole', 1, 2.8, 1.5, 1.56, .7], [2, 'spikes', 0, -2.4, 4.14, .1, .7], [2, 'beams', 0, 3, FLOOR, -.6, .6]],
+  wagon: [[1, 'hole', 1, -.2, 2.6, 1.56, .95], [1, 'hole', 0, -.2, 2.9, -1.36, .8], [2, 'hole', 1, 2.8, 1.52, 1.56, .75], [2, 'spikes', 0, -2.4, 4.14, .1, .7], [2, 'beams', 0, 3, FLOOR, -.6, .6]],
 };
 export class Train {
   constructor(scene, fx) { this.scene = scene; this.fx = fx; this.g = new THREE.Group(); scene.add(this.g); this.a = 0; this.open = 0; this.u = []; this.gun = { yaw: .2, kick: 0 }; this.o = new THREE.Object3D(); this.fire = new THREE.PointLight('#ff8a3a', 20, 9, 1.6); this.fire.position.set(-3.3, 2, .6); this.lamp = new THREE.PointLight('#ffdca0', 0, 13, 1.3); scene.add(this.fire, this.lamp); this.puff = 0; }
@@ -30,7 +33,7 @@ export class Train {
       if (s.k === 'tender') { const h = merge(model('coalheap')); h.position.y = FLOOR; h.scale.y = .01; h.traverse((m) => { m.castShadow = false; }); o.add(h); u.heap = h; } if (s.k === 'cannon') { u.gun = merge(model('gun')); u.gun.position.y = 4.24; o.add(u.gun); } if (s.k === 'crane') { u.arm = merge(model('cranearm')); u.arm.position.set(0, 4.2, -.9); u.arm.rotation.z = -.46; o.add(u.arm); } return u;
     });
     const w = [], big = []; S.train.forEach((s, i) => { const c = centre(i); if (i === 0) { for (const z of [.78, -.78]) { for (const x of [-1.75, 0, 1.75]) big.push([c + x + .1, .79, z, z > 0]); w.push([c + 3.6, .5, z], [c + 4.8, .5, z], [c - 4.2, .5, z]); } } else for (const x of [-3.6, -2.2, 2.2, 3.6]) for (const z of [.78, -.78]) w.push([c + x, .5, z]); }); this.wp = w; this.bp = big;
-    const mk = (n, c) => parts(n).map(([g, m]) => { const q = new THREE.InstancedMesh(g, m, c); q.frustumCulled = false; q.castShadow = false; this.g.add(q); return q; }); this.wm = mk('wheel', w.length); this.bm = mk('bigwheel', big.length); this.rods = [.96, -.96].map((z) => { const m = merge(model('rod')); m.position.z = z; this.g.add(m); return m; }); this.wt = 1; this.wheels = [...this.wm, ...this.bm, ...this.rods];
+    const mk = (n, c) => parts(n).map(([g, m]) => { const q = new THREE.InstancedMesh(g, m, c); q.frustumCulled = false; q.castShadow = false; this.g.add(q); return q; }); this.wm = mk('wheel', w.length); this.bm = mk('bigwheel', big.length); this.rods = [.96, -.96].map((z) => { const m = merge(model('rod')); m.position.z = z; this.g.add(m); return m; }); this.wait = 1; this.wheels = [...this.wm, ...this.bm, ...this.rods];
   }
   // from whole to damaged to broken and back
   wear(u, w) { u.w = w; for (const m of u.harm) m.visible = m.userData.w <= w; for (const g of [u.b, u.f]) for (const m of g.children) if (m.isMesh && m.material.name === 'solid') m.material = mat('solid', w > 1 ? 'burnt' : ''); }
@@ -42,15 +45,15 @@ export class Train {
   gate(x) { const i = clamp(Math.round((-6 - x) / 10), 0, this.n - 1); return { i, x: gapX(i), d: Math.abs(x - gapX(i)) }; }
   hurt(i, n) { const u = S.train[i]; if (!u || u.hp <= 0) return false; u.hp = Math.max(0, u.hp - n); if (this.u[i]) this.u[i].jolt = 1; return u.hp <= 0; }
   step(dt, t, v, inside, px) {
-    this.a -= v * dt; this.wt = (this.wt || 0) + dt; const o = this.o, turn = this.wt > 1 / 12 - .001, set = (L, P, r) => { P.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.set(0, z < 0 ? Math.PI : 0, 0); if (z < 0) o.rotation.z = -this.a / r; else o.rotation.z = this.a / r; o.updateMatrix(); for (const m of L) m.setMatrixAt(i, o.matrix); }); for (const m of L) m.instanceMatrix.needsUpdate = true; }; if (turn) { this.wt = 0; set(this.wm, this.wp, .45); set(this.bm, this.bp, .78); }
+    this.a -= v * dt; const o = this.o, turn = beat(this, dt), set = (L, P, r) => { P.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.set(0, z < 0 ? Math.PI : 0, 0); if (z < 0) o.rotation.z = -this.a / r; else o.rotation.z = this.a / r; o.updateMatrix(); for (const m of L) m.setMatrixAt(i, o.matrix); }); for (const m of L) m.instanceMatrix.needsUpdate = true; }; if (turn) { set(this.wm, this.wp, .45); set(this.bm, this.bp, .78); }
     const q = this.a / .78; if (turn) this.rods.forEach((r, i) => r.position.set(.1 + -Math.sin(q + i * 1.57) * .32, .79 + Math.cos(q + i * 1.57) * .32, r.position.z));
     this.open = damp(this.open, inside ? 1 : 0, 12, dt); this.u.forEach((u, i) => {
-      const s = S.train[i], p = this.open; u.f.visible = p < .97; u.f.scale.y = 1 - p; u.f.position.y = p * (FLOOR - .1); u.jolt = Math.max(0, u.jolt - dt * 4); const sh = v / 14, w = s.hp <= 0 ? 2 : s.hp < maxHp(s) * WORN ? 1 : 0; if (w !== u.w) this.wear(u, w); u.o.position.y = w > 1 ? (Math.sin(t * 13 + i) > .3 ? .05 : 0) * sh : Math.sin(t * 11 + i * 1.9) * .012 * sh; u.o.rotation.x = Math.sin(t * 50) * .02 * u.jolt + (w > 1 && i ? .035 : 0);
+      const s = S.train[i], p = this.open; u.f.visible = p < .97; u.f.scale.y = 1 - p; u.f.position.y = p * (FLOOR - .1); u.jolt = Math.max(0, u.jolt - dt * 4); const sh = v / 14, w = s.hp <= 0 ? 2 : s.hp < maxHp(s) * WORN ? 1 : 0; if (w !== u.w) this.wear(u, w); u.o.position.y = w > 1 ? (Math.sin(t * 13 + i) > .3 ? .05 : 0) * sh : Math.sin(t * 11 + i * 1.9) * .012 * sh; u.o.rotation.x = Math.sin(t * 50) * .02 * u.jolt + (w > 1 && i ? .015 : 0);
       if (u.heap) { const k = clamp(S.coal / stat.coal()); u.heap.visible = k > .01; u.heap.scale.y = damp(u.heap.scale.y, .15 + k * 1.15, 5, dt); }
       if (u.gun) { u.gun.rotation.y = damp(u.gun.rotation.y, this.gun.yaw, 9, dt); this.gun.kick = Math.max(0, this.gun.kick - dt * 3); u.gun.position.x = -Math.cos(this.gun.yaw) * this.gun.kick * .4; u.gun.position.z = Math.sin(this.gun.yaw) * this.gun.kick * .4; }
       const c = centre(i); if (s.fire > 0 && Math.random() < dt * 46) { this.fx.fire(c + (Math.random() - .5) * 7, inside ? FLOOR + Math.random() * .5 : ROOF - .1, inside ? -.6 : Math.random() * 1.6 - .4, { s: .7 + Math.random() * .5, l: .7 }); if (Math.random() < .3) this.fx.smoke(c + (Math.random() - .5) * 6, ROOF + .5, 0, .85, { l: 1.4 }); }
-      if (w && Math.random() < dt * (w > 1 ? 9 : 4)) this.fx.smoke(i ? c + (w > 1 ? -2.4 : 2.6) + Math.random() - .5 : 1.3 + Math.random() * 2, i ? (s.k === 'tender' ? 2.6 : ROOF) : 3.3, -1.3, w > 1 ? 1.05 : .7, { s: w > 1 ? .7 : .45, l: w > 1 ? 1.5 : 1, a: .5, grow: w > 1 ? 1 : .7 });
-      if (w > 1 && v > 3 && Math.random() < dt * 14) this.fx.sparks(c + (Math.random() < .5 ? -2.9 : 2.9), .25, 1, 3, { vx: -4 }); if (w > 1 && !i && Math.random() < dt * 16) this.fx.steam([1.3, 3.1][Math.random() * 2 | 0], 2.7, 1.3, { vz: 2, vy: 2.5, s: .25, grow: .9, l: .55 });
+      if (w && Math.random() < dt * (w > 1 ? 5 : 1.6)) this.fx.smoke(i ? c + (w > 1 ? -2.4 : 2.6) + Math.random() - .5 : 1.3 + Math.random() * 2, i ? (s.k === 'tender' ? 2.6 : ROOF) : 3.3, -1.3, w > 1 ? .9 : .6, { s: w > 1 ? .45 : .3, l: w > 1 ? 1.2 : .9, a: .5, grow: .7 });
+      if (w > 1 && v > 3 && Math.random() < dt * 4) this.fx.sparks(c + (Math.random() < .5 ? -2.9 : 2.9), .25, 1, 3, { vx: -4 }); if (w > 1 && !i && Math.random() < dt * 10) this.fx.steam([1.3, 3.1][Math.random() * 2 | 0], 2.7, 1.3, { vz: 2, vy: 2.5, s: .25, grow: .9, l: .55 });
     });
     const f = S.fire / 100; this.fire.intensity = (4 + f * 15) * (.85 + .15 * Math.sin(t * 17) * Math.sin(t * 7.3)); this.lamp.position.set(px, 3.3, 2.2); 
     // smoke from the chimney, one puff per stroke

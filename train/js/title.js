@@ -87,6 +87,6 @@ function draw(t, dt) {
 
 Promise.all([load('art/title.png'), load('art/title-mask.png')]).then(([a, b]) => {
   prepare(a, b); let last = 0, t = 0, was = '';
-  const loop = (now) => { if (box.hidden) return; requestAnimationFrame(loop); fit(); const dt = Math.min(.12, (now - last) / 1000); if (dt < .068 && was === layout) return; if (still && was === layout) return; last = now; t += dt; was = layout; draw(t, dt); };
+  const loop = (now) => { if (box.hidden) return; requestAnimationFrame(loop); fit(); const dt = Math.min(.12, (now - last) / 1000); if (dt < .032 && was === layout) return; if (still && was === layout) return; last = now; t += dt; was = layout; draw(t, dt); };
   requestAnimationFrame(loop); cv.classList.add('on'); window.titleArt = { draw, strike: () => { flash = strike(); } };
 }).catch(() => box.classList.add('noart')); // without the picture the title shows your train, as before
