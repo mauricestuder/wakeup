@@ -179,7 +179,7 @@ async function boot() {
   const L = makeLeg(7, Math.min(1, S.world), 1, 'quiet'); L.events = []; L.time = 1; L.haven = false; L.loot = []; S.D = 60; begin({ leg: L }); document.body.classList.remove('playing'); const back = () => { for (const k in S) delete S[k]; Object.assign(S, JSON.parse(keepS)); }; G.fromTitle = back;
   resize(); addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) { if (G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } } }); addEventListener('pagehide', () => G.keep());
   $('#btns').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) back(); }, true); title(had); if (TEST) window.T = { G, S, step, render, R, inp, hud, begin, start, back, reset, fail, endLeg, stopMenu, WORLDS, props: () => props, give, unit, save, cam, scene };
-  let last = performance.now(), slow = 0, n = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); render(); }
+  let last = performance.now(), slow = 0, n = 0, shown = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); if (G.state !== 'title' || shown++ < 4 || $('.noart')) render(); }
     if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && scaleP > .6 && n > 200) { scaleP -= .12; if (view) view.ss = 1; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true;
 }
 boot().catch((e) => { console.error(e); $('#sub').textContent = 'The game could not start: ' + e.message; });
