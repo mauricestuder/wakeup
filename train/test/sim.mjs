@@ -1,0 +1,65 @@
+// Plays the whole line many times without graphics: does the coal last, does the Dusk stay beatable, can you afford the wagons?
+// node train/test/sim.mjs
+import { drive, shovel } from '../js/sim.js';
+import { makeLeg, choices, open, LOOT } from '../js/route.js';
+import { WORLDS, UNITS, WAGONS, DRIVE } from '../js/data.js';
+globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+const { S, reset, stat, give, canPay, pay, nextCost, gearCost, gearNeeds, has, lvl, unit, checkpoint, lose, maxHp } = await import('../js/state.js');
+const { rng } = await import('../js/noise.js');
+const KINDS = { careful: { low: 58, high: 84, look: 2, loot: .95, fight: .95, brake: .97 }, average: { low: 40, high: 80, look: 5, loot: .75, fight: .75, brake: .8 }, careless: { low: 22, high: 70, look: 11, loot: .5, fight: .5, brake: .4 } };
+let bad = 0; const is = (ok, t) => { console.log(ok ? '  ok  ' : ' FAIL ', t); if (!ok) bad++; };
+
+function leg(P, r) {
+  const L = makeLeg(S.seed, S.world, S.leg, S.track), w = WORLDS[S.world], d = { fire: S.fire, coal: S.coal, v: S.v, gap: S.gap, D: 0 };
+  let t = 0, busy = 0, look = 0, stoke = false, min = 1e9, dry = 0, bossHp = L.boss ? 70 : 0, len = L.len; const todo = L.events.slice(), tail = 5.5 + S.train.length * 10;
+  while (d.D < len + LOOT + 15 + tail) {
+    const dt = .1; t += dt; busy -= dt; look -= dt; if (t > 1500) return { fail: 'time', t };
+    const crawl = d.D > len - 30, e = todo[0]; let brake = false;
+    if (e && d.D > e.s) {
+      todo.shift();
+      if (e.t === 'raid') { busy = 5 + e.foes.length * 6 / P.fight; if (r() > P.fight) { const u = S.train[(r() * S.train.length) | 0]; u.hp = Math.max(0, u.hp - 22 * e.foes.length); S.hp -= 12 * e.foes.length; } S.stats.foes += e.foes.length; }
+      if (e.t === 'block') { if (r() > P.brake && !lvl('cannon')) { d.v *= .4; has('engine').hp -= 35; } else busy = 3; }
+      if (e.t === 'bridge') { if (r() > P.brake) for (const u of S.train) u.hp -= 12; else { d.v = Math.min(d.v, 9); d.fire = Math.min(d.fire, 45); } }
+      if (e.t === 'boss') busy = 0;
+      if (e.t === 'hooks' && r() < P.loot * .6) give({ coal: 3 });
+    }
+    const boss = L.boss && bossHp > 0 && d.D > len - 420; if (boss) { len += d.v * dt; bossHp -= dt * P.fight; if (r() < .004) S.hp -= 12; }
+    if (look < 0) { look = P.look; stoke = d.fire < P.low; }
+    if (busy < 0 && stoke) { if (d.fire > P.high - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel); busy = .75; S.stats.coal++; } else { dry += dt; } }
+    // repairs in quiet moments, slower without wood
+    if (busy < 0 && !stoke && r() < .3 + P.loot * .5) { const u = S.train.filter((q) => q.hp < maxHp(q) * .75).sort((a, b) => (a.k !== 'engine') - (b.k !== 'engine') || a.hp - b.hp)[0]; if (u) { u.hp = Math.max(0, u.hp) + 16 * dt / .7; if (r() < dt / 2.5 && S.mats.wood > 0) S.mats.wood--; } }
+    S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, crawl, halt: false, dusk: stat.dusk(w.dusk), engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
+    min = Math.min(min, d.gap); if (d.gap <= 0) return { fail: 'dusk', t, min }; if (S.hp <= 0) return { fail: 'health', t, min }; S.hp = Math.min(stat.health(), S.hp + dt * .8);
+  }
+  for (const o of L.loot) if (r() < P.loot) give(o.k === 'crate' || o.k === 'chest' ? open(o.k, o.id, L.seed, S.world) : { [o.k]: o.n });
+  S.fire = d.fire; S.gap = Math.max(d.gap, 140); S.v = 10; return { t, min, dry };
+}
+// an ordinary player buys what is cheapest and useful
+function shop() {
+  for (let n = 0; n < 9; n++) {
+    let did = false; const order = ['storage', 'engine', 'cannon', 'workshop', 'lookout', 'tender', 'sleeper'];
+    for (const k of order) { const c = nextCost(k); if (!c || (!has(k) && S.train.length >= stat.pull())) continue; if (canPay(c)) { pay(c); if (has(k)) has(k).lv++; else S.train.push(unit(k)); did = true; break; } }
+    for (const k of ['bow', 'wrench', 'shovel', 'coat', 'boots']) { const c = gearCost(k); if (c && gearNeeds(k) <= lvl('workshop') && canPay(c)) { pay(c); S.gear[k]++; did = true; break; } }
+    if (!did) break;
+  }
+  for (const u of S.train) while (u.hp < maxHp(u) && S.mats.iron > 0) { S.mats.iron--; u.hp = Math.min(maxHp(u), u.hp + 25); }
+}
+for (const [name, P] of Object.entries(KINDS)) for (const hard of [false, true]) {
+  let fin = 0, T = 0, falls = 0, dry = 0, legs = 0, full = {}, mins = [], why = {}; const N = 60;
+  for (let g = 0; g < N; g++) {
+    reset(hard); S.seed = 1000 + g; const r = rng(g + 1); let tries = 0;
+    while (S.world < WORLDS.length && tries < 60) {
+      const c = choices(S.seed, S.world, S.leg); S.track = c[(r() * c.length) | 0]; checkpoint(); const o = leg(P, r); T += o.t; legs++; tries++; dry += o.dry || 0; mins.push(o.min);
+      if (o.fail) { falls++; why[o.fail] = (why[o.fail] || 0) + 1; lose(); if (hard) S.coal = Math.max(S.coal, 12); continue; }
+      S.again = 0; S.leg++; if (S.leg >= WORLDS[S.world].legs) { S.leg = 0; S.world++; S.coal = Math.max(S.coal, 24); } shop();
+      for (const k of WAGONS) if (has(k) && full[`${g}${k}`] === undefined) full[`${g}${k}`] = S.world * 6 + S.leg;
+    }
+    if (S.world >= WORLDS.length) fin++;
+  }
+  mins.sort((a, b) => a - b); const at = (k) => { const v = Object.entries(full).filter(([q]) => q.endsWith(k)).map(([, x]) => x); return v.length ? `${k} ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)} (${v.length})` : `${k} never`; };
+  console.log(`${name}${hard ? ' hard' : ''}: finished ${fin}/${N}, ${(T / N / 60).toFixed(0)} min, ${(falls / N).toFixed(1)} losses ${JSON.stringify(why)}, ${(dry / legs).toFixed(1)} s without coal per leg, closest Dusk ${mins[mins.length * .1 | 0]?.toFixed(0)}/${mins[mins.length >> 1]?.toFixed(0)} m; leg bought: ${WAGONS.slice(1).map(at).join(', ')}`);
+  if (name !== 'careless' && !hard) { is(fin === N, `${name} players finish on Calm`); is(dry / legs < 6, 'the coal lasts'); }
+  if (name === 'average' && !hard) { is(WAGONS.slice(1).every((k) => Object.keys(full).filter((q) => q.endsWith(k)).length > N * .8), 'every wagon can be bought in time'); is(falls / N < 5, 'an average player does not lose all the time'); }
+  if (name === 'careless' && !hard) { is(falls / N > .4, 'careless players do lose'); is(fin > N * .9, 'but on Calm even they get there'); }
+}
+process.exit(bad ? 1 : 0);

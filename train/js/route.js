@@ -1,0 +1,56 @@
+// The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
+import { WORLDS, TRACKS, NAMES } from './data.js';
+import { rng } from './noise.js';
+
+export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const LOOT = 76;                              // length of a station
+
+export function stationName(seed, world, leg) { const w = WORLDS[world], L = NAMES[w.id]; return leg >= w.legs ? w.haven : L[(hash(seed, world) + leg * 3) % L.length]; }
+
+// two tracks to choose from
+export function choices(seed, world, leg) {
+  if (world === 0 && leg === 0) return ['main'];
+  if (leg === WORLDS[world].legs - 1) return ['main'];                // the boss waits on the main line
+  const r = rng(hash(seed, 'c', world, leg)), k = Object.keys(TRACKS), a = k[(r() * k.length) | 0]; let b = a; while (b === a) b = k[(r() * k.length) | 0];
+  return [a, b];
+}
+
+export function makeLeg(seed, world, leg, track, hard = 0) {
+  const w = WORLDS[world], T = TRACKS[track], r = rng(hash(seed, 'l', world, leg, track, hard)), first = world === 0 && leg === 0, boss = leg === w.legs - 1;
+  const lvl = world * 5 + leg + hard * 3, len = Math.round((first ? 1250 : 2150 + r() * 350 + Math.min(4, leg) * 40) * T.len);
+  const ev = []; const add = (t, s, o = {}) => ev.push({ t, s: Math.round(s), ...o });
+  if (first) { add('raid', 760, { foes: ['raider'] }); add('hooks', 420, { n: 2 }); }
+  else {
+    // places for events every 330 m or so, mixed
+    const slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
+    const raids = Math.max(1, Math.round((1.3 + lvl * .13) * T.foes)), kinds = [];
+    for (let i = 0; i < Math.min(raids, slots.length - 1); i++) kinds.push('raid');
+    const others = ['tunnel', ...(lvl > 0 ? ['block'] : []), ...(T.blocks ? ['block', 'block'] : []), ...(world === 1 ? ['bridge', 'bridge'] : ['bridge']), 'hooks', 'tunnel', 'hooks'];
+    while (kinds.length < slots.length) kinds.push(others[(kinds.length * 7 + leg + ((r() * 3) | 0)) % others.length]);
+    if (world === 1 && !kinds.includes('bridge')) kinds[kinds.length - 1] = 'bridge';
+    for (let i = kinds.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    slots.forEach((s, i) => {
+      const k = kinds[i];
+      if (k === 'raid') { const n = Math.min(5, 1 + Math.floor((.8 + lvl * .22) * T.foes + r() * .9)), foes = []; for (let q = 0; q < n; q++) { const x = r(); foes.push(lvl > 2 && x < .16 ? 'bruiser' : lvl > 0 && x < .42 ? 'torcher' : 'raider'); } add('raid', s, { foes, by: world === 1 && r() < .6 ? 'horse' : 'car' }); }
+      else if (k === 'tunnel') add('tunnel', s, { len: 60 + ((r() * 5) | 0) * 10 });
+      else if (k === 'bridge') add('bridge', s, { len: world === 1 ? 90 + ((r() * 5) | 0) * 10 : 60 });
+      else if (k === 'block') add('block', s);
+      else add('hooks', s, { n: 3 });
+    });
+  }
+  if (boss) add('boss', len - 420, { boss: w.boss });
+  // the station
+  const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 2.3 + r() * 1.1 });
+  const m = T.loot * (1 + lvl * .05), more = (k) => (T.more === k ? 1.9 : 1);
+  for (let i = 0; i < Math.round((first ? 4 : 5) * T.coal); i++) put('coal', 5);
+  for (let i = 0; i < Math.round(3 * m * more('wood')); i++) put('wood', 2 + ((r() * 2) | 0));
+  for (let i = 0; i < Math.round(3.6 * m * more('iron')); i++) put('iron', 2 + ((r() * 2) | 0));
+  for (let i = 0; i < Math.round(2.6 * m); i++) put('gears', 1);
+  for (let i = 0; i < Math.round(1.7 * m); i++) put('crate', 0);
+  if (T.gold || r() < w.gold) put('chest', 0);
+  // spread things out, so that nothing lies inside something else
+  loot.sort((a, b) => a.x - b.x); loot.forEach((o, i) => { o.x = 3 + (L - 6) * (i + .5) / loot.length + (r() - .5) * 1.2; o.id = i; });
+  return { world, leg, track, len, events: ev.sort((a, b) => a.s - b.s), loot, haven: leg === w.legs - 1, boss, name: stationName(seed, world, leg + 1), seed: hash(seed, world, leg, track, hard), lvl, time: first ? 0 : (leg + world * 2) % 5 };
+}
+// what is in crates and chests
+export function open(kind, id, seed, world) { const r = rng(hash(seed, kind, id)), o = {}; if (kind === 'crate') { o.wood = 1 + ((r() * 3) | 0); o.iron = 1 + ((r() * 3) | 0); if (r() < .5) o.gears = 1 + ((r() * 2) | 0); } else { o.gears = 2 + ((r() * 2) | 0); o.gold = 1 + world + ((r() * 2) | 0); } return o; }

@@ -278,3 +278,24 @@ All models were built in Blender from code: `light/blender/*.py` (run `light/ble
 Game code: `js/data.js` (all numbers), `js/story.js` (all texts), `js/map.js` (shape of the shore, where things lie), `js/fog.js` (materials and fog),
 `js/world.js`, `js/lantern.js`, `js/creatures.js`, `js/home.js`, `js/hud.js`, `js/main.js`.
 Tests: `node light/test/sim.mjs` plays the grinding part many times, `node light/test/play.cjs phone` (or `wide`) plays the story in a browser.
+
+## Last Train
+
+A train survival game in `train/` (Three.js, no build step), seen from the side with real 3D models, for computer and phone.
+Play it at https://mauricestuder.github.io/wakeup/train/
+
+- **Goal:** a black storm, the Dusk, swallows the land behind you. Keep the last train running, build it longer and reach the end of the
+  line. The first two worlds are playable: Green Hills and Red Canyon, each with a boss and a Haven (a safe station) at the end.
+- **A leg:** shovel coal for speed, fight raiders, put out fires, get off the roof before a tunnel, brake for shaky bridges. At a station
+  the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
+- **Wagons:** engine, tender, sleeper, storage, workshop, cannon and lookout, with 3 levels each.
+- **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
+- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, N train, Esc pause, M sound. On a
+  phone: left thumb walks and climbs, buttons on the right.
+- Progress is saved in the browser (`lasttrain_v1`). `?q=0`, `1` or `2` sets the graphics quality.
+
+All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
+Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
+`js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
+Tests: `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
+key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode.

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Last Train</title>
+<meta name="description" content="A storm eats the land behind you. Keep the fire up, defend your train, and never stop.">
+<meta name="theme-color" content="#23303a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23f0b45a'/><path d='M0 0h13C9 6 14 12 9 18s2 9-2 14H0z' fill='%231d1526'/><rect x='12' y='13' width='15' height='9' rx='4' fill='%232f6a4a'/><rect x='10' y='9' width='7' height='13' fill='%23b23a2a'/><rect x='22' y='8' width='3' height='6' fill='%2325282c'/><circle cx='14' cy='24' r='3' fill='%2325282c'/><circle cx='23' cy='24' r='3' fill='%2325282c'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui" hidden>
+  <div id="left">
+    <div id="fire" role="meter" aria-label="Fire" aria-valuemin="0" aria-valuemax="115"><i></i><u></u><span>Fire</span></div>
+    <div class="nums"><div id="speed"><b>0</b> m/s</div><div id="coal"><span id="coalicon"></span><b>0</b></div></div>
+    <div id="hp" aria-label="Health"><span id="hpicon"></span><s><i></i></s></div>
+  </div>
+  <div id="mid">
+    <div id="line"><div id="dusk"></div><div id="marks"></div><div id="you"></div></div>
+    <div id="cars"></div><div id="gap"></div>
+    <div id="boss" hidden><b></b><s><i></i></s></div>
+  </div>
+  <div id="right"><div id="mats"></div><div class="corner"><button data-act="train">Train</button><button data-act="pause">Pause</button></div></div>
+  <div id="msg" role="status"></div><div id="pops"></div><div id="prompt" hidden></div>
+  <div id="touch"><button data-k="brake" id="brake">Brake</button><button data-k="hit" id="hitb">Hit</button><button data-k="use" id="use">Use</button><button data-k="jump" id="jump">Jump</button></div>
+</div>
+<div id="menu" hidden></div>
+<div id="screen"><div class="title"><h1>Last Train</h1><p id="sub">The Dusk eats the land behind you. Keep the fire up, defend your wagons, and never stop.</p><div id="load"><s><i></i></s></div><div id="btns" hidden></div></div></div>
+<div id="fade"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

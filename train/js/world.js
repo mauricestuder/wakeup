@@ -1,0 +1,121 @@
+// The land that streams past. Everything lies on a line s (metres along the track); the group moves by -D, the train stays where it is.
+import * as THREE from 'three';
+import { parts, model, merge, has } from './assets.js';
+import { rng, noise3, clamp, lerp, smooth } from './noise.js';
+import { hash, LOOT } from './route.js';
+import { mat } from './mats.js';
+
+const C = (h) => new THREE.Color(h), CH = 48, BACK = 3, AHEAD = 4;
+// kinds of scenery: [name, how many per 48 m, nearest z, farthest z, size, random size, sink]
+const LAND = {
+  hills: {
+    ground: ['#7c9c44', '#94b052', '#6a8a3a', '#b0a860'], bank: '#8a7a5c', far: ['#7ea08a', '#a4bcae'], water: '#4a90a8', dust: [.72, .66, .5], amp: 9, wave: .021,
+    kinds: [['tree0', 1.7, -13, -60, .9, .6], ['tree1', 1.5, -12, -70, .9, .6], ['tree2', .6, -14, -50, .8, .5], ['pine0', 1.5, -20, -85, 1, .9], ['pine1', 1.2, -24, -85, 1, .9], ['bush', 3, -8, -30, .7, .7], ['bush', .7, 8, 11, .5, .3], ['grass', 52, 6.3, 13, .8, .8], ['grass', 24, -6.6, -14, .9, .8], ['flowers', 16, 6.4, 13, .8, .5], ['flowers', 8, -6.6, -16, .9, .6], ['rock0', .8, -8, -40, .6, 1], ['rock1', .4, 7.5, 11, .3, .3], ['fence', 0], ['hay', .7, -15, -36, 1, .4], ['sheep', 1.5, -12, -34, 1, .2], ['farm', .12, -26, -44, 1.1, .2], ['barn', .12, -26, -46, 1.1, .2], ['mill', .11, -30, -55, 1.4, .3], ['wheat', 0]],
+  },
+  canyon: {
+    ground: ['#c98a55', '#d79a62', '#b97445', '#dfab74'], bank: '#a86a44', far: ['#b06a4a', '#cf9670'], water: '#7a9a86', dust: [.85, .6, .42], amp: 5, wave: .016,
+    kinds: [['mesa0', .32, -52, -92, .9, .5], ['mesa1', .3, -46, -88, .9, .5], ['mesa2', .22, -54, -92, .9, .4], ['arch', .07, -34, -48, 1.2, .4], ['cactus0', 1.5, -9, -38, .9, .5], ['cactus1', 1.2, -9, -34, .9, .5], ['smallcactus', 2, -7.5, -24, .9, .8], ['smallcactus', .7, 7, 11, .8, .5], ['deadtree', .7, -10, -34, 1, .5], ['grass', 30, 6.3, 13, .8, .7], ['grass', 14, -6.6, -18, .9, .8], ['flowers', 5, 6.4, 12, .8, .6], ['rock0', 1.4, -9, -42, .6, 1.5], ['rock1', 1.2, -9, -40, .6, 1.6], ['rock2', .8, 7.5, 11, .25, .35], ['skull', .3, -8, -14, 1, .4], ['mine', .12, -24, -36, 1.2, .2]],
+  },
+};
+export const SKY = [   // time of day: top, horizon, sun, strength, sky light, ground light, sun height, exposure
+  { top: '#2f7ccc', low: '#cfe6ee', sun: '#fff0cc', k: 3.1, a: '#bcd8f0', b: '#8a8a5c', h: .95, amb: 1.25 },
+  { top: '#3a86d2', low: '#f0e4c8', sun: '#ffe2ae', k: 3.2, a: '#c4d8ec', b: '#947f5a', h: .7, amb: 1.15 },
+  { top: '#39629e', low: '#ffb878', sun: '#ffae66', k: 3.1, a: '#b0a8c8', b: '#8a6048', h: .36, amb: 1.0 },
+  { top: '#141c40', low: '#4a5a86', sun: '#a8c0f4', k: 2.1, a: '#7a90cc', b: '#4a4a68', h: .8, amb: 1.75, night: 1 },
+  { top: '#6c8cb8', low: '#ffd8c0', sun: '#ffd0a0', k: 2.7, a: '#ccc4d8', b: '#8a7058', h: .5, amb: 1.15 },
+];
+
+class Field {   // instances of one model
+  constructor(parent, name, max, shadow) { this.max = max; this.n = 0; this.m = parts(name).map(([g, m, n]) => { const q = new THREE.InstancedMesh(g, m, max); q.count = 0; q.frustumCulled = false; q.castShadow = shadow && n !== 'glow'; q.receiveShadow = n === 'solid'; parent.add(q); return q; }); }
+  put(M) { if (this.n >= this.max) return; for (const q of this.m) q.setMatrixAt(this.n, M); this.n++; }
+  done() { for (const q of this.m) { q.count = this.n; q.visible = this.n > 0; q.instanceMatrix.needsUpdate = true; } }
+  free() { for (const q of this.m) { q.removeFromParent(); q.dispose(); } }
+}
+
+export class World {
+  constructor(scene, quality) {
+    this.scene = scene; this.q = quality; this.g = new THREE.Group(); scene.add(this.g); this.fields = {}; this.chunks = new Map(); this.base = 0; this.o = new THREE.Object3D();
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(330, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uA: { value: C('#4a8fd0') }, uB: { value: C('#ffffff') }, uS: { value: C('#ffffff') }, uD: { value: new THREE.Vector3(0, 1, 0) }, uT: { value: 0 }, uN: { value: 0 }, uDusk: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 vP; uniform vec3 uA, uB, uS, uD; uniform float uT, uN, uDusk; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ vec3 d = normalize(vP); float y = max(0., d.y); vec3 c = mix(uB, uA, pow(clamp(y * 2.6, 0., 1.), .55)); float s = max(0., dot(d, normalize(uD))); c += uS * (pow(s, 7.) * .16 + pow(s, 420.) * 2.);
+        vec2 q = d.xz / (y + .16) * 1.5 + vec2(uT * .012, 0.); float f = n(q) * .5 + n(q * 2.1 + 3.) * .27 + n(q * 4.3) * .15 + n(q * 8.7) * .08; float k = smoothstep(.56, .8, f) * smoothstep(.0, .12, y); c = mix(c, mix(uB, vec3(1.), .5 - uN * .5) * (1. - uN * .55), k * .72);
+        if (uN > .5) { vec2 g = floor(d.xz / (y + .3) * 90.); float a = h(g); c += step(.9965, a) * smoothstep(.08, .4, y) * (1. - k) * .8; }
+        c = mix(c, vec3(.03, .015, .05), clamp(smoothstep(.25, -1., d.x) * uDusk, 0., .92)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` }));
+    this.sky.frustumCulled = false; this.sky.renderOrder = -10; scene.add(this.sky); this.far = new THREE.Group(); scene.add(this.far);
+    this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = quality > 0; const c = this.sun.shadow; c.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(c.camera, { left: -34, right: 34, top: 24, bottom: -18, near: 1, far: 130 }); c.normalBias = .05; c.bias = -.0006; this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.hemi);
+    this.gm = new THREE.MeshLambertMaterial({ vertexColors: true });
+  }
+  // a new leg: which world, what time of day, where bridges and tunnels are
+  start(leg, trainLen) {
+    this.leg = leg; this.id = ['hills', 'canyon'][leg.world % 2]; this.L = LAND[this.id]; this.r0 = hash(leg.seed, 'land') % 4000; this.shift = 0;
+    for (const k in this.fields) this.fields[k].free(); this.fields = {}; for (const c of this.chunks.values()) { c.m.geometry.dispose(); c.m.removeFromParent(); } this.chunks.clear(); if (this.fix) this.fix.removeFromParent(); this.g.add(this.fix = new THREE.Group()); this.things = [];
+    this.pits = leg.events.filter((e) => e.t === 'bridge').map((e) => [e.s, e.s + e.len]); this.holes = leg.events.filter((e) => e.t === 'tunnel').map((e) => [e.s, e.s + e.len]); this.trainLen = trainLen;
+    const S = this.S = SKY[leg.time % SKY.length], u = this.sky.material.uniforms, low = C(S.low); if (this.id === 'canyon' && !S.night) low.lerp(C('#ffc890'), .35); u.uA.value.set(S.top); u.uB.value.copy(low); u.uS.value.set(S.sun); u.uN.value = S.night ? 1 : 0; this.dir = new THREE.Vector3(.55, S.h, .62).normalize(); u.uD.value.set(.5, S.h * .55, -1).normalize();
+    this.scene.fog = new THREE.Fog(low.clone().lerp(C(S.top), .12), 60, 300); this.sun.color.set(S.sun); this.sun.intensity = S.k; this.hemi.color.set(S.a); this.hemi.groundColor.set(S.b); this.hemi.intensity = S.amb;
+    for (const [name] of this.L.kinds) if (!this.fields[name] ) this.fields[name] = new Field(this.g, this.id + '_' + name, 40 + 8 * Math.ceil(this.L.kinds.filter((k) => k[0] === name).reduce((a, k) => a + (k[1] || 0), 0) * (BACK + AHEAD + 1) / 6), !['grass', 'flowers', 'wheat'].includes(name));
+    for (const [n, m] of [['track', 100], ['ballast', 50], ['tunnel', 40], ['bridge', 40], ['lamp', 40]]) this.fields[n] = new Field(this.g, n, m, n !== 'ballast' && n !== 'track'); this.fields.pole = new Field(this.g, this.id + '_pole', 16, true); this.fields.portal = new Field(this.g, 'portal', 12, true);
+    this.ridges(); this.station(leg.len); this.update(0, true);
+  }
+  // height of the ground
+  h(s, z) {
+    const n = (x, y, q) => noise3(x, y, q + this.r0 * .13), L = this.L; let y = -.32;
+    if (z < -7) { const d = -z - 7, k = smooth(0, 26, d); y += k * (n(s * L.wave, z * L.wave, 1) * L.amp * (1 + d * .012) + d * .055) + smooth(0, 5, d) * n(s * .11, z * .11, 5) * .5; } else if (z > 6.4) y -= (Math.min(z, 20) - 6.4) * .13 - n(s * .13, z * .13, 5) * .3 * smooth(6.4, 9, z);
+    for (const [a, b] of this.pits) { const k = smooth(a - 3, a + 9, s) * smooth(b + 3, b - 9, s); if (k > 0) y = lerp(y, -15 + n(s * .1, z * .1, 2) * 1.2, k) ; }
+    for (const [a, b] of this.holes) { if (s < a - 14 || s > b + 14 || z > -2.4) continue; const k = smooth(a - 14, a + 1, s) * smooth(b + 14, b - 1, s); y += k * (z < -3.4 ? 1 : 0) * (9 + n(s * .08, z * .08, 4) * 3.5 + Math.min(5, -z * .16)) * smooth(-70, -14, z); }
+    if (this.flat && s > this.flat[0] - 12 && s < this.flat[1] + 12 && z < -6) { const k = smooth(this.flat[0] - 12, this.flat[0], s) * smooth(this.flat[1] + 12, this.flat[1], s) * smooth(-40, -20, z); y = lerp(y, -.32, k); }
+    return y;
+  }
+  chunk(i) {
+    const Z = [44, 26, 16, 11, 8.4, 6.6, 3.2, 0, -2.4, -3.5, -5, -6.8, -8.6, -11, -14, -18, -23, -30, -38, -48, -60, -76, -96, -120], N = 16, L = this.L, P = [], Q = [], K = [], I = [], e = .6, cs = L.ground.map(C), bank = C(L.bank), t = new THREE.Color(), rock = C(this.id === 'hills' ? '#8a8070' : '#b0623a');
+    for (let a = 0; a <= N; a++) for (const z of Z) {
+      const s = (i + a / N) * CH, y = this.h(s, z); P.push(s, y, z); const dx = this.h(s + e, z) - y, dz = this.h(s, z + (z > -3.5 || z < -5 ? e : -e)) - y, l = Math.hypot(dx, e, dz); Q.push(-dx / l, e / l, -dz / l);
+      const m = noise3(s * .05, z * .07, 9) + .5, m2 = noise3(s * .21, z * .21, 3); t.copy(cs[0]).lerp(cs[1], clamp(m * 1.3)).lerp(cs[2], clamp(m2 * 1.4)).lerp(cs[3], clamp(noise3(s * .03, z * .03, 21) * 1.6)); const st = clamp((Math.hypot(dx, dz) / e - .55) * 1.8); t.lerp(rock, st); if (Math.abs(z) < 6.7 && z > -6.9) t.lerp(bank, .62); if (y < -10) t.lerp(rock, .7); K.push(t.r, t.g, t.b);
+    }
+    const w = Z.length; for (let a = 0; a < N; a++) for (let b = 0; b < w - 1; b++) { const p = a * w + b, q = p + w; I.push(p, q, p + 1, q, q + 1, p + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); const m = new THREE.Mesh(g, this.gm); m.receiveShadow = true; m.frustumCulled = false; this.g.add(m);
+    // scenery of this piece
+    const r = rng(hash(this.r0, i)), put = [], near = (s, z, d) => this.holes.concat(this.pits).some(([a, b]) => s > a - d && s < b + d) || (this.flat && s > this.flat[0] - 4 && s < this.flat[1] + 4 && z < -4);
+    for (const [name, n, z0, z1, k0, k1] of L.kinds) { if (!n) continue; let c = Math.floor(n * (this.q ? 1 : .6) + r()); while (c-- > 0) { const s = (i + r()) * CH, u = r(), z = z0 + (z1 - z0) * (z0 < -10 ? u : u * u), k = k0 + r() * k1, yaw = ['farm', 'barn', 'mill', 'mine'].includes(name) ? (r() - .5) * .8 : r() * 6.28, big = ['farm', 'barn', 'mill', 'mine', 'arch'].includes(name) || name.startsWith('mesa'); if (near(s, z, big ? 22 : z > 0 ? 3 : 10)) continue; const y = this.h(s, z); put.push([name, s, y - (big ? .7 * k : .06), z, yaw, k]); if (name === 'mill') put.push(['sail', s, y, z, yaw, k]); } }
+    if (this.id === 'hills' && r() < .6) { const z = -9.5 - r() * 3, s0 = i * CH + r() * 14; for (let q = 0; q < 7; q++) if (!near(s0 + q * 3, z, 8)) put.push(['fence', s0 + q * 3, this.h(s0 + q * 3, z), z, 0, 1]); }
+    if (this.id === 'hills' && r() < .3) { const s0 = i * CH + r() * 20, z0 = -16 - r() * 8; for (let q = 0; q < 90; q++) { const s = s0 + r() * 22, z = z0 - r() * 9; if (!near(s, z, 6)) put.push(['wheat', s, this.h(s, z), z, r() * 6, 1 + r() * .3]); } }
+    for (let q = 0; q < 2; q++) { const s = (i + q / 2) * CH; if (!near(s, -7.6, 3)) put.push(['pole', s, this.h(s, -7.6), -7.6, 0, 1]); }
+    return { m, put };
+  }
+  // the track, tunnels, bridges: laid again around the train
+  update(D, all) {
+    this.g.position.x = this.base - D; const c = Math.floor(D / CH); if (!all && c === this.at) return; this.at = c; this.base = 0;
+    for (let i = c - BACK; i <= c + AHEAD; i++) if (!this.chunks.has(i)) this.chunks.set(i, this.chunk(i)); for (const [i, k] of this.chunks) if (i < c - BACK || i > c + AHEAD) { k.m.geometry.dispose(); k.m.removeFromParent(); this.chunks.delete(i); }
+    const o = this.o, F = this.fields; for (const k in F) F[k].n = 0; const put = (n, x, y, z, yaw = 0, k = 1) => { o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(k); o.updateMatrix(); F[n]?.put(o.matrix); }; const sails = [];
+    for (const k of this.chunks.values()) for (const p of k.put) if (p[0] === 'sail') sails.push(p); else put(...p);
+    const a = Math.floor((c - 2.2) * CH / 10), b = Math.ceil((c + 3.6) * CH / 10); for (let i = a; i <= b; i++) { const s = i * 10; const pit = this.pits.some(([p, q]) => s + 5 > p && s - 5 < q); put('track', s, 0, 0); put('track', s, -.06, 4.6); if (!pit) put('ballast', s, 0, 0); if (this.leg.boss === 'iron') put('track', s, -.03, -5.4); }
+    for (const [p, q] of this.pits) for (let s = p; s < q; s += 10) if (s > D - 130 && s < D + 190) put('bridge', s + 5, 0, 0);
+    for (const [p, q] of this.holes) { if (p > D + 190 || q < D - 130) continue; for (let s = p; s < q; s += 10) put('tunnel', s + 5, 0, 0); put('portal', p, 0, 0); put('portal', q, 0, 0, Math.PI); }
+    if (this.flat) for (let s = this.flat[0] + 6; s < this.flat[1]; s += 19) put('lamp', s, -.3, -4.6);
+    for (const k in F) F[k].done(); this.mills ||= []; this.mills.forEach((m) => m.removeFromParent()); this.mills = sails.map((p) => { const m = model(this.id + '_sails'); m.scale.setScalar(p[5]); m.position.set(p[1] - Math.sin(p[4]) * -2.3 * p[5], p[2] - .7 * p[5] + 6.9 * p[5], p[3] + Math.cos(p[4]) * 2.3 * p[5]); m.rotation.y = p[4]; m.rotation.order = 'YXZ'; this.g.add(m); return m; });
+    this.water ||= (() => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 260), new THREE.MeshStandardMaterial({ roughness: .12, metalness: .1 })); w.rotation.x = -Math.PI / 2; this.g.add(w); return w; })(); const pit = this.pits.find(([p, q]) => q > D - 130 && p < D + 190); this.water.visible = !!pit; if (pit) { this.water.scale.x = pit[1] - pit[0] + 10; this.water.position.set((pit[0] + pit[1]) / 2, -13.4, -40); this.water.material.color.set(this.L.water); }
+  }
+  // far hills that hardly move
+  ridges() {
+    for (const m of [...this.far.children]) { m.geometry.dispose(); m.removeFromParent(); }
+    const cy = this.id === 'canyon'; [[-150, .16, 20], [-205, .08, 32]].forEach(([z, k, H], j) => {
+      const P = [], I = [], per = 640, n = 160; for (let i = 0; i <= n * 2; i++) { const x = i / n * per, a = (x % per) / per * 6.283, w = noise3(Math.cos(a) * 3 + j * 9, Math.sin(a) * 3, j + this.r0) + .5, w2 = noise3(Math.cos(a) * 11, Math.sin(a) * 11, j + 7); let y = cy ? H * (smooth(.42, .5, w) * .8 + smooth(.62, .66, w) * .5 + .15 + w2 * .08) : H * (w * 1.1 + w2 * .3); P.push(x - per, y, 0, x - per, -30, 0); if (i) { const q = i * 2; I.push(q - 2, q - 1, q, q, q - 1, q + 1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const c = C(this.L.far[j]).lerp(this.scene.fog.color, .35 + j * .25); if (this.S.night) c.multiplyScalar(.5); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, fog: false })); m.position.z = z; m.userData = { k, per }; m.frustumCulled = false; this.far.add(m);
+    });
+  }
+  // the station at s (or the Haven)
+  station(s) {
+    this.fix.clear(); this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    if (this.leg.haven) { this.flat = [s - 30, s + 130]; put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + (this.id === 'hills' ? 'farm' : 'saloon'), s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
+    else { put('sign', s - 4, -6.4); put('station', s + 22 + (this.r0 % 18), -11); put('watertower', s + 56, -8.6); put('coalshed', s + 68, -9.4); if (this.id === 'canyon') put('canyon_saloon', s + 5, -16, -.3, .15); else put('hills_barn', s + 2, -19, -.3, .2); }
+    const m = merge(g); m.traverse((q) => { if (q.isMesh) q.frustumCulled = true; }); this.fix.add(m);
+  }
+  // moves the station further away (while a boss fight lasts)
+  push(d) { this.shift += d; this.fix.position.x = this.shift; }
+  settle() { if (!this.shift) return; const s = this.st + this.shift; this.shift = 0; this.fix.position.x = 0; this.station(s); for (const [i, c] of this.chunks) { c.m.geometry.dispose(); c.m.removeFromParent(); this.chunks.delete(i); } this.at = NaN; }
+  frame(dt, t, D, camX, gap, inTunnel) {
+    this.update(D); this.sky.position.set(camX, 0, 0); this.sky.material.uniforms.uT.value = t; this.sky.material.uniforms.uDusk.value = clamp(1.15 - gap / 330, .1, 1); for (const m of this.mills) m.rotation.z = -t * .5;
+    for (const m of this.far.children) m.position.x = camX - ((D + camX) * m.userData.k) % m.userData.per + m.userData.per * .5 - 60; this.dark = lerp(this.dark || 0, inTunnel, 1 - Math.exp(-dt * 4)); const w = 1 - this.dark * .72; this.sun.intensity = this.S.k * w; this.hemi.intensity = this.S.amb * (1 - this.dark * .5);
+    this.sun.target.position.set(camX, 2, 0); this.sun.position.copy(this.dir).multiplyScalar(60).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
+  }
+}

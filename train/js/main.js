@@ -1,0 +1,181 @@
+// Last Train: the loop, the camera, what happens on a leg.
+import * as THREE from 'three';
+import { EffectComposer } from '../vendor/post/EffectComposer.js';
+import { RenderPass } from '../vendor/post/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/post/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/post/OutputPass.js';
+import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, give, checkpoint, lose, unit } from './state.js';
+import { WORLDS, UNITS, SAFE_BRIDGE, MATS } from './data.js';
+import { drive, shovel } from './sim.js';
+import { makeLeg, open, LOOT } from './route.js';
+import { loadAll, model, merge, rig, dropRig } from './assets.js';
+import { setLow, time, wind } from './mats.js';
+import { World } from './world.js';
+import { Train, FLOOR, centre } from './train.js';
+import { Puffs, Dusk } from './fx.js';
+import { Player, GROUND, LANE } from './player.js';
+import { Life } from './enemies.js';
+import { makeBoss } from './bosses.js';
+import { pose } from './pose.js';
+import { inp, initInput, readInput, endInput, hit, letGo } from './input.js';
+import { Hud, key } from './hud.js';
+import { sfx, initAudio, audioFrame, toggleMute } from './audio.js';
+import { INTRO, LETTERS, HAVEN, TIPS } from './story.js';
+import { damp, clamp, lerp } from './noise.js';
+
+const $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), TEST = Q.has('test'), coarse = matchMedia('(pointer:coarse)').matches;
+const G = { t: 0, v: 10, state: 'load', shake: 0, near: null, useP: 0, sinceHit: 9, halt: false, block: null, quality: clamp(Q.has('q') ? +Q.get('q') : load('lasttrain_q', coarse ? 1 : 2), 0, 2), warned: {} };
+let R, scene, cam, comp, bloom, cx = -6, cy = 3, dist = 24, hud, pm, V = new THREE.Vector3(), lootG, props = [];
+
+function setup() {
+  R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: G.quality === 0, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.PCFSoftShadowMap; R.info.autoReset = false; setLow(G.quality === 0);
+  G.scene = scene = new THREE.Scene(); cam = G.cam = new THREE.PerspectiveCamera(34, 1, .5, 420); pm = new THREE.PMREMGenerator(R);
+  if (G.quality > 0) { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: G.quality > 1 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .5, 1); comp.addPass(bloom); comp.addPass(new OutputPass()); }
+}
+let scaleP = 1;
+function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][G.quality]) * scaleP; R.setPixelRatio(pr); R.setSize(w, h); comp?.setPixelRatio(pr); comp?.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; if (G.fx) G.fx.mat.uniforms.uPx.value = h * pr / (2 * Math.tan(17 * Math.PI / 180)); }
+function render() { R.info.reset(); if (comp) comp.render(); else R.render(scene, cam); }
+
+// ---------- a leg
+function begin(at = {}) {
+  const w = S.world >= WORLDS.length ? S.sw : S.world, side = S.world >= WORLDS.length; const L = G.leg = at.leg || (side ? makeLeg(S.seed, w, 3, S.track, S.sides + 2) : makeLeg(S.seed, w, S.leg, S.track)); if (side) L.side = true; L.len += S.push; G.sEnd = L.len; G.push = 0;
+  G.train.build(); hud.build(); G.world.start(L, G.train.len); makeEnv(); G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.life.clear(); clearProps(); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
+  const P = G.player; P.place(-3.8); cx = P.x; lootG = new THREE.Group(); G.world.g.add(lootG);
+  for (const o of L.loot) if (!S.got[o.id]) { const m = merge(model(o.k)); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
+  L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = merge(model('barricade')); m.position.set(e.s, 0, 0); G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') for (let q = 0; q < e.n; q++) { const s = e.s + q * 30, a = merge(model('hook')), c = merge(model('coal')); a.position.set(s, -.1, 0); c.position.set(s, 5.75, .2); G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } });
+  if (L.haven) { const h = HAVEN[L.world ? 'canyon' : 'hills'], r = rig(h.rig); r.o.position.set(L.len + 47, GROUND, LANE - .1); G.world.g.add(r.o); G.npc = { r, h, s: L.len + 47 }; }
+  if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {};
+}
+function clearProps() { for (const p of props) { p.o.removeFromParent(); p.post?.removeFromParent(); } props = []; lootG?.removeFromParent(); if (G.npc) { dropRig(G.npc.r); G.npc = null; } }
+let envT; function makeEnv() { if (!G.quality) return; const s = new THREE.Scene(), k = G.world.sky, u = k.material.uniforms, old = u.uDusk.value; u.uDusk.value = 0; k.position.set(0, 0, 0); scene.remove(k); s.add(k); const gr = new THREE.Mesh(new THREE.CircleGeometry(300, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(G.world.L.ground[0]).multiplyScalar(G.world.S.night ? .1 : .7) })); gr.rotation.x = -Math.PI / 2; gr.position.y = -3; s.add(gr); envT?.dispose(); envT = pm.fromScene(s, .02, 1, 400); scene.add(k); u.uDusk.value = old; scene.environment = envT.texture; scene.environmentIntensity = G.world.S.night ? .7 : .42; }
+const fade = (then, ms = 500) => { if (TEST) { then(); return; } G.state = 'wait'; $('#fade').classList.add('on'); setTimeout(() => { then(); setTimeout(() => $('#fade').classList.remove('on'), 60); }, ms); };
+// the choice at a station
+function stopMenu(tab = 'track') { G.state = 'menu'; document.body.classList.remove('playing'); const side = S.world >= WORLDS.length; hud.train(tab, side ? 'side' : S.leg === 0 && S.world > 0 ? 'haven' : 'stop'); }
+function endLeg() {
+  const L = G.leg; S.stats.legs++; S.again = 0; S.at = 'stop'; S.v = 10; S.gap = Math.max(S.gap, 150); for (const u of S.train) u.fire = 0; G.life.clear(); let letter;
+  if (L.side) S.sides++; else if (L.haven) { S.world++; S.leg = 0; S.hp = stat.health(); S.coal = Math.max(S.coal, 26); S.gap = 300; for (const u of S.train) u.hp = Math.max(u.hp, maxHp(u) * .7); } else { letter = LETTERS[WORLDS[L.world].id]?.[S.leg]; S.leg++; }
+  S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; checkpoint(); save(); fade(() => { if (letter) { G.state = 'menu'; hud.text('Found at the station', [letter], 'Go on', () => stopMenu()); } else stopMenu(); }, 700);
+}
+G.depart = (track, w) => { S.track = track; S.sw = w; S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 10; S.fire = Math.max(S.fire, 48); checkpoint(); save(); fade(() => begin()); };
+G.rebuilt = () => { G.train.build(); hud.build(); };
+G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = Math.max(3, G.v); save(); };
+
+// ---------- things other files call
+G.say = (t, s) => hud.say(t, s);
+const tip = (k, t = TIPS[k], s = 5) => { if (S.seen[k]) return false; S.seen[k] = 1; hud.say(t, s); return true; };
+const warn = (k, t, s = 4) => { if ((G.warned[k] || -99) > G.t - 14) return; G.warned[k] = G.t; hud.say(t, s); sfx.warn(); };
+G.canLeave = () => G.v < 4.6 && S.D > G.sEnd - 40;
+G.screen = (x, y, z = 1) => { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; };
+G.got = (o, x, y) => { const t = Object.entries(o).map(([k, n]) => `+${n} ${k === 'coal' ? 'Coal' : MATS[k]}`); if (t.length) hud.pop(...G.screen(x, y), t.join('<br>')); };
+G.alarm = (what, i) => { if (what === 'fire') warn('fire' + i, `The ${UNITS[S.train[i].k].name.toLowerCase()} ${TIPS.fire}`); };
+G.bossDown = () => { S.bossDead = true; const g = give({ gold: 4, gears: 6, iron: 10 }); G.got(g, G.player.x, G.player.y + 2); G.say('It is over. The way to the Haven is free!', 5); G.life.cars.forEach((c) => (c.leave ||= c.t)); G.world.settle(); for (const p of props) if (p.loot) { p.s = G.sEnd + p.x; } lootG.position.x = G.push; if (G.npc) { G.npc.s += G.push; G.npc.r.o.position.x = G.npc.s; } S.push += G.push; G.push = 0; for (const p of props) if (p.loot) p.o.position.x = p.s - lootG.position.x; save(); };
+G.breakBlock = (shot) => { const b = G.block; if (!b) return; G.fx.boom(b.x, 1.2, 0); for (let i = 0; i < 12; i++) G.fx.dust(b.x + Math.random() * 3, 1 + Math.random() * 2, 1, [.5, .36, .22], { vy: 5 * Math.random(), vx: 6 * Math.random() }); b.p.o.removeFromParent(); props = props.filter((q) => q !== b.p); S.done[b.p.i] = 1; G.block = null; if (shot) G.got(give({ wood: 3 }), Math.min(b.x, 8), 3); };
+G.closeMenu = () => { hud.close(); G.state = 'play'; };
+G.setQuality = (q) => { store('lasttrain_q', q); G.keep(); const u = new URL(location); u.searchParams.delete('q'); location.replace(u); };
+
+function fail(why) {
+  if (G.state !== 'play') return; G.state = 'over'; sfx.lose(); letGo(); const D = S.D, r = lose(), T = { dusk: 'The Dusk has caught you', health: 'You passed out', missed: 'The train left without you' }[why];
+  const t = r.how === 'station' ? ['You wake up at the last station. What you collected since then is gone. Your wagons and your gear are still there.'] : r.how === 'wagon' ? [`You make it back to the cab. But the ${UNITS[r.unit.k].name.toLowerCase()} at the end of the train is gone.`] : ['There is nothing left behind the engine. You roll back to the last Haven, and people there give you an old sleeper wagon.']; save();
+  const go = () => { G.state = 'menu'; hud.text(T, t, 'Get up', () => { if (r.how === 'wagon') { G.life.foes.concat().forEach((f) => { f.gone = true; f.car = null; f.r.o.visible = false; dropRig(f.r); }); G.life.foes = []; for (const c of G.life.cars) { c.o.removeFromParent(); if (c.h) dropRig(c.h); } G.life.cars = []; G.life.bombs.forEach((b) => (b.gone = true)); S.D = D; G.rebuilt(); G.player.place(-3.8); G.state = 'play'; if (why === 'missed') G.leaving = true; save(); } else { if (r.how === 'haven') S.at = 'leg'; begin(); } }); }; if (TEST) go(); else { $('#fade').classList.add('red'); setTimeout(() => { $('#fade').classList.remove('red'); go(); }, 1300); }
+}
+
+// ---------- what you can do where you stand
+function interact(dt) {
+  const P = G.player, T = G.train; G.near = null; let n = null;
+  const foeNear = G.life.foes.some((f) => !f.car && f.st !== 'dead' && Math.abs(f.x - P.x) < 2 && Math.abs(f.y - P.y) < 1.5);
+  if (P.on === 'ground') {
+    const s = S.D + P.x; let best = 1.25; for (const p of props) if (p.loot && (p.k === 'crate' || p.k === 'chest') && Math.abs(p.s - s) < best) { best = Math.abs(p.s - s); n = { label: p.k === 'crate' ? 'Open the crate' : 'Open the chest', word: 'Open', hold: p.k === 'crate' ? .45 : 1, done: () => openBox(p) }; }
+    if (G.npc && Math.abs(G.npc.s - s) < 1.6) n = { label: `Talk to ${G.npc.h.who}`, word: 'Talk', tap: () => { G.state = 'menu'; hud.text(G.npc.h.who, G.npc.h.lines, 'Goodbye', () => { G.state = 'play'; if (!S.seen['gift' + S.world]) { S.seen['gift' + S.world] = 1; G.got(give({ gears: 3, wood: 8 }), P.x, 2); sfx.chest(); save(); } }); } };
+    const g = T.gate(P.x); if (!n && g.d < 1 && P.y < .8) n = { label: 'Get on the train', word: 'Get on', tap: () => P.board(g) };
+  } else if (P.on === 'train' && P.air < .15 && !foeNear) {
+    const g = T.gate(P.x), i = T.unitAt(P.x), u = S.train[i], c = centre(i), lost = maxHp(u) - u.hp, low = P.y < 3;
+    if (low && g.d < .75 && (G.canLeave() || G.halt)) n = { label: 'Get off', word: 'Get off', tap: () => P.leave(g) };
+    else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 7, P.y + .5, .5, { vy: 2 }); } };
+    else if (low) {
+      if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Get some at the next station', word: 'Empty', tap: () => sfx.no() }; } }
+      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'cannon') { const t = G.life.cannonAim(), k = clamp(1 - (G.cannonT || 0) / UNITS.cannon.load[u.lv - 1]); if (t) n = { label: k < 1 ? 'Loading' : 'Fire the cannon', word: 'Fire', act: 'work', wait: k, hold: .12, soft: k < 1, done: () => { if (G.life.cannon()) G.cannonT = UNITS.cannon.load[u.lv - 1]; } }; } else if (u.k === 'workshop') n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons'); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; }
+      if ((!n || (n.soft && u.k === 'engine' && lost > 50)) && lost > 1) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
+    } else if (lost > 1 && T.roof(P.x) !== null) n = null;
+  }
+  G.near = n; P.act = ''; if (!n) { G.useP = 0; return; }
+  if (n.tap) { G.useP = 0; if (hit('use')) { sfx.ui(); n.tap(); } return; }
+  if (inp.use && !n.soft) { P.act = n.act || ''; if (n.act === 'shovel') { P.face = 1; P.x = damp(P.x, -3.5, 8, dt); } if (n.rest) { S.hp = Math.min(stat.health(), S.hp + UNITS.sleeper.rest[lvl('sleeper') - 1] * dt); G.useP = S.hp / stat.health(); if ((G.restT = (G.restT || 0) - dt) < 0) { G.restT = .9; sfx.rest(); } return; } G.useP += dt / n.hold; if (G.useP >= 1) { G.useP = 0; n.done(); } } else { G.useP = n.wait ?? 0; if (n.wait === 1) G.useP = 0; }
+}
+function openBox(p) { const o = open(p.k, p.id, G.leg.seed, G.leg.world), g = give(o); S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'crate' ? sfx.crate : sfx.chest)(); for (let i = 0; i < 9; i++) G.fx.dust(p.s - S.D, .4, p.z, [.62, .44, .27], { vy: 3 * Math.random(), vx: 4 * (Math.random() - .5) }); G.got(g, p.s - S.D, 1.3); if (!Object.keys(g).length) hud.say(TIPS.full); }
+
+// ---------- what happens on the way
+function events(dt) {
+  const L = G.leg, D = S.D, P = G.player, T = G.train;
+  L.events.forEach((e, i) => {
+    const d = e.s - D;
+    if (e.t === 'tunnel') { if (d < 230 && d > 0 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; sfx.whistle(); hud.say(TIPS.tunnel, 4); } }
+    else if (e.t === 'bridge') { if (d < 210 && d > 0 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; hud.say(L.world === 1 ? TIPS.bridge : TIPS.bridge0, 5); if (L.world === 1) sfx.warn(); } if (L.world === 1 && d < 0 && D + T.tail < e.s + e.len && G.v > SAFE_BRIDGE + .4) { G.shake = Math.max(G.shake, .3); G.bt = (G.bt || 0) - dt * (G.v / 9); if (G.bt < 0) { G.bt = .55; sfx.creak(); T.hurt((Math.random() * T.n) | 0, 5); warn('fast', 'Too fast for this bridge! {brake} to brake!', 2); } } }
+    if (S.done[i]) return;
+    if (e.t === 'raid' && d < 0) { S.done[i] = 1; G.life.raid(e); tip('raid') || hud.say(e.by === 'horse' ? 'Riders! They throw dynamite.' : 'Raiders are coming!', 3); }
+    else if (e.t === 'hooks' && d < 200 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; tip('hooks', TIPS.hooks, 7) || hud.say('Coal sacks ahead!', 3); } else if (e.t === 'boss' && d < 0) { S.done[i] = 1; S.done.boss = 1; G.life.boss = makeBoss(G, e.boss); sfx.horn(); hud.say(G.life.boss.K.name + '!', 3); setTimeout(() => G.life.boss && hud.say(TIPS.bomb, 6), TEST ? 0 : 3500); }
+  });
+  if (G.life.boss?.alive) { const n = G.v * dt; G.push += n; G.sEnd += n; G.world.push(n); lootG.position.x = G.push; if (G.npc) G.npc.r.o.position.x = G.npc.s + G.push; }
+  // roadblocks
+  const b = props.find((p) => p.block); if (b) { const x = b.s - D; G.block = x < 260 ? { x, p: b } : null; if (x < 240 && !G.warned['b' + b.i]) { G.warned['b' + b.i] = G.t; hud.say(TIPS.block, 5); sfx.warn(); } if (x < 6.8) { const f = clamp((G.v - 5) / 9), pl = lvl('engine') > 2 ? .35 : 1; sfx.crash(); G.shake = 1.2 * f + .2; T.hurt(0, (4 + 38 * f) * pl); G.v *= 1 - .6 * f; if (P.on === 'train' && f > .4) P.vx = 6; G.breakBlock(false); } } else G.block = null;
+  // tunnels sweep the roofs
+  const inn = (x) => G.world.holes.some(([a, c]) => D + x > a && D + x < c); if (P.y > 3 && P.on !== 'ground' && inn(P.x)) { P.inv = 0; P.hurt(38); const g = T.gate(P.x); P.on = 'train'; P.x = g.x; P.y = 2; P.vy = 0; sfx.crash(); G.shake = 1; } for (const f of G.life.foes) if (!f.car && f.y > 3 && f.st === 'walk' && inn(f.x)) G.life.damage(f, 99, -1);
+  // sacks of coal over the roofs
+  for (const p of props) if (p.hook && !p.got) { const x = p.s - D; if (Math.abs(x - P.x) < 1.25 && P.y > 4.55 && P.on !== 'ground') { p.got = 1; p.o.removeFromParent(); G.got(give({ coal: 5 }), P.x, P.y + 2); sfx.coal(); } }
+  // loot that you just run over
+  if (P.on === 'ground') for (const p of [...props]) if (p.loot && p.k !== 'crate' && p.k !== 'chest' && Math.abs(p.s - D - P.x) < .85 && P.y < 1.2) { const g = give({ [p.k]: p.n }); if (Object.keys(g).length) { S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'coal' ? sfx.coal : sfx.take)(); G.got(g, P.x, 1.8); } else if (!(G.fullT > G.t)) { G.fullT = G.t + 5; hud.say(p.k === 'coal' ? 'The tender is full.' : TIPS.full, 3); } }
+}
+function station() {
+  const L = G.leg, D = S.D, P = G.player, tail = D + G.train.tail, s = G.sEnd; G.crawl = false; if (G.life.boss) return;
+  if (D > s - 52 && !G.leaving) { if (L.haven) { G.crawl = true; if (D > s + 58) { if (!G.halt) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } } } else { G.crawl = tail < s + LOOT - 6; if (!G.crawl) { G.leaving = true; sfx.whistle(1); if (P.on === 'ground') hud.say('The train is leaving! Get on!', 4); } } if (!G.warned.st) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 9) || hud.say(L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); } }
+  if (P.on === 'ground' && !G.halt && P.x < G.train.tail - (G.leaving ? 20 : 34)) { fail('missed'); return; }
+  if (P.on === 'ground' && !G.halt && P.x < G.train.tail + 6 && (G.tailT || 0) < G.t) { G.tailT = G.t + 6; hud.say('That is the last wagon! Get on!', 3); sfx.warn(); }
+  if (G.leaving && P.on !== 'ground' && tail > s + LOOT + 22) endLeg();
+}
+function hints() {
+  if (S.world || S.leg) return; if (S.D > 6 && tip('start', TIPS.start[0], 7)) return; if (S.stats.coal >= 3) tip('start2', TIPS.start[1], 5);
+}
+let saveT = 0, autoT = 0;
+function play(dt) {
+  const P = G.player; S.stats.time += dt; if (hit('pause')) { G.state = 'menu'; hud.pause(); return; } if (hit('train')) { G.state = 'menu'; hud.train('wagons', G.halt ? 'haven' : null); return; } if (hit('mute')) hud.say(toggleMute() ? 'Sound off' : 'Sound on', 1.5);
+  const e = has('engine'), d = { fire: S.fire, coal: S.coal, v: G.v, gap: S.gap, D: S.D }, w = WORLDS[G.leg.world]; G.vent = inp.brake;
+  drive(d, { n: S.train.length, engine: e.lv, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, crawl: G.crawl, halt: G.halt, dusk: stat.dusk(w.dusk), engineHp: e.hp / maxHp(e) }, dt); Object.assign(S, { fire: G.halt ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v;
+  if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
+  if (S.gap <= 0) return fail('dusk');
+  if (hit('hit')) G.life.attack(); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); events(dt); station(); if (G.state !== 'play') return; hints();
+  S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
+  G.cannonT = Math.max(0, (G.cannonT || 0) - dt); if (lvl('cannon') > 2 && !G.cannonT && (autoT -= dt) < 0) { autoT = .6; if (G.life.cannon()) G.cannonT = UNITS.cannon.load[2] * 1.8; }
+  G.sinceHit += dt; if (G.sinceHit > 7) S.hp = Math.min(stat.health(), S.hp + 1.3 * dt); if (S.hp <= 0) return fail('health'); if ((saveT += dt) > 5) { saveT = 0; G.keep(); }
+}
+function step(dt) {
+  G.t += dt; time.value = G.t; readInput(); wind.value = 1; const P = G.player, T = G.train;
+  if (G.state === 'play') play(dt); else if (G.state === 'title') { G.v = 12; S.D += G.v * dt; S.fire = 60; pose(P.r, 'shovel', dt, { p: (G.t * .8) % 1, face: 1 }); P.r.o.position.set(-3.6, FLOOR, .4); } else if (G.state === 'menu' && hud.menu && hit('pause') && hud.menu !== 'text' && !hud.stop && hud.menu === 'pause') G.closeMenu(); else if (G.state === 'menu' && hud.menu === 'train' && !hud.stop && (hit('pause') || hit('train'))) G.closeMenu();
+  const live = G.state === 'play' || G.state === 'title', q = live ? dt : 0; const inside = G.state === 'title' ? Math.sin(G.t * .25) > -.2 : P.on !== 'ground' && P.y < 3.2 && P.on !== 'climb' || (P.on === 'climb' && P.y < 2.4);
+  if (q) { T.step(q, G.t, G.v, inside, P.x); G.fx.step(q, G.v); } if (G.npc) { const d = P.x - (G.npc.s + G.push - S.D); pose(G.npc.r, 'idle', dt, { face: d < 0 ? -1 : 1 }); }
+  if (G.v > 8 && q && Math.random() < q * 5) { G.fx.dust(-Math.random() * T.len, -.2, 1.8, G.world.L.dust, { a: .2 }); }
+  // camera
+  const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : P.on === 'ground' ? 25 : inside ? 21.5 : 25) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' ? 2.3 : inside ? 2.75 : 4.6) + (G.life.boss?.id === 'iron' ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); dist = damp(dist, want, 2.2, dt); G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
+  const D = S.D, tun = G.world.holes?.some(([a, b]) => D + cx > a && D + cx < b) ? 1 : 0; G.world.frame(dt, G.t, D, cx, S.gap, tun); G.dusk.step(dt, G.t, T.tail + 12 - Math.min(S.gap, 120) * .2 - Math.max(0, S.gap - 120) * .05, clamp(1 - S.gap / 200)); if (G.dusk.flash === 1 && S.gap < 260 && live) sfx.thunder(); T.lamp.intensity = damp(T.lamp.intensity, (inside ? 6 : 0) + tun * 9, 6, dt);
+  hud.draw(dt); audioFrame(dt, { v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1 - S.gap / 180), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && G.life.danger, world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
+}
+
+// ---------- title
+function title(had) {
+  G.state = 'title'; $('#load').hidden = true; const b = $('#btns'); b.hidden = false; const wo = S.world >= WORLDS.length ? 'Side lines' : `${WORLDS[S.world].name}, leg ${S.leg + 1}`;
+  b.innerHTML = had ? `<button class="big" data-go>Continue<small>${wo}</small></button><button data-new>New game</button>` : '<button class="big" data-new>Start</button>';
+  b.querySelector('[data-go]')?.addEventListener('click', () => { initAudio(); sfx.whistle(); start(() => (S.at === 'stop' ? (begin(), stopMenu()) : begin())); });
+  b.querySelector('[data-new]').addEventListener('click', () => { initAudio(); sfx.ui(); b.innerHTML = `${had ? '<p>Your old train will be gone.</p>' : ''}<button class="big" data-d="0">Calm<small>If you fail, you go back to the last station. You lose cargo, never wagons.</small></button><button class="big hard" data-d="1">Hard<small>If you fail, you keep going, but your last wagon is gone for good.</small></button>`; b.querySelectorAll('[data-d]').forEach((q) => q.addEventListener('click', () => { sfx.whistle(); reset(+q.dataset.d); start(() => { begin(); G.state = 'menu'; hud.text('Last Train', INTRO, 'Get to work', () => { G.state = 'play'; }); }); })); });
+}
+function start(then) { fade(() => { $('#screen').hidden = true; $('#ui').hidden = false; then(); if (coarse && innerWidth < innerHeight) hud.say('Turn your phone sideways to see more of your train.', 5); }); }
+
+async function boot() {
+  setup(); initInput($('#gl')); await loadAll(['engine', 'wagons', 'people', 'places', 'hills', 'canyon'], (p) => { $('#load i').style.width = p * 100 + '%'; });
+  G.fx = new Puffs(scene, G.quality ? 520 : 260); G.dusk = new Dusk(scene, G.quality ? 90 : 55); G.train = new Train(scene, G.fx); G.world = new World(scene, G.quality); G.player = new Player(G); G.life = new Life(G); G.hud = hud = new Hud(G);
+  const had = restore(), keepS = JSON.stringify(S); if (!had) { S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon'].map((k) => unit(k)); S.coal = 30; }
+  // the title shows your own train on a quiet piece of the line
+  const L = makeLeg(7, Math.min(1, S.world), 1, 'quiet'); L.events = []; L.time = 1; L.haven = false; L.loot = []; S.D = 60; begin({ leg: L }); document.body.classList.remove('playing'); const back = () => { for (const k in S) delete S[k]; Object.assign(S, JSON.parse(keepS)); }; G.fromTitle = back;
+  resize(); addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } } }); addEventListener('pagehide', () => G.keep());
+  $('#btns').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) back(); }, true); title(had); if (TEST) window.T = { G, S, step, render, R, inp, hud, begin, start, back, reset, fail, endLeg, stopMenu, WORLDS, props: () => props, give, unit, save, cam, scene };
+  let last = performance.now(), slow = 0, n = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); render(); }
+    if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && scaleP > .6 && n > 200) { scaleP -= .12; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true;
+}
+boot().catch((e) => { console.error(e); $('#sub').textContent = 'The game could not start: ' + e.message; });
