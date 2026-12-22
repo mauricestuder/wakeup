@@ -27,6 +27,7 @@ export function initInput(cv) {
   document.querySelectorAll('#touch [data-k]').forEach((b) => {
     const k = b.dataset.k;
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); inp.touch = true; hold[k] = true; inp.pressed.add(k); b.classList.add('on'); b.setPointerCapture(e.pointerId); });
+    b.addEventListener('touchend', (e) => e.preventDefault());   // otherwise the tap also hits the menu that just opened
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { hold[k] = false; b.classList.remove('on'); });
   });
 }

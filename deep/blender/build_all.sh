@@ -4,6 +4,6 @@
 set -e
 cd "$(dirname "$0")"
 PY=${PY:-python3}
-for f in sub base wreck plants rocks items sealife angler; do
+for f in sub base wreck plants rocks items sealife angler ores crew rooms; do
   "$PY" "$f.py"
 done

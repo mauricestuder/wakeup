@@ -5,7 +5,10 @@ export const MATS = {
 };
 
 // where to look for a material
-export const WHERE = { scrap: 'on the reef and the slope', copper: 'on the reef and the slope', quartz: 'on the Twilight Slope', sulphur: 'in the Midnight Hollow', glowcrystal: 'in the Midnight Hollow', abyssore: 'in the Trench' };
+export const WHERE = { scrap: 'on the open sea floor', copper: 'in the cave to the right of your base', quartz: 'in the caves of the Twilight Slope', sulphur: 'in the Midnight Hollow', glowcrystal: 'in the Midnight Hollow', abyssore: 'in the Trench' };
+// ores sit in the cave walls and have to be hammered out: hits with the first hammer, pieces you get
+export const ORES = { copper: { hits: 3, n: 2 }, quartz: { hits: 4, n: 2 }, sulphur: { hits: 5, n: 2 }, glowcrystal: { hits: 6, n: 2 }, abyssore: { hits: 8, n: 2 } };
+export const REGROW = 420;   // seconds under water until something lies there again
 
 // Your base grows in stages. All buildings of a stage finished = next base level.
 export const STAGES = [
@@ -16,6 +19,7 @@ export const STAGES = [
   { name: 'Ocean city', parts: ['dome'] },
 ];
 // slot: where it goes if you do not choose. cost[n] pays for level n + 1, text(level) says what that level gives.
+export const DRONE = [75, 55, 40];
 export const PARTS = {
   workshop: { name: 'Workshop', slot: 'g-1', cost: [{ scrap: 4, copper: 2 }, { scrap: 6, copper: 5, quartz: 3 }, { scrap: 8, sulphur: 3, glowcrystal: 3 }], text: (l) => ['Lets you upgrade your submarine.', 'Submarine parts up to level 3.', 'Submarine parts up to level 4, for the Trench.'][l - 1] },
   oxygen: { name: 'Oxygen plant', slot: 'g1', cost: [{ scrap: 4, copper: 4 }, { copper: 5, quartz: 4 }, { quartz: 5, glowcrystal: 4 }], text: (l) => `+${l * 50} s of oxygen on every expedition.` },
@@ -24,7 +28,7 @@ export const PARTS = {
   lab: { name: 'Laboratory', slot: 'g3', cost: [{ scrap: 4, quartz: 5 }, { quartz: 4, sulphur: 3 }, { glowcrystal: 4, sulphur: 3 }], text: (l) => ['Turns creature scans into the electric shock.', 'New technology: rock drill and quiet engine.', 'New technology: abyss armour.'][l - 1] },
   quarters: { name: 'Living quarters', slot: 'g-3', cost: [{ scrap: 8, copper: 4 }, { scrap: 8, quartz: 4 }, { scrap: 8, glowcrystal: 3 }], text: (l) => `Your crew moves in. If you sink, they save ${[40, 70, 100][l - 1]}% of your cargo.` },
   garden: { name: 'Greenhouse', slot: 'g4', cost: [{ scrap: 6, quartz: 4, sulphur: 2 }, { quartz: 4, sulphur: 4 }, { quartz: 5, glowcrystal: 5 }], text: (l) => `Healthy food: you use ${l * 10}% less oxygen.` },
-  drones: { name: 'Drone bay', slot: 'u-1', cost: [{ scrap: 8, copper: 5, glowcrystal: 2 }, { copper: 6, glowcrystal: 4 }, { copper: 6, sulphur: 4, glowcrystal: 4 }], text: (l) => `Drones bring 1 material every ${[40, 28, 18][l - 1]} s while you are on an expedition.` },
+  drones: { name: 'Drone bay', slot: 'u-1', cost: [{ scrap: 8, copper: 5, glowcrystal: 2 }, { copper: 6, glowcrystal: 4 }, { copper: 6, sulphur: 4, glowcrystal: 4 }], text: (l) => `Drones bring 1 material every ${DRONE[l - 1]} s while you are on an expedition.` },
   aquarium: { name: 'Aquarium', slot: 'u1', cost: [{ scrap: 6, quartz: 4, glowcrystal: 2 }, { quartz: 5, glowcrystal: 3 }, { quartz: 6, glowcrystal: 5 }], text: (l) => `Small creatures you scanned live here. +${l * 20} hull, because it makes you happy.` },
   light: { name: 'Signal tower', slot: 'u2', cost: [{ scrap: 6, quartz: 4, glowcrystal: 4 }], text: () => 'Shows the way home, and lets you travel instantly to the outpost.' },
   reactor: { name: 'Reactor', slot: 'u-2', cost: [{ scrap: 10, sulphur: 6, glowcrystal: 5 }, { sulphur: 5, abyssore: 3 }, { sulphur: 5, abyssore: 5 }], text: (l) => `Your submarine is ${l * 8}% faster.` },
@@ -41,6 +45,7 @@ export const GEAR = {
   battery: { name: 'Battery', unit: 'power', levels: [100, 160, 240], cost: [{ copper: 6 }, { quartz: 3, glowcrystal: 4 }] },
   engine: { name: 'Engine', unit: 'speed', levels: [9, 11, 13.5], cost: [{ scrap: 5, copper: 3 }, { quartz: 4, sulphur: 4 }] },
   lamp: { name: 'Searchlight', unit: 'm range', levels: [66, 90, 120], cost: [{ quartz: 3 }, { glowcrystal: 4 }], scan: [null, 'glowsquid'] },
+  hammer: { name: 'Hammer', unit: 'strength', levels: [1, 1.5, 2.2], cost: [{ scrap: 4, copper: 3 }, { quartz: 3, sulphur: 3 }] },
   cargo: { name: 'Cargo hold', unit: 'pieces', levels: [10, 16, 24], cost: [{ scrap: 5 }, { scrap: 8, quartz: 3 }] },
 };
 export const TECH = {
@@ -84,16 +89,17 @@ export const CREATURES = {
 };
 export const ORDER = Object.keys(CREATURES);
 
-// how many pieces lie around: [material, x0, x1, y0, y1, count]
+// how much there is: [material, x0, x1, y0, y1, count]. Scrap lies on the sea floor, ores (see ORES) sit in the walls of caves.
 export const DEPOSITS = [
-  ['scrap', 14, 132, -36, -8, 16], ['copper', 14, 132, -36, -8, 9], ['copper', 26, 64, -57, -36, 6], ['scrap', 26, 64, -57, -36, 3],
-  ['scrap', 200, 254, -80, -60, 9], ['scrap', 140, 200, -79, -40, 9], ['scrap', 255, 345, -108, -80, 8], ['copper', 136, 345, -107, -40, 8], ['quartz', 140, 345, -107, -40, 11], ['quartz', 126, 162, -92, -60, 6], ['quartz', 246, 272, -122, -108, 6],
-  ['sulphur', 90, 320, -182, -140, 12], ['glowcrystal', 86, 320, -182, -130, 13], ['scrap', 210, 255, -183, -160, 9], ['scrap', 95, 205, -183, -150, 7], ['quartz', 90, 200, -182, -150, 5],
-  ['abyssore', 90, 295, -288, -250, 8], ['abyssore', 330, 347, -233, -215, 4], ['glowcrystal', 90, 290, -288, -250, 7], ['sulphur', 196, 212, -217, -205, 4],
+  ['scrap', 10, 136, -38, -8, 8], ['scrap', 140, 200, -79, -40, 5], ['scrap', 200, 254, -80, -60, 5], ['scrap', 255, 345, -108, -80, 4], ['scrap', 210, 255, -183, -160, 5], ['scrap', 95, 205, -183, -150, 3],
+  ['copper', 24, 98, -58, -38, 8], ['copper', 126, 168, -92, -56, 3], ['copper', 188, 230, -106, -80, 3],
+  ['quartz', 126, 168, -92, -56, 5], ['quartz', 188, 230, -106, -80, 5], ['quartz', 246, 280, -123, -108, 4], ['quartz', 90, 200, -182, -140, 3],
+  ['sulphur', 90, 320, -183, -138, 9], ['sulphur', 194, 214, -217, -203, 2], ['glowcrystal', 86, 320, -183, -130, 9], ['glowcrystal', 90, 290, -289, -245, 4],
+  ['abyssore', 90, 295, -289, -245, 7], ['abyssore', 326, 350, -235, -214, 3],
 ];
 export const CHESTS = [
-  { id: 'c1', x: 60, y: -50, give: { copper: 4, scrap: 4 } }, { id: 'c2', x: 212, y: -72, give: { quartz: 4, copper: 3 } },
-  { id: 'c3', x: 134, y: -84, give: { quartz: 5, copper: 4 } }, { id: 'c4', x: 256, y: -116, give: { quartz: 5, glowcrystal: 3 } },
-  { id: 'c5', x: 244, y: -176, give: { glowcrystal: 3, sulphur: 3 } }, { id: 'c6', x: 202, y: -212, give: { abyssore: 3, glowcrystal: 4 } }, { id: 'c7', x: 340, y: -226, give: { abyssore: 4 } },
+  { id: 'c1', x: 38, y: -50, give: { copper: 3, scrap: 3 } }, { id: 'c2', x: 212, y: -72, give: { quartz: 2, copper: 2 } },
+  { id: 'c3', x: 134, y: -84, give: { quartz: 3, copper: 3 } }, { id: 'c4', x: 256, y: -116, give: { quartz: 4, glowcrystal: 2 } },
+  { id: 'c5', x: 244, y: -176, give: { glowcrystal: 2, sulphur: 2 } }, { id: 'c6', x: 202, y: -212, give: { abyssore: 2, glowcrystal: 3 } }, { id: 'c7', x: 340, y: -226, give: { abyssore: 3 } },
 ];
 export const VENTS = [[172, -183], [196, -183], [286, -178], [104, -182], [128, -289], [232, -289]];
