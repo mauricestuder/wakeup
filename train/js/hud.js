@@ -15,7 +15,7 @@ const PX = {
   coal: '............/....kkkk..../...kssggkk../..ksggggeek./.kgsggeeeeek/.kggeeennnek/kggeeeennnnk/keeennnennnk/kennnnnnnnk./.knnnnnnkk../..kkkkkk..../............', heart: '............/.kkk...kkk../krrrk.krrrk./krpprkrrrrrk/rppprrrrrrrk/krprrrrrrrak/krrrrrrrrrak/.krrrrrrrak./..krrrrrak../...krrrak.../....krak..../.....k......' };
 const px = Object.fromEntries(Object.entries(PX).map(([k, t]) => [k, t.split('/').map((l, y) => l.replace(/(.)\1*/g, (m, c, x) => (PC[c] ? `<path d="M${x} ${y}h${m.length}v1h-${m.length}z" fill="${PC[c]}"/>` : ''))).join('')]));
 export const icon = (k) => (look.pixel ? `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${px[k]}</svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`);
-const pic = (k) => `<img class="pic" src="art/${k}.png" width="1088" height="600" alt="">`;
+const pic = (k) => `<img class="pic" src="art/${k}.png" width="204" height="112" alt="">`;
 const price = (c) => Object.entries(c).map(([k, n]) => `<span class="${(S.mats[k] || 0) >= n ? '' : 'miss'}" title="${MATS[k]}">${icon(k)}${n}</span>`).join('');
 export const key = (t) => t.replace(/\{(\w+)\}/g, (_, k) => (inp.touch ? { use: 'Use', hit: 'Hit', brake: 'Brake' }[k] : { use: 'E', hit: 'F', brake: 'Q' }[k]));
 

@@ -1,8 +1,8 @@
 // The picture behind the title: one small pixel picture, drawn again about 14 times a second with a little life in it.
 // art/title-mask.png says what moves: 1 smoke, 2 steam at the wheels, 3 fire, 4 storm sky, 10 and up lightning bolts.
-const cv = document.querySelector('#art'), box = document.querySelector('#screen'), W = 416, H = 234;
+const cv = document.querySelector('#art'), logo = document.querySelector('.title h1 img'), box = document.querySelector('#screen'), W = 416, H = 234;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = document.createElement('canvas'); small.width = W; small.height = H; const sc = small.getContext('2d'), cc = cv.getContext('2d');
+cv.width = W; cv.height = H; const sc = cv.getContext('2d'); // the browser makes it bigger with hard pixels (image-rendering)
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const pixels = (img) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, W, H); };
 let src, out, base, moving, bolts, boltAt, sparks = [], next = 1.2, flash = null, layout = '';
@@ -10,8 +10,10 @@ let src, out, base, moving, bolts, boltAt, sparks = [], next = 1.2, flash = null
 function fit() {
   const w = innerWidth, h = innerHeight, tall = w / h < 1.35, key = w + 'x' + h + '@' + devicePixelRatio; if (key === layout) return; layout = key;
   // wide: fill the screen, keep the engine on the right. Tall: the engine on top, the title and buttons under it.
-  const s = tall ? Math.max(w / W, Math.min(w / 204, h * (h < 640 ? .48 : .62) / H)) : Math.max(w / W, h / H), iw = W * s, ih = H * s, k = Math.max(1, Math.min(8, Math.ceil(s * devicePixelRatio - .01)));
-  cv.width = W * k; cv.height = H * k; cc.imageSmoothingEnabled = false; cv.style.cssText = `width:${iw}px;height:${ih}px;left:${w - iw}px;top:${tall ? 0 : (h - ih) * .7}px`; box.classList.toggle('tall', tall); box.style.setProperty('--art', ih + 'px');
+  const s = tall ? Math.max(w / W, Math.min(w / 204, h * (h < 640 ? .48 : .62) / H)) : Math.max(w / W, h / H), iw = W * s, ih = H * s;
+  cv.style.cssText = `width:${iw}px;height:${ih}px;left:${w - iw}px;top:${tall ? 0 : (h - ih) * .7}px`; box.classList.toggle('tall', tall); box.style.setProperty('--art', ih + 'px');
+  // the logo only in whole steps, so all its pixels are the same size
+  const room = Math.min(tall ? w - 40 : w * .43, w > 1100 ? 530 : 440), high = h * (tall ? .28 : h < 460 ? .36 : .44), d = devicePixelRatio, n = Math.max(1, Math.floor(Math.min(room / 258, high / 157) * d)); logo.style.width = 258 * n / d + 'px';
 }
 function prepare(img, mask) {
   src = pixels(img); const m = pixels(mask).data; base = new Uint32Array(src.data.buffer); out = sc.createImageData(W, H); const kind = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) kind[i] = m[i * 4];
@@ -43,7 +45,7 @@ function draw(t, dt) {
   if (!still && Math.random() < dt * 7) sparks.push({ x: 334 + Math.random() * 10, y: 80, vx: -24 - Math.random() * 34, vy: -12 - Math.random() * 16, l: 1 + Math.random() * 1.6 });
   for (const s of sparks) { s.l -= dt; s.x += s.vx * dt; s.y += (s.vy + Math.sin(t * 6 + s.x * .2) * 9) * dt; const x = s.x | 0, y = s.y | 0; if (x > 0 && y > 0 && x < W && y < H) o32[y * W + x] = s.l > .9 ? 0xff61e7fe : s.l > .4 ? 0xff2276f7 : 0xff3326a2; }
   sparks = sparks.filter((s) => s.l > 0);
-  sc.putImageData(out, 0, 0); cc.drawImage(small, 0, 0, cv.width, cv.height);
+  sc.putImageData(out, 0, 0);
 }
 
 Promise.all([load('art/title.png'), load('art/title-mask.png')]).then(([a, b]) => {
