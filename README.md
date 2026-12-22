@@ -295,7 +295,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
-  of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second.
+  of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second. The train is drawn flat, so that its walls never flicker when the camera
+  moves (`TRAIN` in `js/look.js`).
   Pause, Pixels: clean, big or with dots (or `?look=big`).
 - **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
   from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine

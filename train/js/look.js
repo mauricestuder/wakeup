@@ -1,13 +1,21 @@
 // The pixel look: the 3D scene is drawn very small, lit in three steps, outlined, and every pixel gets a colour from one fixed palette.
 // To look drawn and not filtered: no pixel is ever a mix of two things, everything moves in whole pixels, single stray pixels are cleaned away,
-// and people move with 12 pictures a second (pose.js).
+// and people move with 24 pictures a second (pose.js).
+// The train is drawn like one flat picture: moving the camera shifts it by whole pixels and never shows it from another side, so its walls never
+// flicker (TRAIN). A figure is always drawn as if the camera stood right in front of it (ACTOR).
 // All materials go through pixel(). They write the colour to the first picture and the surface direction to the second one, which the outlines need.
 import * as THREE from 'three';
 
 // clean: flat colours. big: the same with bigger pixels. dots: colours are mixed with patterns of dots
 export const STYLES = ['clean', 'big', 'dots'];
-export const look = { style: 'clean' };
-const SNAP = `#ifndef NOSNAP
+export const look = { style: 'clean', px: .06 };      // px: how big a game pixel is at the train, in metres
+const SNAP = `
+  #if defined(TRAIN)
+  { vec3 p = mvPosition.xyz + uD; float w = -p.z, d = gl_Position.z / gl_Position.w; gl_Position = vec4(projectionMatrix[0][0] * p.x / uWd * w, projectionMatrix[1][1] * p.y + uAy * w, d * w, w); }
+  #elif defined(ACTOR)
+  { vec3 o = modelViewMatrix[3].xyz, r = uE + viewMatrix[2].xyz * modelMatrix[3].z, p = mvPosition.xyz - o + r; vec2 P = vec2(projectionMatrix[0][0], projectionMatrix[1][1]); float w = -p.z, d = gl_Position.z / gl_Position.w;
+    if (o.z < -1.) gl_Position = vec4((P * p.xy / w + P * r.xy / r.z + floor(P * o.xy / -o.z * uPix + .5) / uPix) * w, d * w, w); }
+  #elif !defined(NOSNAP)
   { vec4 so = vec4(0., 0., 0., 1.);
   #ifdef USE_INSTANCING
   so = instanceMatrix * so;
@@ -15,14 +23,14 @@ const SNAP = `#ifndef NOSNAP
   so = projectionMatrix * modelViewMatrix * so; if (so.w > 1.) { vec2 sp = so.xy / so.w * uPix; gl_Position.xy += (floor(sp + .5) - sp) / uPix * gl_Position.w; } }
   #endif`;
 const PAL = 'be4a2f d77643 ead4aa e4a672 b86f50 733e39 3e2731 a22633 e43b44 f77622 feae34 fee761 63c74d 3e8948 265c42 193c3e 124e89 0099db 2ce8f5 ffffff c0cbdc 8b9bb4 5a6988 3a4466 262b44 181425 68386c b55088 f6757a e8b796 c28569 a8ca58 75a743'.split(' ');
-const U = { uFull: { value: 1 }, uNight: { value: 0 }, uPix: { value: new THREE.Vector2(200, 112) } };
+const U = { uFull: { value: 1 }, uNight: { value: 0 }, uPix: { value: new THREE.Vector2(200, 112) }, uD: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uWd: { value: 23 }, uAy: { value: 0 } };
 // second picture: rgb = direction, a = 1 solid, .5 plant, 2 somebody. Smoke fades rgb, so nothing is outlined behind it
 const OUT = 'layout(location = 1) out highp vec4 gN;\n';
-export function pixel(m, kind = '') {
-  const old = m.onBeforeCompile, k = kind || m.name || m.type; m.fog = false; if (kind === 'actor') m.defines = { ...m.defines, ACTOR: '' }; if (['ground', 'far', 'water'].includes(kind)) m.defines = { ...m.defines, NOSNAP: '' };
+export function pixel(m, kind = '', train = false) {
+  const old = m.onBeforeCompile, k = kind || m.name || m.type; m.fog = false; if (train) m.defines = { ...m.defines, TRAIN: '' }; if (kind === 'actor') m.defines = { ...m.defines, ACTOR: '' }; if (['ground', 'far', 'water'].includes(kind)) m.defines = { ...m.defines, NOSNAP: '' };
   if (m.isShaderMaterial) { m.uniforms.uPix = U.uPix; m.fragmentShader = OUT + m.fragmentShader.replace(/\}\s*$/, k === 'sky' ? ' gN = vec4(0.); }' : ' gN = vec4(0., 0., 0., gl_FragColor.a); }'); return m; }
   m.onBeforeCompile = (s, r) => {
-    old.call(m, s, r); Object.assign(s.uniforms, U); s.vertexShader = 'uniform vec2 uPix;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + SNAP); let f = s.fragmentShader; const clear = m.transparent, basic = m.isMeshBasicMaterial;
+    old.call(m, s, r); Object.assign(s.uniforms, U); s.vertexShader = 'uniform vec2 uPix; uniform vec3 uD, uE; uniform float uWd, uAy;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + SNAP); let f = s.fragmentShader; const clear = m.transparent, basic = m.isMeshBasicMaterial;
     if (!basic) f = f.replace('#include <opaque_fragment>', `{ vec3 al = diffuseColor.rgb, li = min((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(al, vec3(.0005)), vec3(uFull * 2.2)); float t = dot(li, vec3(.2126, .7152, .0722)) / uFull;
       float r = t < .36 ? .48 : t < .72 ? .82 : 1.22; vec3 c = al * r * mix(vec3(.75, .85, 1.25), vec3(1.08, 1.02, .92), smoothstep(.3, .8, t)); c *= mix(vec3(1.), vec3(.5, .66, 1.1), uNight);
       #ifdef ACTOR
@@ -34,9 +42,10 @@ export function pixel(m, kind = '') {
     const n = basic ? 'vec3(0., 0., 1.)' : 'normalize(vNormal)', a = k === 'actor' ? '2.' : k === 'plant' ? '.5' : k === 'text' ? '.9' : '1.';
     s.fragmentShader = 'uniform float uFull, uNight;\n' + OUT + f.replace(/\}\s*$/, clear ? ' gN = vec4(0., 0., 0., gl_FragColor.a); }' : ` gN = vec4(${n}, ${a}); }`);
   };
-  m.customProgramCacheKey = () => 'pixel-' + k + m.transparent; return m;
+  m.customProgramCacheKey = () => 'pixel-' + k + m.transparent + train; return m;
 }
 
+const V = new THREE.Vector3();
 export class PixelView {
   constructor(R, scene, cam) {
     Object.assign(this, { R, scene, cam, ss: 2, w: 0 }); R.toneMapping = THREE.NoToneMapping;
@@ -75,9 +84,11 @@ export class PixelView {
     this.u.tC.value = this.rt.texture[0]; this.u.tN.value = this.rt.texture[1]; this.u.tD.value = this.rt.depthTexture; this.u.uR.value.set(w, h); this.u.uS.value = k; if (this.plain === undefined) { this.R.setRenderTarget(this.rt); const g = this.R.getContext(); this.plain = g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE; this.R.setRenderTarget(null); if (this.plain) return this.size(W, H, dpr); } return h * k;      // old devices cannot draw into fine colours: then simple ones
   }
   // the camera moves in whole pixels, so that the train does not shimmer
-  render(world, dist) {
-    const { R, scene, cam } = this, g = 2 * dist * Math.tan(cam.fov * Math.PI / 360) / this.h, x = cam.position.x, y = cam.position.y, S = world.S, l = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  render(world, dist, still = true) {
+    const { R, scene, cam } = this, t = Math.tan(cam.fov * Math.PI / 360), REF = 5.6 + (cam.aspect < .8 ? 1.8 : 0), turn = (v) => v.applyQuaternion(cam.quaternion.clone().invert()), W = -turn(V.set(0, 2.5 - REF, -dist)).z, g = look.px = 2 * W * t / this.h, x = cam.position.x, y = cam.position.y, S = world.S, l = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
     U.uFull.value = (l(world.sun.color) * S.k * .85 + l(world.hemi.color) * S.amb) / Math.PI; U.uNight.value = S.night ? 1 : 0; this.u.uC.value.set(cam.near, cam.far); this.u.uHz.value.copy(scene.fog.color).lerp(world.sky.material.uniforms.uA.value, world.id === 'hills' ? .45 : 0).convertLinearToSRGB();
-    cam.position.x = Math.round(x / g) * g; cam.position.y = Math.round(y / g) * g; R.setRenderTarget(this.rt); R.clear(); R.render(scene, cam); R.setRenderTarget(this.r2); R.render(this.s, this.c); R.setRenderTarget(null); R.render(this.s2, this.c); cam.position.x = x; cam.position.y = y;
+    if (still) { cam.position.x = Math.round(x / g) * g; cam.position.y = Math.round(y / g) * g; }
+    // as if the camera always stood at the same height: only the place on the screen changes
+    const ref = turn(V.set(0, 2.5 - REF, -dist)).y / W; turn(V.set(0, 2.5 - cam.position.y, -dist)); U.uWd.value = W; U.uAy.value = (still ? Math.round(V.y / -V.z / t * this.h / 2) / (this.h / 2) : V.y / -V.z / t) - ref / t; turn(U.uD.value.set(0, cam.position.y - REF, 0)); turn(U.uE.value.set(0, 1.8 - REF, -dist)); R.setRenderTarget(this.rt); R.clear(); R.render(scene, cam); R.setRenderTarget(this.r2); R.render(this.s, this.c); R.setRenderTarget(null); R.render(this.s2, this.c); cam.position.x = x; cam.position.y = y;
   }
 }

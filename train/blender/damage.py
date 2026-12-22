@@ -45,4 +45,18 @@ b.box((.2, .2, 2.7), (-.5, 0, 1.15), (0, .62, 0), WOOD), b.box((.18, .18, 2.3), 
 for i in range(7):
     b.box((.7, .16, .07), (-1.2 + i * .4, rnd.uniform(-.3, .3), .06 + .05 * (i % 2)), (rnd.uniform(-.2, .2), rnd.uniform(-.25, .25), rnd.uniform(0, 3)), LIGHT if i % 2 else WOOD2)
 add('beams', ao=0, ground=None, solid=b)
+b, g = MB(), MB()                                # daylight through a broken wall, seen from inside
+for x, z0, z1 in ((-.37, -.28, .3), (0, -.5, .5), (.37, -.2, .4)):
+    b.box((.42, .03, z1 - z0 + .1), (x, 0, (z0 + z1) / 2), col=BLACK)
+    g.box((.3, .04, z1 - z0), (x, -.02, (z0 + z1) / 2), col=rgb('#8fb4d8'))
+    for z, s in ((z0, 1), (z1, -1)):
+        b.box((.1, .06, .2), (x - .1 * s, -.05, z + .07 * s), (0, .15 * s, 0), LIGHT)
+b.box((1.15, .06, .15), (.05, -.08, .02), (0, .35, 0), LIGHT)
+add('gap', ao=0, ground=None, solid=b, glow=g)
+
+b = MB()                                        # broken boards on the floor
+for x, y, z, a, t, l, c in ((-.3, 0, .05, .3, 0, 1.3, LIGHT), (.35, .1, .12, -.5, .12, 1.1, WOOD), (0, -.15, .2, .1, -.22, .9, LIGHT), (.7, -.1, .05, 1.0, 0, .6, LIGHT), (-.8, .1, .06, -.9, 0, .5, WOOD)):
+    b.box((l, .17, .07), (x, y, z), (0, t, a), c)
+b.box((.12, .08, .5), (-.1, .1, .25), (0, .7, 0), LIGHT)
+add('mess', ao=0, ground=None, solid=b)
 done('damage')
