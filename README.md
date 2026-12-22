@@ -306,6 +306,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
+The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an arrow. It is the first ride of a new game (with Skip) and a practice ride from the title that saves nothing. `node train/test/tutorial.cjs phone` (or `wide`) plays it by following only the arrow. The round pixel frames in `frames.css` come from `python train/art/frames.py`.
+
 Tests: `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
 key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
 `node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.
