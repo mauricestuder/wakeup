@@ -10,6 +10,7 @@ import { drive, shovel } from './sim.js';
 import { makeLeg, open, LOOT } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
 import { setLow, time, wind } from './mats.js';
+import { look, PixelView } from './look.js';
 import { World } from './world.js';
 import { Train, FLOOR, centre } from './train.js';
 import { Puffs, Dusk } from './fx.js';
@@ -25,16 +26,18 @@ import { damp, clamp, lerp } from './noise.js';
 
 const $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), TEST = Q.has('test'), coarse = matchMedia('(pointer:coarse)').matches;
 const G = { t: 0, v: 10, state: 'load', shake: 0, near: null, useP: 0, sinceHit: 9, halt: false, block: null, quality: clamp(Q.has('q') ? +Q.get('q') : load('lasttrain_q', coarse ? 1 : 2), 0, 2), warned: {} };
-let R, scene, cam, comp, bloom, cx = -6, cy = 3, dist = 24, hud, pm, V = new THREE.Vector3(), lootG, props = [];
+look.pixel = (Q.get('look') || load('lasttrain_look', 'pixel')) === 'pixel'; document.documentElement.classList.toggle('pixel', look.pixel);
+let R, scene, cam, comp, view, bloom, cx = -6, cy = 3, dist = 24, hud, pm, V = new THREE.Vector3(), lootG, props = [];
 
 function setup() {
-  R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: G.quality === 0, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.PCFSoftShadowMap; R.info.autoReset = false; setLow(G.quality === 0);
+  R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: G.quality === 0 && !look.pixel, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.PCFSoftShadowMap; R.info.autoReset = false; setLow(G.quality === 0);
   G.scene = scene = new THREE.Scene(); cam = G.cam = new THREE.PerspectiveCamera(34, 1, .5, 420); pm = new THREE.PMREMGenerator(R);
-  if (G.quality > 0) { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: G.quality > 1 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .5, 1); comp.addPass(bloom); comp.addPass(new OutputPass()); }
+  if (look.pixel) view = new PixelView(R, scene, cam); else if (G.quality > 0) { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: G.quality > 1 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .5, 1); comp.addPass(bloom); comp.addPass(new OutputPass()); }
 }
 let scaleP = 1;
-function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][G.quality]) * scaleP; R.setPixelRatio(pr); R.setSize(w, h); comp?.setPixelRatio(pr); comp?.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; if (G.fx) G.fx.mat.uniforms.uPx.value = h * pr / (2 * Math.tan(17 * Math.PI / 180)); }
-function render() { R.info.reset(); if (comp) comp.render(); else R.render(scene, cam); }
+function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][G.quality]) * scaleP; if (!view) { R.setPixelRatio(pr); R.setSize(w, h); comp?.setPixelRatio(pr); comp?.setSize(w, h); } cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; if (view) { const n = view.size(w, h, devicePixelRatio || 1); if (!view.ok) { G.setLook('smooth'); return; } // this device cannot draw into two pictures at once
+    if (G.fx) G.fx.mat.uniforms.uPx.value = n / (2 * Math.tan(17 * Math.PI / 180)); return; } if (G.fx) G.fx.mat.uniforms.uPx.value = h * pr / (2 * Math.tan(17 * Math.PI / 180)); }
+function render() { R.info.reset(); if (view) view.render(G.world, dist); else if (comp) comp.render(); else R.render(scene, cam); }
 
 // ---------- a leg
 function begin(at = {}) {
@@ -47,7 +50,7 @@ function begin(at = {}) {
   if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {};
 }
 function clearProps() { for (const p of props) { p.o.removeFromParent(); p.post?.removeFromParent(); } props = []; lootG?.removeFromParent(); if (G.npc) { dropRig(G.npc.r); G.npc = null; } }
-let envT; function makeEnv() { if (!G.quality) return; const s = new THREE.Scene(), k = G.world.sky, u = k.material.uniforms, old = u.uDusk.value; u.uDusk.value = 0; k.position.set(0, 0, 0); scene.remove(k); s.add(k); const gr = new THREE.Mesh(new THREE.CircleGeometry(300, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(G.world.L.ground[0]).multiplyScalar(G.world.S.night ? .1 : .7) })); gr.rotation.x = -Math.PI / 2; gr.position.y = -3; s.add(gr); envT?.dispose(); envT = pm.fromScene(s, .02, 1, 400); scene.add(k); u.uDusk.value = old; scene.environment = envT.texture; scene.environmentIntensity = G.world.S.night ? .7 : .42; }
+let envT; function makeEnv() { if (!G.quality || view) return; const s = new THREE.Scene(), k = G.world.sky, u = k.material.uniforms, old = u.uDusk.value; u.uDusk.value = 0; k.position.set(0, 0, 0); scene.remove(k); s.add(k); const gr = new THREE.Mesh(new THREE.CircleGeometry(300, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(G.world.L.ground[0]).multiplyScalar(G.world.S.night ? .1 : .7) })); gr.rotation.x = -Math.PI / 2; gr.position.y = -3; s.add(gr); envT?.dispose(); envT = pm.fromScene(s, .02, 1, 400); scene.add(k); u.uDusk.value = old; scene.environment = envT.texture; scene.environmentIntensity = G.world.S.night ? .7 : .42; }
 const fade = (then, ms = 500) => { if (TEST) { then(); return; } G.state = 'wait'; $('#fade').classList.add('on'); setTimeout(() => { then(); setTimeout(() => $('#fade').classList.remove('on'), 60); }, ms); };
 // the choice at a station
 function stopMenu(tab = 'track') { G.state = 'menu'; document.body.classList.remove('playing'); const side = S.world >= WORLDS.length; hud.train(tab, side ? 'side' : S.leg === 0 && S.world > 0 ? 'haven' : 'stop'); }
@@ -71,6 +74,7 @@ G.alarm = (what, i) => { if (what === 'fire') warn('fire' + i, `The ${UNITS[S.tr
 G.bossDown = () => { S.bossDead = true; const g = give({ gold: 4, gears: 6, iron: 10 }); G.got(g, G.player.x, G.player.y + 2); G.say('It is over. The way to the Haven is free!', 5); G.life.cars.forEach((c) => (c.leave ||= c.t)); G.world.settle(); for (const p of props) if (p.loot) { p.s = G.sEnd + p.x; } lootG.position.x = G.push; if (G.npc) { G.npc.s += G.push; G.npc.r.o.position.x = G.npc.s; } G.push = 0; for (const p of props) if (p.loot) p.o.position.x = p.s - lootG.position.x; save(); };
 G.breakBlock = (shot) => { const b = G.block; if (!b) return; G.fx.boom(b.x, 1.2, 0); for (let i = 0; i < 12; i++) G.fx.dust(b.x + Math.random() * 3, 1 + Math.random() * 2, 1, [.5, .36, .22], { vy: 5 * Math.random(), vx: 6 * Math.random() }); b.p.o.removeFromParent(); props = props.filter((q) => q !== b.p); S.done[b.p.i] = 1; G.block = null; if (shot) G.got(give({ wood: 3 }), Math.min(b.x, 8), 3); };
 G.closeMenu = () => { hud.close(); G.state = 'play'; };
+G.setLook = (v) => { store('lasttrain_look', v); G.keep(); const u = new URL(location); u.searchParams.delete('look'); location.replace(u); };
 G.setQuality = (q) => { store('lasttrain_q', q); G.keep(); const u = new URL(location); u.searchParams.delete('q'); location.replace(u); };
 
 function fail(why) {
@@ -176,6 +180,6 @@ async function boot() {
   resize(); addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) { if (G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } } }); addEventListener('pagehide', () => G.keep());
   $('#btns').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) back(); }, true); title(had); if (TEST) window.T = { G, S, step, render, R, inp, hud, begin, start, back, reset, fail, endLeg, stopMenu, WORLDS, props: () => props, give, unit, save, cam, scene };
   let last = performance.now(), slow = 0, n = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); render(); }
-    if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && scaleP > .6 && n > 200) { scaleP -= .12; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true;
+    if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && scaleP > .6 && n > 200) { scaleP -= .12; if (view) view.ss = 1; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true;
 }
 boot().catch((e) => { console.error(e); $('#sub').textContent = 'The game could not start: ' + e.message; });

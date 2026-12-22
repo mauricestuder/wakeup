@@ -1,5 +1,6 @@
 // Materials. The Blender models carry their colours per vertex; the alpha channel means "metallic" for solid and "bends in the wind" for plant.
 import * as THREE from 'three';
+import { look, pixel } from './look.js';
 export const time = { value: 0 }, wind = { value: 1 };
 let low = false; export const setLow = (v) => { low = v; };
 const cache = new Map();
@@ -15,10 +16,10 @@ export function mat(n, own = '') {
         wp = instanceMatrix * wp;
         #endif
         float a = sin(uT * 1.7 + wp.x * .35 + wp.z * .5) + .5 * sin(uT * 3.9 + wp.x * 1.3); transformed.x += a * color.a * .09 * uW; transformed.z += a * color.a * .04 * uW; }`); };
-  } else if (low) m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  } else if (low || look.pixel) m = new THREE.MeshLambertMaterial({ vertexColors: true });
   else {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
     m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vColor.a * .62; roughnessFactor = mix(.88, .34, vColor.a);'); };
   }
-  m.name = n; cache.set(k, m); return m;
+  m.name = n; pixel(m); cache.set(k, m); return m;
 }
