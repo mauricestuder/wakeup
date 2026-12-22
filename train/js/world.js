@@ -25,6 +25,10 @@ export const SKY = [   // time of day: top, horizon, sun, strength, sky light, g
   { top: '#6c8cb8', low: '#ffd8c0', sun: '#ffd0a0', k: 2.7, a: '#ccc4d8', b: '#8a7058', h: .5, amb: 1.15 },
 ];
 
+function board(text, w, h, x, y, z) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#3a2a20'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = 78; do g.font = `700 ${k}px Georgia, serif`; while (g.measureText(text).width > 470 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); m.position.set(x, y, z); m.userData.text = true; return m;
+}
 class Field {   // instances of one model
   constructor(parent, name, max, shadow) { this.max = max; this.n = 0; this.m = parts(name).map(([g, m, n]) => { const q = new THREE.InstancedMesh(g, m, max); q.count = 0; q.frustumCulled = false; q.castShadow = shadow && n !== 'glow'; q.receiveShadow = n === 'solid'; parent.add(q); return q; }); }
   put(M) { if (this.n >= this.max) return; for (const q of this.m) q.setMatrixAt(this.n, M); this.n++; }
@@ -105,10 +109,12 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.traverse((o) => o.isMesh && o.geometry.dispose()); this.fix.clear(); this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
     if (this.leg.haven) { this.flat = [s - 30, s + 130]; put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + (this.id === 'hills' ? 'farm' : 'saloon'), s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
     else { put('sign', s - 4, -6.4); put('station', s + 22 + (this.r0 % 18), -11); put('watertower', s + 56, -8.6); put('coalshed', s + 68, -9.4); if (this.id === 'canyon') put('canyon_saloon', s + 5, -16, -.3, .15); else put('hills_barn', s + 2, -19, -.3, .2); }
     const m = merge(g); m.traverse((q) => { if (q.isMesh) q.frustumCulled = true; }); this.fix.add(m);
+    // the name of the place on its boards
+    const N = this.leg.name, w = this.leg.haven ? [s + 98, 4, -10.72] : [s + 22 + (this.r0 % 18), 4, -7.72]; this.fix.add(board(N, 3.5, .74, ...w)); if (!this.leg.haven) this.fix.add(board(N, 3.5, .8, s - 4, 1.9, -6.25)); if (!this.leg.haven && this.id === 'canyon') { const q = board('SALOON', 4.9, 1, s + 5.5, 5.1, -12.7); q.rotation.y = .15; this.fix.add(q); }
   }
   // moves the station further away (while a boss fight lasts)
   push(d) { this.shift += d; this.fix.position.x = this.shift; }
