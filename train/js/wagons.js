@@ -10,21 +10,23 @@ import { sfx } from './audio.js';
 
 export class Jobs {
   constructor(G) { this.G = G; this.boost = 0; this.cab = new THREE.Mesh(new THREE.BoxGeometry(.05, 1, .05), new THREE.MeshBasicMaterial({ color: '#181425' })); this.claw = null; }
+  // plants grow and the generator charges only while the train drives, not at a station
+  get driving() { const G = this.G; return !G.halt && !G.crawl && G.v > 2; }
   // a new leg or a new train
   start() { this.boost = 0; this.drop(); if (!has('greenhouse')) S.food = 0; const i = S.train.findIndex((u) => u.k === 'crane'); this.i = i; if (!this.claw) { this.claw = made('claw'); this.G.scene.add(this.claw, this.cab); } this.claw.visible = this.cab.visible = false; }
   drop() { this.item?.o.removeFromParent(); this.item = null; this.t = 0; this.wait = 1; }
   step(dt) {
-    const G = this.G, g = lvl('greenhouse'), n = lvl('generator'); S.fed = Math.max(0, S.fed - dt);
-    if (g && S.food < UNITS.greenhouse.room[g - 1]) { S.ripe += dt / UNITS.greenhouse.grow[g - 1]; if (S.ripe >= 1) { S.ripe = 0; S.food++; } }
-    if (this.boost > 0) { this.boost -= dt; if (Math.random() < dt * 26) G.fx.sparks(-3 - Math.random() * G.train.len, .3, 1, 3, { vx: -5 }); } else if (n) S.charge = Math.min(1, S.charge + dt / UNITS.generator.load[n - 1]);
+    const G = this.G, g = lvl('greenhouse'), n = lvl('generator'), go = this.driving; S.fed = Math.max(0, S.fed - dt);
+    if (go && g && S.food < UNITS.greenhouse.room[g - 1]) { S.ripe += dt / UNITS.greenhouse.grow[g - 1]; if (S.ripe >= 1) { S.ripe = 0; S.food++; } }
+    if (this.boost > 0) { this.boost -= dt; if (Math.random() < dt * 26) G.fx.sparks(-3 - Math.random() * G.train.len, .3, 1, 3, { vx: -5 }); } else if (n && go) S.charge = Math.min(1, S.charge + dt / UNITS.generator.load[n - 1]);
     this.crane(dt);
   }
   // what you can do in the middle of these wagons
   near(u) {
     const G = this.G, P = G.player, l = u.lv - 1;
-    if (u.k === 'greenhouse') return S.food < 1 ? { label: `Growing: ${Math.floor(S.ripe * 100)} %`, word: 'Wait', soft: 1, hold: 1, wait: S.ripe } : S.hp < stat.health() - 5 ? { label: `Eat a fruit (${S.food} left)`, word: 'Eat', tap: () => { S.food--; S.hp = Math.min(stat.health(), S.hp + 35); G.hud.pop(...G.screen(P.x, P.y + 2), '+35'); sfx.rest(); } } : { label: `${S.food} ripe for later`, word: 'Keep', tap: () => {} };
+    if (u.k === 'greenhouse') return S.food < 1 ? { label: this.driving ? `Growing: ${Math.floor(S.ripe * 100)} %` : 'Grows only while driving', word: 'Wait', soft: 1, hold: 1, wait: S.ripe } : S.hp < stat.health() - 5 ? { label: `Eat a fruit (${S.food} left)`, word: 'Eat', tap: () => { S.food--; S.hp = Math.min(stat.health(), S.hp + 35); G.hud.pop(...G.screen(P.x, P.y + 2), '+35'); sfx.rest(); } } : { label: `${S.food} ripe for later`, word: 'Keep', tap: () => {} };
     if (u.k === 'kitchen') { const full = UNITS.kitchen.last[l]; return S.fed > full - 12 ? { label: 'You are full', word: 'Full', tap: () => {} } : S.mats.wood < 2 ? { label: 'Soup needs 2 wood', word: 'Cook', tap: () => sfx.no() } : { label: 'Cook soup (2 wood)', word: 'Cook', hold: 1.8, act: 'work', done: () => { S.mats.wood -= 2; S.fed = full; G.hud.pop(...G.screen(P.x, P.y + 2), 'Strong!'); sfx.chest(); for (let i = 0; i < 6; i++) G.fx.steam(P.x, 2.6, -.4, { vy: 1.5 }); } }; }
-    if (u.k === 'generator') return this.boost > 0 ? { label: 'Full power!', word: 'Power', tap: () => {} } : S.charge < 1 ? { label: `Charging: ${Math.floor(S.charge * 100)} %`, word: 'Wait', soft: 1, hold: 1, wait: S.charge } : { label: 'Full power!', word: 'Power', hold: .4, act: 'work', done: () => { S.charge = 0; this.boost = UNITS.generator.last[l]; sfx.whistle(); sfx.clang(); G.shake = Math.max(G.shake, .5); if (l > 1) for (const f of [...G.life.foes]) if (!f.car && f.st !== 'dead') { G.fx.sparks(f.x, f.y + 1, f.z + .3, 14); G.life.damage(f, 30, -1); } } };
+    if (u.k === 'generator') return this.boost > 0 ? { label: 'Full power!', word: 'Power', tap: () => {} } : S.charge < 1 ? { label: this.driving ? `Charging: ${Math.floor(S.charge * 100)} %` : 'Charges only while driving', word: 'Wait', soft: 1, hold: 1, wait: S.charge } : { label: 'Full power!', word: 'Power', hold: .4, act: 'work', done: () => { S.charge = 0; this.boost = UNITS.generator.last[l]; sfx.whistle(); sfx.clang(); G.shake = Math.max(G.shake, .5); if (l > 1) for (const f of [...G.life.foes]) if (!f.car && f.st !== 'dead') { G.fx.sparks(f.x, f.y + 1, f.z + .3, 14); G.life.damage(f, 30, -1); } } };
     return null;
   }
   // the crane: takes what lies beside the track, one thing after the other

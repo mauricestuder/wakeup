@@ -26,7 +26,7 @@ import { damp, clamp, lerp } from './noise.js';
 const $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), TEST = Q.has('test'), coarse = matchMedia('(pointer:coarse)').matches;
 const G = { t: 0, v: 10, state: 'load', shake: 0, near: null, useP: 0, sinceHit: 9, halt: false, block: null, quality: clamp(Q.has('q') ? +Q.get('q') : load('lasttrain_q', coarse ? 1 : 2), 0, 2), warned: {} };
 look.style = [Q.get('look'), load('lasttrain_style', 'clean'), 'clean'].find((q) => STYLES.includes(q));
-let R, scene, cam, view, cx = -6, cy = 3, dist = 24, hud, V = new THREE.Vector3(), lootG, props = [];
+let R, scene, cam, view, cx = -6, cy = 3, dist = 24, zoom = false, hud, V = new THREE.Vector3(), lootG, props = [];
 
 function setup() {
   R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' }); R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.BasicShadowMap; R.info.autoReset = false;
@@ -34,7 +34,7 @@ function setup() {
   view = new PixelView(R, scene, cam);
 }
 function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; const n = view.size(w, h, devicePixelRatio || 1); if (!G.fx) return; G.fx.mat.uniforms.uPx.value = G.snow.u.uPx.value = n / (2 * Math.tan(17 * Math.PI / 180)); G.fx.mat.uniforms.uMin.value = view.ss; }
-function render() { R.info.reset(); view.render(G.world, dist); }
+function render() { R.info.reset(); view.render(G.world, dist, !zoom); }
 
 // ---------- a leg
 function begin(at = {}) {
@@ -182,7 +182,7 @@ function step(dt) {
   if (q) { T.step(q, G.t, G.v, inside, P.x); G.fx.step(q, G.v); } if (G.npc) { const d = P.x - (G.npc.s + G.push - (G.hold ?? S.D)); pose(G.npc.r, 'idle', dt, { face: d < 0 ? -1 : 1 }); }
   if (G.v > 8 && q && Math.random() < q * 5) { G.fx.dust(-Math.random() * T.len, -.2, 1.8, G.world.L.dust, { a: .2 }); }
   // camera
-  const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : P.on === 'ground' ? 25 : inside ? 21.5 : 25) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' ? 2.3 : inside ? 2.75 : 4.6) + (G.life.boss?.K.tall ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); if (Math.abs(cy - ty) < .03) cy = ty; dist = damp(dist, want, 2.2, dt); if (Math.abs(dist - want) < .06) dist = want; G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
+  const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : 23) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' || inside ? 2.6 : 4.6) + (G.life.boss?.K.tall ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); if (Math.abs(cy - ty) < .03) cy = ty; dist = damp(dist, want, 2.2, dt); if (Math.abs(dist - want) < .06) dist = want; zoom = dist !== want; G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
   const D = G.hold ?? S.D, tun = G.world.holes?.some(([a, b]) => D + cx > a && D + cx < b) ? 1 : 0; G.world.frame(dt, G.t, D, cam, cx, S.gap, tun); G.snow.step(G.t, D, cx, G.world.L.snow ? 1 - G.world.dark : 0); G.dusk.step(dt, G.t, Math.min(T.tail + 12 - Math.min(S.gap, 120) * .2 - Math.max(0, S.gap - 120) * .05, G.leg?.haven ? G.sEnd - 34 - D : 99), clamp(1 - S.gap / 200)); if (G.dusk.flash === 1 && S.gap < 260 && live) sfx.thunder(); T.lamp.intensity = damp(T.lamp.intensity, (inside ? 6 : 0) + tun * 9, 6, dt);
   hud.draw(dt); audioFrame(dt, { roof: P.on !== 'ground' && P.y > 3, v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1 - S.gap / 180), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && G.life.danger, world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
 }

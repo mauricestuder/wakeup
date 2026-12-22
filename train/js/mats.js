@@ -20,5 +20,5 @@ export function mat(n, own = '') {
         #endif
         float a = sin(uT * 1.7 + wp.x * .35 + wp.z * .5) + .5 * sin(uT * 3.9 + wp.x * 1.3); transformed.x += a * color.a * .09 * uW; transformed.z += a * color.a * .04 * uW; }`); };
   } else { m = new THREE.MeshLambertMaterial({ vertexColors: true }); if (n === 'solid') m.onBeforeCompile = snowy; if (own === 'burnt') m.color.set('#c6b2b6'); }
-  m.name = n; pixel(m); cache.set(k, m); return m;
+  m.name = n; pixel(m, '', own === 'train' || own === 'burnt'); cache.set(k, m); return m;
 }

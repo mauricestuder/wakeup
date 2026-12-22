@@ -51,6 +51,7 @@ class Field {   // instances of one model: first those that throw shadows into t
   free() { for (const q of this.m) { q.removeFromParent(); q.dispose(); } }
 }
 
+const M4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3();
 export class World {
   constructor(scene, quality) {
     this.scene = scene; this.q = quality; this.g = new THREE.Group(); scene.add(this.g); this.fields = {}; this.chunks = new Map(); this.view = new View(); this.all = false; this.o = new THREE.Object3D();
@@ -145,9 +146,14 @@ export class World {
   // moves the station further away (while a boss fight lasts)
   push(d) { this.shift += d; this.fix.position.x = this.shift; }
   settle() { if (!this.shift) return; const s = this.st + this.shift; this.shift = 0; this.fix.position.x = 0; this.station(s); this.drop(); }
+  // the shadow picture moves in whole steps of its own grid, or the edges of all shadows would crawl when the camera moves
+  lock() {
+    const { sun } = this, c = sun.shadow.camera, n = sun.shadow.mapSize.x; M4.lookAt(sun.position, sun.target.position, sun.up); X.setFromMatrixColumn(M4, 0); Y.setFromMatrixColumn(M4, 1); const p = sun.target.position, tx = (c.right - c.left) / n, ty = (c.top - c.bottom) / n, a = p.dot(X), b = p.dot(Y);
+    X.multiplyScalar(Math.round(a / tx) * tx - a).add(Y.multiplyScalar(Math.round(b / ty) * ty - b)); p.add(X); sun.position.add(X);
+  }
   frame(dt, t, D, cam, camX, gap, inTunnel) {
     this.update(D, cam); this.sky.position.set(camX, 0, 0); this.sky.material.uniforms.uT.value = t; this.sky.material.uniforms.uDusk.value = clamp(1.15 - gap / 330, .1, 1); for (const k of this.chunks.values()) for (const m of k.mills) m.rotation.z = -t * .5;
     for (const m of this.far.children) m.position.x = camX - ((D + camX) * m.userData.k) % m.userData.per + m.userData.per * .5 - 60; this.dark = lerp(this.dark || 0, inTunnel, 1 - Math.exp(-dt * 4)); const w = 1 - this.dark * .72; this.sun.intensity = this.S.k * w; this.hemi.intensity = this.S.amb * (1 - this.dark * .5);
-    this.sun.target.position.set(camX, 2, 0); this.sun.position.copy(this.dir).multiplyScalar(60).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
+    this.sun.target.position.set(camX, 2, 0); this.sun.position.copy(this.dir).multiplyScalar(60).add(this.sun.target.position); this.lock(); this.sun.target.updateMatrixWorld();
   }
 }

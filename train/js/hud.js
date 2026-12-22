@@ -49,7 +49,7 @@ export class Hud {
   }
   // a sign at the wheels of everything that burns or is broken, so that it never covers a window (above the roof on small screens, where messages are at the bottom). What is off the screen gets one at the edge, on the side where you have to go
   signs() {
-    const G = this.G, on = G.state === 'play' && !G.tut, L = []; if (on) S.train.forEach((u, i) => { const k = u.fire > 0 ? 3 : u.hp <= 0 ? 2 : u.hp < maxHp(u) * WORN ? 1 : 0; if (k) { const [x, y] = G.screen(centre(i) + (i ? 0 : 1), innerHeight > 460 ? .55 : G.player.y > 3 ? 7.4 : 5.7, 1); L.push({ k, x, y }); } });
+    const G = this.G, on = G.state === 'play' && !G.tut, L = []; if (on) S.train.forEach((u, i) => { const k = u.fire > 0 ? 3 : u.hp <= 0 ? 2 : u.hp < maxHp(u) * WORN ? 1 : 0; if (k) { const [x, y] = G.screen(centre(i) + (i ? 0 : 1), innerHeight > 460 ? .55 : G.player.y > 3 ? 7.4 : 5.7, 0); L.push({ k, x, y }); } });
     const W = innerWidth, m = 38, at = (q) => Math.min(innerHeight * (q.e ? .5 : .84), Math.max(100, q.y)), worst = (f) => L.filter(f).sort((a, b) => b.k - a.k)[0], l = worst((q) => q.x < m + 56), r = worst((q) => q.x > W - m - 56), show = [...L.filter((q) => q.x >= m + 56 && q.x <= W - m - 56), ...(l ? [{ ...l, x: m, e: 'left' }] : []), ...(r ? [{ ...r, x: W - m, e: 'right' }] : [])], box = $('#signs');
     this.set('signs', show.map((q) => q.k + (q.e || '')).join(), () => { box.innerHTML = show.map((q) => `<div class="k${q.k} ${q.e || ''}">${icon(q.k === 3 ? 'flame' : 'wrench')}<b>${['', 'Damaged', 'Broken', 'Fire'][q.k]}</b></div>`).join(''); }); show.forEach((q, i) => { box.children[i].style.transform = `translate(${Math.round(q.x)}px, ${Math.round(at(q))}px)`; });
   }
