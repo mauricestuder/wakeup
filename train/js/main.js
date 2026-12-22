@@ -138,7 +138,7 @@ function station() {
 // the cold of the White North
 function cold(dt) {
   if (!G.cold) return; const P = G.player, T = G.train, s = S.D + P.x - G.world.shift, roof = P.on !== 'ground' && P.y > 3, i = T.unitAt(P.x), u = S.train[i], out = P.on === 'ground' ? COLD.ground : roof ? COLD.roof : T.roof(P.x) === null ? COLD.open : COLD.inside;
-  let k = -out * (G.world.S.night ? COLD.night : 1) * COLD.coat[S.gear.coat - 1]; if (P.on !== 'ground' && !roof) { if (P.x > -6 && S.fire > 5) k = COLD.firebox * clamp(.35 + S.fire / 70); else if (u.k === 'sleeper' && u.hp > 0 && T.roof(P.x) !== null) k = COLD.sleeper; } if (P.on === 'ground' && G.world.fires.some((f) => Math.abs(f - s) < 1.9)) k = COLD.basket;
+  let k = -out * (G.world.S.night ? COLD.night : 1) * COLD.coat[S.gear.coat - 1]; if (P.on !== 'ground' && !roof) { if (P.x > -6 && S.fire > 5) k = COLD.firebox * clamp(.35 + S.fire / 70); else if (u.k === 'sleeper' && u.hp > 0 && T.roof(P.x) !== null) k = COLD.sleeper; } if (P.on === 'ground' && G.world.fires.some((f) => Math.abs(f - s) < 1.9)) k = COLD.basket; if (G.halt) k = Math.max(k, 6);      // a Haven is warm
   S.warm = clamp(S.warm + k * dt, 0, 100); if (S.D > 60 && S.warm < 97) tip('cold', TIPS.cold, 8); if (S.warm < 30 && k < 0) warn('cold', TIPS.cold2, 4);
   if (S.warm <= 0) { S.hp -= COLD.hurt * dt; G.sinceHit = 0; } if (k > 5 && S.warm < 99 && Math.random() < dt * 5) G.fx.steam(P.x, P.y + 1.5, P.z + .3, { s: .2, a: .25, l: .7 }); if (out > 1 && Math.sin(G.t * 2.4) > .93 && Math.random() < dt * 30) G.fx.steam(P.x + P.face * .4, P.y + 1.55, P.z + .2, { s: .12, a: .4, l: .6, vy: .4, vx: P.face });
 }
