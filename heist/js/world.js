@@ -4,7 +4,8 @@ import { T, WALL_H, MAP, ROOMS, CORRIDOR, PROPS, LOOT, ROPE_AREA, CRATES, VAN } 
 import { part, toonMat, wholeModel } from './assets.js';
 
 export const W = MAP[0].length, H = MAP.length;
-export const colliders = []; // props: {minX, maxX, minZ, maxZ}
+export const colliders = []; // props: {minX, maxX, minZ, maxZ, see: true if it does not block sight}
+const sightOnly = []; // boxes that block sight but not walking
 
 export function isWallTile(tx, tz) {
   if (tx < 0 || tz < 0 || tx >= W || tz >= H) return true;
@@ -50,8 +51,33 @@ export function collide(p, r, extra = null) {
   return hit;
 }
 
-// Distance along a ray until a wall (only walls block sight).
+// Where a ray (x,z)+(dx,dz)*t enters box c, or Infinity. Starting inside a box does not count.
+function rayBox(x, z, dx, dz, c) {
+  if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return Infinity;
+  let t0 = 0, t1 = Infinity;
+  if (Math.abs(dx) < 1e-9) { if (x < c.minX || x > c.maxX) return Infinity; }
+  else {
+    let a = (c.minX - x) / dx, b = (c.maxX - x) / dx;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+  }
+  if (Math.abs(dz) < 1e-9) { if (z < c.minZ || z > c.maxZ) return Infinity; }
+  else {
+    let a = (c.minZ - z) / dz, b = (c.maxZ - z) / dz;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+  }
+  return t0 <= t1 ? t0 : Infinity;
+}
+
+// Distance along a ray until something blocks sight: walls, and every solid object
+// (columns, cases, crates, plants, benches, the van...).
 export function rayDist(x, z, dx, dz, max) {
+  for (const list of [colliders, sightOnly]) for (const c of list) {
+    if (c.see) continue;
+    const t = rayBox(x, z, dx, dz, c);
+    if (t < max) max = t;
+  }
   for (let d = 0.15; d < max; d += 0.15) if (isWallAt(x + dx * d, z + dz * d)) return d;
   return max;
 }
@@ -179,8 +205,8 @@ function addColliderFromObject(obj, shrink = 0.04) {
   colliders.push({ minX: b.min.x + shrink, maxX: b.max.x - shrink, minZ: b.min.z + shrink, maxZ: b.max.z - shrink });
 }
 
-export function place(scene, model, name, x, z, { r = 0, s = 1, y = 0, col = false } = {}) {
-  const o = part(model, name);
+export function place(scene, model, name, x, z, { r = 0, s = 1, y = 0, col = false, cut = true } = {}) {
+  const o = part(model, name, cut);
   o.position.set(x, y, z);
   o.rotation.y = r;
   o.scale.setScalar(s);
@@ -191,13 +217,17 @@ export function place(scene, model, name, x, z, { r = 0, s = 1, y = 0, col = fal
 
 export function buildWorld(scene) {
   colliders.length = 0;
+  sightOnly.length = 0;
   // floor tiles
   const floorGeo = new THREE.BoxGeometry(T, 0.2, T);
-  const floor = new THREE.InstancedMesh(floorGeo, toonMat(0xffffff), W * H);
+  const floor = new THREE.InstancedMesh(floorGeo, toonMat(0xffffff, { roughness: 0.35 }), W * H);
   const wallGeo = new THREE.BoxGeometry(T, WALL_H, T);
-  const walls = new THREE.InstancedMesh(wallGeo, toonMat(0xe3d8c4), W * H);
-  const capGeo = new THREE.BoxGeometry(T + 0.02, 0.08, T + 0.02);
-  const caps = new THREE.InstancedMesh(capGeo, new THREE.MeshBasicMaterial({ color: 0x4a3d5c }), W * H);
+  const walls = new THREE.InstancedMesh(wallGeo, toonMat(0xe8e0d0, { roughness: 0.85, cut: true }), W * H);
+  const capGeo = new THREE.BoxGeometry(T + 0.04, 0.1, T + 0.04);
+  const caps = new THREE.InstancedMesh(capGeo, toonMat(0x6b5a4a, { roughness: 0.5, cut: true }), W * H);
+  // dark skirting board along the bottom of every wall
+  const skirtGeo = new THREE.BoxGeometry(T + 0.06, 0.22, T + 0.06);
+  const skirts = new THREE.InstancedMesh(skirtGeo, toonMat(0x3b302a, { roughness: 0.5, cut: true }), W * H);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   let nf = 0, nw = 0;
   for (let tz = 0; tz < H; tz++) for (let tx = 0; tx < W; tx++) {
@@ -206,8 +236,10 @@ export function buildWorld(scene) {
       // skip walls that are completely surrounded (saves draw work, looks the same from above)
       m.makeTranslation(tx * T + 1, WALL_H / 2, tz * T + 1);
       walls.setMatrixAt(nw, m);
-      m.makeTranslation(tx * T + 1, WALL_H + 0.04, tz * T + 1);
+      m.makeTranslation(tx * T + 1, WALL_H + 0.05, tz * T + 1);
       caps.setMatrixAt(nw, m);
+      m.makeTranslation(tx * T + 1, 0.11, tz * T + 1);
+      skirts.setMatrixAt(nw, m);
       nw++;
       continue;
     }
@@ -220,10 +252,10 @@ export function buildWorld(scene) {
     floor.setColorAt(nf, c);
     nf++;
   }
-  floor.count = nf; walls.count = nw; caps.count = nw;
+  floor.count = nf; walls.count = nw; caps.count = nw; skirts.count = nw;
   floor.receiveShadow = true;
   walls.castShadow = true; walls.receiveShadow = true;
-  scene.add(floor, walls, caps);
+  scene.add(floor, walls, caps, skirts);
 
   // outside ground so the edges are not empty
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toonMat(0x1d2a22));
@@ -269,10 +301,12 @@ export function buildWorld(scene) {
     const r = place(scene, 'props', 'rope', x, ra.z0, { r: -Math.PI / 2 });
     r.scale.x = ra.z1 - ra.z0;
   }
-  colliders.push({ minX: ra.x0 - 0.15, maxX: ra.x1 + 0.15, minZ: ra.z0 - 0.15, maxZ: ra.z1 + 0.15 });
+  // you can see across the rope barrier, but the dinosaur's body blocks sight
+  colliders.push({ minX: ra.x0 - 0.15, maxX: ra.x1 + 0.15, minZ: ra.z0 - 0.15, maxZ: ra.z1 + 0.15, see: true });
+  sightOnly.push({ minX: 27.4, maxX: 30.6, minZ: 5.6, maxZ: 8.4 });
 
   // crates in the dock
-  const crateMat = toonMat(0xa0703c), crateEdge = toonMat(0x6e4823);
+  const crateMat = toonMat(0xa0703c, { roughness: 0.9, cut: true }), crateEdge = toonMat(0x6e4823, { roughness: 0.8, cut: true });
   for (const [x, z] of CRATES) {
     const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), crateMat);
@@ -304,7 +338,7 @@ export function buildWorld(scene) {
   }
 
   // the van
-  const van = wholeModel('van');
+  const van = wholeModel('van', true);
   van.position.set(VAN.x, 0, VAN.z);
   scene.add(van);
   colliders.push({ minX: VAN.x - 1.0, maxX: VAN.x + 1.0, minZ: VAN.z - 2.3, maxZ: VAN.z + 2.3 });

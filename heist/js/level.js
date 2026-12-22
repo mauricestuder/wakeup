@@ -1,7 +1,7 @@
 // Level 1: the museum. One map tile = 2 m. Tile (tx, ty) covers world x tx*2..tx*2+2, z ty*2..ty*2+2.
 // '#' wall, '.' floor, 'E' front door (closed), 'G' garage door of the loading dock.
 export const T = 2;
-export const WALL_H = 1.8;
+export const WALL_H = 2.6;
 
 export const MAP = [
   '############################', // 0

@@ -21,7 +21,7 @@ export class Player {
     const sign = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
     sign.position.set(0, 0, -0.245); sign.rotation.y = Math.PI;
     this.sack.add(bag, knot, sign);
-    stylize(this.sack, 0.03);
+    stylize(this.sack, 0.008);
     this.sack.position.set(0, 1.0, -0.36);
     this.char.root.add(this.sack);
     // dust puffs
