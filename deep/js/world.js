@@ -15,10 +15,10 @@ const PAL = [   // per zone: ground, ground 2, rock, rock 2
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
 // what grows where: [model, weight, min size, max size, needs flat ground]
 const GROW = [
-  [['kelpA', 3, .8, 1.1], ['kelpC', 3, .8, 1.2], ['grass', 14, .9, 1.7], ['fanRed', 5, 1, 1.8], ['fanPurple', 5, 1, 1.8], ['tuftPink', 5, .9, 1.4], ['tuftGold', 4, .9, 1.4], ['tuftCyan', 2, .8, 1.2], ['brain', 4, .7, 1.6], ['table', 4, .8, 1.6], ['sponge', 4, .7, 1.4], ['anemone', 4, .8, 1.5], ['rock0', 3, .5, 1.6], ['rock2', 3, .4, 1.2]],
-  [['kelpA', 4, .9, 1.2], ['kelpB', 5, .8, 1.15], ['kelpC', 3, .9, 1.3], ['grass', 5, .8, 1.3], ['fanPurple', 4, .9, 1.6], ['fanRed', 3, .9, 1.5], ['tuftCyan', 4, .8, 1.3], ['sponge', 3, .7, 1.4], ['anemone', 2, .8, 1.3], ['rock0', 4, .6, 2.2], ['rock1', 4, .6, 2], ['rock3', 3, .4, 1.2]],
-  [['whips', 6, .8, 1.5], ['tuftCyan', 6, .8, 1.4], ['tuftPink', 2, .8, 1.2], ['worms', 3, .8, 1.3], ['rock0', 5, .6, 2.4], ['rock1', 5, .6, 2.2], ['rock3', 4, .4, 1.4], ['crystalBlue', 1.3, .5, 1.1], ['spire0', .7, .5, .9]],
-  [['whips', 3, .8, 1.5], ['crystalViolet', 1.8, .5, 1.2], ['crystalBlue', .8, .5, 1], ['rock1', 5, .7, 2.5], ['rock2', 5, .7, 2.4], ['spire1', 1.2, .4, .8], ['spire0', 1.2, .4, .8]],
+  [['kelpA', 3, .8, 1.1], ['grass', 7, .9, 1.6], ['fanRed', 4, 1, 1.7], ['fanPurple', 3, 1, 1.7], ['brain', 3, .8, 1.6], ['table', 1, .8, 1.2], ['rock0', 3, .6, 1.6]],
+  [['kelpB', 5, .8, 1.15], ['kelpC', 3, .9, 1.3], ['grass', 4, .8, 1.3], ['fanPurple', 3, .9, 1.6], ['tuftCyan', 2, .8, 1.2], ['rock0', 4, .6, 2.2], ['rock1', 3, .6, 2]],
+  [['whips', 5, .8, 1.5], ['tuftCyan', 3, .8, 1.3], ['rock0', 5, .6, 2.4], ['rock1', 4, .6, 2.2], ['crystalBlue', 1, .6, 1.1], ['spire0', .7, .5, .9]],
+  [['whips', 2, .8, 1.4], ['crystalViolet', 1.6, .6, 1.2], ['rock1', 5, .7, 2.5], ['rock2', 4, .7, 2.4], ['spire1', 1.2, .4, .8]],
 ];
 const HANG = [null, null, ['crystalBlue', 'rock1'], ['crystalViolet', 'crystalViolet', 'rock2']];   // on walls and ceilings
 
@@ -77,10 +77,10 @@ export class World {
       // colour: sand on top, rock on the sides, darker inside the rock and in corners
       const zf = clamp((-y - 34) / 16) + clamp((-y - 104) / 16) + clamp((-y - 192) / 16), za = Math.min(2, zf | 0), zt = zf - za;
       const n1 = noise3(x * .16, y * .16, z * .16), n2 = noise3(x * .5, y * .5, z * .5), top = smooth(.35, .75, ny + n1 * .35);
-      for (let q = 0; q < 2; q++) (q ? tmp2 : tmp).copy(PAL[za + q][2]).lerp(PAL[za + q][3], clamp(.5 + n1 * 1.6)).lerp(tmp3.copy(PAL[za + q][0]).lerp(PAL[za + q][1], clamp(.5 + n2)), top);
+      for (let q = 0; q < 2; q++) (q ? tmp2 : tmp).copy(PAL[za + q][2]).lerp(PAL[za + q][3], clamp(.5 + n1 * .8)).lerp(tmp3.copy(PAL[za + q][0]).lerp(PAL[za + q][1], clamp(.4 + n1 * .5)), top);
       tmp.lerp(tmp2, zt);
       const o = planAt(x, y)[0], inside = clamp(-o / 9), front = smooth(0, 4, z);
-      const kk = (1 - .93 * smooth(.05, 1, inside) * front) * (1 - .3 * smooth(.2, -.7, ny)) * (.8 + .35 * n2);
+      const kk = (1 - .93 * smooth(.05, 1, inside) * front) * (1 - .3 * smooth(.2, -.7, ny)) * (.9 + .14 * n2);
       C.push(tmp.r * kk, tmp.g * kk, tmp.b * kk, 0);
     }
     const quad = (a, b, d, e, flip) => { if (a < 0 || b < 0 || d < 0 || e < 0) return; flip ? I.push(a, b, e, a, e, d) : I.push(a, e, b, a, d, e); };
@@ -100,19 +100,19 @@ export class World {
     return { mesh, spots: this.grow(P, N, rr) };
   }
   grow(P, N, r) {
-    const spots = [], n = P.length / 3, tries = Math.min(130, n * .075) * [.5, .8, 1][this.q], Y = new THREE.Vector3(0, 1, 0);
+    const spots = [], n = P.length / 3, tries = Math.min(130, n * .075) * [.5, .75, .85][this.q], Y = new THREE.Vector3(0, 1, 0);
     for (let t = 0; t < tries; t++) {
       const i = ((r() * n) | 0) * 3, x = P[i], y = P[i + 1], z = P[i + 2], ny = N[i + 1], rz = r(), rs = r(), rw = r(), ra = r();
       if (y > -4 || z > 3.4 || z < -30 || planAt(x, y)[0] < -3.5) continue;
       if (this.keep.some((k) => Math.hypot(x - k[0], y - k[1]) < k[2] && z > -9)) continue;
       const zn = zoneAt(y + (rz - .5) * 14); let e;
       if (ny > .55) {
-        if (noise3(x * .09, y * .09, z * .09 + 4) < -.22) continue;       // bare patches
+        if (noise3(x * .09, y * .09, z * .09 + 4) < .06) continue;          // bare patches
         const T = GROW[zn]; let w = rw * T.reduce((a, b) => a + b[1], 0); e = T.find((q) => (w -= q[1]) <= 0) || T[0];
-        if (z > 1.2 && /spire|crystal|rock[01]/.test(e[0])) continue;
+        if (z > .5 && !/grass/.test(e[0])) continue;       // nothing big in front of the submarine
         if (/spire|kelpB/.test(e[0]) && z > -5) continue;
       } else {
-        const H = HANG[zn]; if (!H || rw > .12 || z > -1 || z < -15) continue; e = [H[(rs * H.length) | 0], 0, .4, 1.1];
+        const H = HANG[zn]; if (!H || rw > .05 || z > -1 || z < -15) continue; e = [H[(rs * H.length) | 0], 0, .4, 1.1];
       }
       const s = e[2] + (e[3] - e[2]) * rs, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(N[i], ny, N[i + 2]);
       if (/kelp|spire/.test(e[0])) up.copy(Y); else if (ny > .55) up.lerp(Y, .5).normalize();
