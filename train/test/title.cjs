@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..'), MT = { '.js': 'text/javascript', '.html
   const r = await p.evaluate(() => {
     document.querySelector('#screen').hidden = true; const c = document.querySelector('#art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, A = titleArt, rnd = Math.random; let T = 100;
     const px = () => new Uint32Array(x.getImageData(0, 0, W, H).data.buffer), watch = (n, each) => { const f = px(), ch = new Uint8Array(W * H); for (let i = 0; i < n; i++) { each?.(i); A.draw((T += .07), .07); const q = px(); for (let k = 0; k < f.length; k++) if (q[k] !== f[k]) ch[k] = 1; } return ch; };
-    Math.random = () => .99; A.strike(); for (let i = 0; i < 30; i++) A.draw((T += .07), .07);
+    Math.random = () => .99; A.strike(); for (let i = 0; i < 40; i++) /* until the last spark is out */ A.draw((T += .07), .07);
     const inside = (x, y) => (x >= 100 && x <= 356 && y >= 40 && y <= 116 && !(y > 82 && x > 318) && !(y > 97 && x > 226)) || (x >= 110 && x <= 350 && y >= 168 && y <= 192) || (x >= 214 && x <= 250 && y >= 112 && y <= 138) || (x >= 236 && x <= 285 && y >= 107 && y <= 142);
     const calm = watch(60), out = [], train = [[95, 160, 180, 170], [185, 142, 224, 166], [288, 100, 372, 150], [252, 104, 268, 107]]; let moved = 0; for (let k = 0; k < calm.length; k++) if (calm[k]) { moved++; if (!inside(k % W, k / W | 0)) out.push([k % W, k / W | 0]); }
     const coal = []; for (let y = 134; y < 146; y++) for (let q = 195; q < 230; q++) if (calm[y * W + q]) coal.push([q, y]);

@@ -36,7 +36,7 @@ export const CREW = {
 
 export const GEAR = {
   wrench: { name: 'Wrench', text: ['Hits for 14.', 'Hits for 22.', 'Hits for 34 and throws attackers back.'], cost: [{}, { iron: 12, gears: 3 }, { iron: 22, gears: 8, gold: 3 }], dmg: [14, 22, 34] },
-  bow: { name: 'Crossbow', text: ['Shoots at attackers that are out of reach.', 'Hits for 18, loads faster.', 'Hits for 28, loads much faster.'], cost: [{ wood: 10, gears: 4 }, { wood: 14, iron: 10, gears: 6 }, { iron: 20, gears: 10, gold: 3 }], dmg: [0, 11, 18, 28], load: [9, 1.4, 1.1, .8], from: 0 },
+  bow: { name: 'Crossbow', text: ['Its own button shoots at the nearest attacker. Hits for 11.', 'Hits for 18, loads faster.', 'Hits for 28, loads much faster.'], cost: [{ wood: 10, gears: 4 }, { wood: 14, iron: 10, gears: 6 }, { iron: 20, gears: 10, gold: 3 }], dmg: [0, 11, 18, 28], load: [9, 1.4, 1.1, .8], from: 0 },
   shovel: { name: 'Shovel', text: ['Each load gives 13 heat.', 'Each load gives 17 heat.', 'Each load gives 22 heat.'], cost: [{}, { wood: 8, iron: 10 }, { iron: 20, gears: 8 }] },
   coat: { name: 'Coat', text: ['No protection.', 'You take 20 % less damage and stay warm for longer.', 'You take 40 % less damage and stay warm twice as long.'], cost: [{}, { iron: 10, gears: 2 }, { iron: 24, gears: 6, gold: 2 }], armour: [1, .8, .6] },
   boots: { name: 'Boots', text: ['Normal speed.', 'You run 15 % faster.', 'You run 30 % faster.'], cost: [{}, { wood: 10, gears: 2 }, { wood: 14, gears: 7, gold: 1 }], speed: [1, 1.15, 1.3] },

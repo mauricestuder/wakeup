@@ -1,10 +1,11 @@
 // Moves the limbs of people and horses. Figures look towards +x, turning a joint around z swings it forwards.
 import { damp, clamp } from './noise.js';
 const J = ['body', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'];
-// 12 pictures a second, like drawn figures
-const hold = (r, dt) => { r.wait = (r.wait ?? 1) + dt; if (r.wait < 1 / 12 - .001) return 0; const d = Math.min(r.wait, .15); r.wait = 0; return d; };
+// 24 pictures a second, like drawn figures. What is left over counts for the next picture, so it is 24 on every screen
+export const FPS = 24;
+export const beat = (r, dt) => { r.wait = (r.wait ?? 1) + dt; const n = Math.floor(r.wait * FPS + .01); r.wait -= n / FPS; return Math.min(n / FPS, .15); };
 export function pose(r, how, dt, o = {}) {
-  if (!(dt = hold(r, dt))) return;
+  if (!(dt = beat(r, dt))) return;
   const b = r.b, s = o.speed || 0; r.t = (r.t || 0) + dt; let k = 14; const T = {}; for (const j of J) T[j] = 0; let y = 0, tilt = 0;
   const t = r.t;
   if (how === 'run') { r.ph += dt * (3.2 + s * 1.55); const p = r.ph, A = clamp(s / 5, .35, 1), a = Math.sin(p); T.legL = a * .85 * A; T.legR = -a * .85 * A; T.shinL = -Math.max(0, Math.cos(p)) * 1.25 * A - .12; T.shinR = -Math.max(0, -Math.cos(p)) * 1.25 * A - .12; T.armL = -a * .75 * A; T.armR = a * .75 * A; T.foreL = T.foreR = .5 + .7 * A; T.body = -.16 * A; T.head = .1 * A; y = Math.abs(Math.cos(p)) * .06 * A; }
@@ -28,14 +29,14 @@ export function pose(r, how, dt, o = {}) {
 }
 // wolves
 export function beast(r, how, dt, o = {}) {
-  if (!(dt = hold(r, dt))) return;
+  if (!(dt = beat(r, dt))) return;
   const b = r.b, f = o.face || 1; r.t = (r.t || 0) + dt; r.swing = Math.max(0, (r.swing || 0) - dt / .3); if (how === 'run') legs(r, dt, (o.speed || 5) * 1.7);
   else { const a = how === 'air' ? .9 : how === 'down' ? .4 : 0, k = how === 'air' ? 18 : 10; for (const q of ['FL', 'FR', 'BL', 'BR']) { b['leg' + q].rotation.z = damp(b['leg' + q].rotation.z, q[0] === 'F' ? a : -a, k, dt); b['shin' + q].rotation.z = damp(b['shin' + q].rotation.z, o.low ? -.3 : 0, k, dt); } b.body.rotation.z = damp(b.body.rotation.z, o.low ? -.12 : 0, k, dt); b.body.position.y = damp(b.body.position.y, r.rest[0].y - (o.low ? .12 : 0), k, dt); b.head.rotation.z = damp(b.head.rotation.z, o.low ? -.25 : Math.sin(r.t * 2 + r.ph) * .06, k, dt); b.tail.rotation.z = Math.sin(r.t * 5 + r.ph) * .12; }
   if (r.swing > 0) { b.head.rotation.z = Math.sin(r.swing * 3.1) * .7; b.body.rotation.z = Math.sin(r.swing * 3.1) * .3; }
   r.o.rotation.order = 'YXZ'; r.o.rotation.y = damp(r.o.rotation.y, f > 0 ? -.25 : Math.PI + .25, 16, dt); r.o.rotation.x = damp(r.o.rotation.x, how === 'down' ? 1.5 : 0, 9, dt);
   if (r.m.emissive) { r.flash = Math.max(0, (r.flash || 0) - dt * 5); r.m.emissive.setRGB(r.flash * .9, r.flash * .25, r.flash * .15); }
 }
-export function gallop(r, dt, v = 14) { if ((dt = hold(r, dt))) legs(r, dt, v); }
+export function gallop(r, dt, v = 14) { if ((dt = beat(r, dt))) legs(r, dt, v); }
 function legs(r, dt, v) {
   r.ph += dt * (6 + v * .42); const p = r.ph, b = r.b;
   for (const [n, o] of [['FL', 0], ['FR', .6], ['BL', 2.7], ['BR', 3.3]]) { b['leg' + n].rotation.z = Math.sin(p + o) * .85; b['shin' + n].rotation.z = -Math.max(0, Math.cos(p + o)) * 1.4; }

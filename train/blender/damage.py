@@ -21,12 +21,12 @@ def jag(b, r, col, up=False, n=11, squash=.8):
     return p
 
 
-b = MB()                                        # a hole in a wall of boards, 1.8 m
-for i, (x, y, z) in enumerate(jag(b, .95, BLACK)):
-    a = math.atan2(z, x)
-    l = .34 + .22 * (i % 3) / 2
-    b.box((.13, .07, l), (x * 1.02, -.07, z * 1.02), (.35, -a + math.pi / 2 + rnd.uniform(-.4, .4), 0), LIGHT if i % 2 else WOOD)
-b.box((1.5, .07, .2), (.1, -.13, .16), (0, .42, 0), LIGHT)
+b = MB()                                        # three boards of a wall are broken, 1.1 x 1 m
+for x, z0, z1 in ((-.37, -.28, .3), (0, -.5, .5), (.37, -.2, .4)):
+    b.box((.34, .04, z1 - z0), (x, -.02, (z0 + z1) / 2), col=BLACK)
+    for z, s in ((z0, 1), (z1, -1)):             # splinters at both ends
+        b.box((.1, .06, .2), (x - .1 * s, -.04, z + .07 * s), (0, .15 * s, 0), LIGHT)
+        b.box((.1, .06, .12), (x + .08 * s, -.04, z + .04 * s), (0, -.2 * s, 0), WOOD)
 add('hole', ao=0, ground=None, solid=b)
 
 b = MB()                                        # torn iron, for the engine
@@ -36,9 +36,8 @@ for i, (x, y, z) in enumerate(jag(b, .62, BLACK, n=9)):
 add('dent', ao=0, ground=None, solid=b)
 
 b = MB()                                        # a roof that is broken open
-for i, (x, y, z) in enumerate(jag(b, 1.15, BLACK, True, 12, .7)):
-    b.box((.17, .07, .45 + .4 * (i % 3) / 2), (x, y, .2), (rnd.uniform(-.5, .5), rnd.uniform(-.7, .7), 0), LIGHT if i % 2 else WOOD2)
-b.box((.16, .16, 1.3), (.35, .1, .4), (.1, .6, 0), WOOD)
+for i, (x, y, z) in enumerate(jag(b, .9, BLACK, True, 10, .7)):
+    b.box((.17, .07, .26 + .16 * (i % 3) / 2), (x, y, .1), (rnd.uniform(-.5, .5), rnd.uniform(-.7, .7), 0), LIGHT if i % 2 else WOOD2)
 add('spikes', ao=0, ground=None, solid=b)
 
 b = MB()                                        # beams that fell down inside

@@ -157,7 +157,7 @@ function cold(dt) {
 // says it when something breaks, and what that means
 function worn() {
   S.train.forEach((u, i) => {
-    const p = u.hp / maxHp(u), k = p <= 0 ? 2 : p < WORN ? 1 : 0, old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4, .5, .9); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is badly damaged. Repair it before it breaks!` : 'The engine is badly damaged. Repair it at the back of the cab!', 4); }
+    const p = u.hp / maxHp(u), k = p <= 0 ? 2 : p < WORN ? 1 : 0, old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4.3, .5, .9, { s: .6, l: 1.2, grow: .7 }); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is badly damaged. Repair it before it breaks!` : 'The engine is badly damaged. Repair it at the back of the cab!', 4); }
     if (k !== old && !(k < old && p < WORN + .08 && k === 0)) u.w = k;
   });
 }
@@ -168,7 +168,7 @@ function play(dt) {
   drive(d, { n: S.train.length, engine: e.lv, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, crawl: G.crawl, halt: G.halt, boost: G.jobs.boost > 0, dusk: stat.dusk(w.dusk), engineHp: e.hp / maxHp(e) }, dt); Object.assign(S, { fire: G.halt ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v;
   if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
   if (S.gap <= 0) return fail('dusk');
-  if (hit('hit')) G.life.attack(); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); events(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
+  if (hit('hit')) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); events(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
   worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   G.cannonT = Math.max(0, (G.cannonT || 0) - dt); if (lvl('cannon') > 2 && !G.cannonT && (autoT -= dt) < 0) { autoT = .6; if (G.life.cannon()) G.cannonT = UNITS.cannon.load[2] * 1.8; }

@@ -297,7 +297,6 @@ def tender():
         b.box((.1, 1.3, .8), (x, .75, F + .4), col=WOOD2)
     b.box((.62, 1.7, .07), (-L2 - .28, 0, F - .05), col=STEEL)
     ladder(b, -L2 - .28, F, 4.35)
-    ladder(b, L2 + .1, F, 4.2)
     barrel(b, -4.0, .9, F)
     b.tube((3.9, .9, F), (4.1, 1.3, 2.7), .03, col=WOOD)
     b.box((.3, .05, .4), (3.88, .88, F + .2), (0, .1, 0), STEEL)
