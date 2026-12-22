@@ -15,6 +15,7 @@ const PX = {
   coal: '............/....kkkk..../...kssggkk../..ksggggeek./.kgsggeeeeek/.kggeeennnek/kggeeeennnnk/keeennnennnk/kennnnnnnnk./.knnnnnnkk../..kkkkkk..../............', heart: '............/.kkk...kkk../krrrk.krrrk./krpprkrrrrrk/rppprrrrrrrk/krprrrrrrrak/krrrrrrrrrak/.krrrrrrrak./..krrrrrak../...krrrak.../....krak..../.....k......' };
 const px = Object.fromEntries(Object.entries(PX).map(([k, t]) => [k, t.split('/').map((l, y) => l.replace(/(.)\1*/g, (m, c, x) => (PC[c] ? `<path d="M${x} ${y}h${m.length}v1h-${m.length}z" fill="${PC[c]}"/>` : ''))).join('')]));
 export const icon = (k) => (look.pixel ? `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${px[k]}</svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`);
+const pic = (k) => `<img class="pic" src="art/${k}.png" width="1088" height="600" alt="">`;
 const price = (c) => Object.entries(c).map(([k, n]) => `<span class="${(S.mats[k] || 0) >= n ? '' : 'miss'}" title="${MATS[k]}">${icon(k)}${n}</span>`).join('');
 export const key = (t) => t.replace(/\{(\w+)\}/g, (_, k) => (inp.touch ? { use: 'Use', hit: 'Hit', brake: 'Brake' }[k] : { use: 'E', hit: 'F', brake: 'Q' }[k]));
 
@@ -42,9 +43,10 @@ export class Hud {
   marks(x) { const G = this.G, see = stat.sight(), L = G.leg; $('#marks').innerHTML = L.events.map((e, i) => { if (S.done[i] || e.s < S.D - 20 || e.s > S.D + see) return ''; return `<i class="${e.t}" style="left:${x(e.s)}%" title="${{ raid: 'Raiders', tunnel: 'Tunnel', bridge: 'Bridge', block: 'Roadblock', hooks: 'Coal sacks', boss: 'Boss' }[e.t]}"></i>`; }).join('') + `<i class="${L.haven ? 'haven' : 'station'}" style="left:98%"></i>`; }
 
   // ---------- menus
+  preload() { for (const k of ['hills', 'canyon', 'north', 'haven', 'lost']) new Image().src = `art/${k}.png`; }
   open(html, cls = '') { const m = $('#menu'); m.className = cls; m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; letGo(); m.querySelector('[data-go]')?.focus({ preventScroll: true }); m.scrollTop = 0; }
   close() { $('#menu').hidden = true; this.menu = null; }
-  text(title, lines, label, then) { this.menu = 'text'; this.open(`<h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join('')}<div class="row"><button class="big" data-go>${label}</button></div>`, 'text'); $('#menu [data-go]').onclick = () => { sfx.ui(); this.close(); then(); }; }
+  text(title, lines, label, then, art) { this.menu = 'text'; this.open(`${art ? pic(art) : ''}<h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join('')}<div class="row"><button class="big" data-go>${label}</button></div>`, 'text'); $('#menu [data-go]').onclick = () => { sfx.ui(); this.close(); then(); }; }
   // tab: track | train | gear.   stop: 'rest' while the train stands in a Haven; 'stop', 'haven' or 'side' when we are at a station (or Haven), so new wagons can be coupled and a track is chosen
   train(tab, stop) {
     this.menu = 'train'; this.stop = stop; this.tab = tab; const w = WORLDS[S.world], tabs = [...(stop && stop !== 'rest' ? [['track', stop === 'side' ? 'Side lines' : 'Track']] : []), ['wagons', 'Train'], ['gear', 'Gear']];
@@ -56,9 +58,9 @@ export class Hud {
   }
   buyUnit(k) { const u = has(k), c = nextCost(k); if (!c || !canPay(c) || (!u && (!this.stop || S.train.length >= stat.pull())) || (k === 'engine' && !this.stop)) return sfx.no(); pay(c); if (u) { u.lv++; u.hp = maxHp(u); } else S.train.push(unit(k)); if (k === 'sleeper') S.hp = stat.health(); sfx.build(); save(); this.G.rebuilt(); this.train('wagons', this.stop); }
   tracks(stop, w) {
-    if (stop === 'side') return `<h2>The snow is deep</h2><p>The line to the White North is still closed. It opens in the next part of the game. Until then you can run side lines, keep everything you find and make your train stronger.</p><div class="tracks">${[0, 1].map((i) => `<button data-track="${i ? 'raider' : 'main'}" data-world="${i}"><b>${WORLDS[i].name}</b><span>${i ? 'Big raids, big loot.' : 'A calmer run through the hills.'}</span></button>`).join('')}</div>`;
+    if (stop === 'side') return `${pic('north')}<h2>The snow is deep</h2><p>The line to the White North is still closed. It opens in the next part of the game. Until then you can run side lines, keep everything you find and make your train stronger.</p><div class="tracks">${[0, 1].map((i) => `<button data-track="${i ? 'raider' : 'main'}" data-world="${i}">${pic(WORLDS[i].id)}<b>${WORLDS[i].name}</b><span>${i ? 'Big raids, big loot.' : 'A calmer run through the hills.'}</span></button>`).join('')}</div>`;
     const c = choices(S.seed, S.world, S.leg), next = stationName(S.seed, S.world, S.leg + 1), last = S.leg === w.legs - 1;
-    return `<h2>${c.length > 1 ? 'Two tracks lead to' : 'One track leads to'} ${next}</h2><p>${w.name}, leg ${S.leg + 1} of ${w.legs}. ${S.leg === 0 ? w.rule : ''}</p><div class="tracks">${c.map((k) => `<button data-track="${k}" data-world="${S.world}"><b>${last ? 'To the Haven' : TRACKS[k].name}</b><span>${last ? 'Somebody big is waiting on this track. Make sure that you are ready.' : TRACKS[k].text}</span><em>${this.dots('Loot', TRACKS[k].loot, 1.6)}${this.dots('Coal', TRACKS[k].coal, 1.7)}${this.dots('Raiders', TRACKS[k].foes * (last ? 1.6 : 1), 1.7)}</em></button>`).join('')}</div>`;
+    return `${S.leg === 0 ? pic(w.id) : ''}<h2>${c.length > 1 ? 'Two tracks lead to' : 'One track leads to'} ${next}</h2><p>${w.name}, leg ${S.leg + 1} of ${w.legs}. ${S.leg === 0 ? w.rule : ''}</p><div class="tracks">${c.map((k) => `<button data-track="${k}" data-world="${S.world}"><b>${last ? 'To the Haven' : TRACKS[k].name}</b><span>${last ? 'Somebody big is waiting on this track. Make sure that you are ready.' : TRACKS[k].text}</span><em>${this.dots('Loot', TRACKS[k].loot, 1.6)}${this.dots('Coal', TRACKS[k].coal, 1.7)}${this.dots('Raiders', TRACKS[k].foes * (last ? 1.6 : 1), 1.7)}</em></button>`).join('')}</div>`;
   }
   dots(n, v, max) { const k = Math.max(1, Math.min(4, Math.round(v / max * 4))); return `<span>${n} <i>${'●'.repeat(k)}<u>${'●'.repeat(4 - k)}</u></i></span>`; }
   wagons(stop) {
