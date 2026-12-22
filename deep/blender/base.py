@@ -220,6 +220,143 @@ for i in range(6):
 g.lathe([(.16, .0), (.01, .02)], T((0, -.6, 2.15)) @ AY, WARM, 14)
 add('tube', metal=m, glow=g)
 
+# --- living quarters: long cabin with a row of round windows and a small balcony
+p, m, g = MB(), MB(), MB()
+can(p, m, 4.2, 1.5, 2.15, WHITE, rgb('#2f7f8f'))
+legs(m)
+ends(m, 2.8)
+for x in (-1.25, -.42, .42, 1.25):
+    window(m, g, x, -1.48, 2.35, .3)
+p.lathe([(1.0, 3.45), (1.05, 3.6), (1.05, 4.3), (.8, 4.75), (.02, 4.9)], None, lambda q: rgb('#2f7f8f') if q.z < 3.75 else WHITE, 30)
+for a in (-.6, .6):
+    window(m, g, 1.04 * math.sin(a), -1.04 * math.cos(a), 4.0, .22)
+add('quarters', paint=p, metal=m, glow=g)
+
+# --- greenhouse: long glass roof over beds of plants
+p, m, g, gl, pl = MB(), MB(), MB(), MB(), MB()
+p.box((5, 2.8, .7), (0, 0, 1.2), col=WHITE)
+p.box((5.06, 2.86, .16), (0, 0, 1.42), col=rgb('#4c9a5a'))
+arch = [(1.35 * math.cos(math.pi * i / 10), 1.6 + 2.1 * math.sin(math.pi * i / 10)) for i in range(11)]
+for i in range(10):
+    (a0, b0), (a1, b1) = arch[i], arch[i + 1]
+    gl.quad([(-2.4, a0, b0), (2.4, a0, b0), (2.4, a1, b1), (-2.4, a1, b1)], rgb('#a8ffd8'))
+for x in (-2.42, -.8, .8, 2.42):
+    m.path([(x, a, b) for a, b in arch], .06, GREY, 6)
+m.tube((-2.42, 0, 3.7), (2.42, 0, 3.7), .06, col=GREY)
+g.box((4.4, .12, .06), (0, 0, 3.5), col=rgb('#ffe0b0'))
+r = random.Random(7)
+for i in range(22):
+    q = V((-2.1 + 4.2 * (i % 11) / 10, -.55 if i < 11 else .55, 1.55))
+    h = r.uniform(.7, 1.3)
+    c = mix(rgb('#3a9a44'), rgb('#b4e860'), r.random())
+    pl.tube(q, q + V((0, 0, h)), .03, col=rgb('#2f8a3a'), n=4)
+    for k in range(5):
+        a = k * 1.26 + i
+        d = V((math.cos(a), math.sin(a), 0))
+        e = V((-d.y, d.x, 0)) * .13
+        z = q + V((0, 0, h * (.45 + k * .13)))
+        pl.quad([z, z + d * .22 + e, z + d * .46 + V((0, 0, .12)), z + d * .22 - e], c)
+    if i % 3 == 0:
+        p.ball(.11, q + V((.1, -.1, h * .8)), col=rgb('#ff6a4a'), n=8)
+legs(m, 2, 1, 1)
+ends(m, 2.7)
+add('garden', paint=p, metal=m, glow=g, glass=gl, plant=pl)
+
+
+# --- drone and drone bay: open hangar with a launch hatch
+def drone(p, m, g, M):
+    p.ball(.42, scale=(1, .8, .7), col=YEL, n=16, M=M)
+    g.ball(.16, (0, -.34, 0), col=CYAN, n=12, M=M)
+    for s in (-1, 1):
+        m.lathe([(.2, -.12), (.26, -.1), (.26, .1), (.2, .12)], M @ T((s * .52, .05, 0)), DARK, 14)
+    m.tube(M @ V((0, 0, .3)), M @ V((0, .1, .55)), .025, col=GREY)
+
+
+p, m, g = MB(), MB(), MB()
+p.box((4.8, 2.5, .4), (0, .1, 1.1), col=GREY)
+p.box((4.8, .3, 2.6), (0, 1.2, 2.4), col=WHITE)
+p.box((4.8, 2.5, .35), (0, .1, 3.8), col=YEL)
+for s in (-1, 1):
+    p.box((.35, 2.5, 2.6), (s * 2.25, .1, 2.4), col=WHITE)
+p.box((.2, 2.3, 2.4), (0, .1, 2.4), col=GREY)
+g.box((4.2, .08, .1), (0, -.9, 3.58), col=WARM)
+for x in (-1.12, 1.12):
+    drone(p, m, g, T((x, -.2, 1.95)))
+    m.lathe([(.3, 1.3), (.5, 1.32), (.5, 1.42), (.3, 1.44)], T((x, -.2, 0)), DARK, 16)
+m.tube((1.6, .4, 3.9), (1.6, .4, 5.0), .05, col=GREY)
+g.ball(.1, (1.6, .4, 5.05), col=GREEN, n=8)
+legs(m, 1.9, .9, .9)
+ends(m, 2.65)
+add('drones', paint=p, metal=m, glow=g)
+p, m, g = MB(), MB(), MB()
+drone(p, m, g, T((0, 0, 0)))
+add('drone', paint=p, metal=m, glow=g)
+
+# --- reactor: glowing core held by three arms
+p, m, g, gl = MB(), MB(), MB(), MB()
+p.lathe([(2.1, .7), (2.2, .95), (2.0, 1.5), (1.2, 1.9), (.02, 1.95)], None, lambda q: YEL if 1.0 < q.z < 1.35 else WHITE, 36)
+p.lathe([(1.0, 4.5), (1.35, 4.65), (1.25, 5.0), (.6, 5.3), (.02, 5.35)], None, WHITE, 30)
+g.lathe([(.5, 1.9), (.72, 2.5), (.8, 3.2), (.72, 3.9), (.5, 4.5)], None, rgb('#ff5a9a'), 28)
+gl.lathe([(1.15, 1.9), (1.2, 2.2), (1.2, 4.3), (1.1, 4.6)], None, rgb('#ffc0dc'), 32)
+for i in range(3):
+    a = i * 2.094 + .52
+    m.path([(1.7 * math.cos(a), 1.7 * math.sin(a), 1.3), (1.75 * math.cos(a), 1.75 * math.sin(a), 3.0), (1.2 * math.cos(a), 1.2 * math.sin(a), 4.75)], .15, GREY, 10)
+for z in (2.6, 3.8):
+    ring(m, T((0, 0, z)), 1.2, .06)
+for s in (-1, 1):
+    m.tube((s * 1.6, 0, 1.4), (s * 2.7, 0, 2.1), .4, col=GREY, n=16)
+legs(m, 1.4, 1.1, .8)
+ends(m, 2.75)
+add('reactor', paint=p, metal=m, glow=g, glass=gl)
+
+# --- command dome: the last building, a big glass dome with a deck inside
+p, m, g, gl = MB(), MB(), MB(), MB()
+GOLD = rgb('#e8b64a')
+p.lathe([(2.3, .7), (2.7, 1.0), (2.75, 1.8), (2.6, 2.1), (2.3, 2.15)], None, lambda q: GOLD if 1.75 < q.z < 2.0 else WHITE, 44)
+p.lathe([(2.4, 2.1), (.02, 2.15)], None, GREY, 36)
+gl.lathe([(2.55 * math.cos(i * math.pi / 20), 2.1 + 3.3 * math.sin(i * math.pi / 20)) for i in range(11)][:-1] + [(.02, 5.4)], None, rgb('#a8ecff'), 40)
+for i in range(8):
+    a = i * math.pi / 4 + .39
+    m.path([(2.57 * math.cos(t) * math.cos(a), 2.57 * math.cos(t) * math.sin(a), 2.1 + 3.32 * math.sin(t)) for t in [k * math.pi / 16 for k in range(9)]], .05, GOLD, 6)
+for i in range(7):
+    a = -math.pi / 2 + (i - 3) * .42
+    g.ball(.14, (2.74 * math.cos(a), 2.74 * math.sin(a), 1.4), col=WARM, n=10)
+p.lathe([(.5, 2.15), (.42, 3.0), (.8, 3.1), (.8, 3.2), (.02, 3.22)], None, WHITE, 20)
+g.ball(.5, (0, 0, 3.85), col=rgb('#5ac8ff'), n=18)
+p.lathe([(.5, 5.3), (.4, 5.6), (.02, 5.7)], None, GOLD, 20)
+m.tube((0, 0, 5.6), (0, 0, 7), .05, col=GOLD)
+g.ball(.16, (0, 0, 7.1), col=WARM, n=10)
+legs(m, 1.8, 1.4, .9)
+ends(m, 2.85)
+add('dome', paint=p, metal=m, glow=g, glass=gl)
+
+# --- second floor: a platform on four posts with a lift behind it
+p, m, g = MB(), MB(), MB()
+p.box((6.2, 3.6, .3), (0, 0, 6.05), col=WHITE)
+p.box((6.24, .1, .16), (0, -1.8, 6.05), col=ORANGE)
+for x in (-2.95, 2.95):
+    for y in (-1.6, 1.6):
+        m.tube((x, y, -.6), (x, y, 5.95), .13, col=GREY, n=10)
+    m.tube((x, 1.6, .6), (x, -1.6, 5.6), .06, col=GREY, n=6)
+m.tube((0, 1.9, 1.5), (0, 1.9, 8.2), .5, col=rgb('#a7b0b0'), n=18)
+for z in (2.4, 3.6, 4.8, 6.6, 7.6):
+    ring(m, T((0, 1.9, z)), .52, .05)
+add('deck', paint=p, metal=m)
+
+# --- what a building gets when it is upgraded: a lit platform (level 2), golden lamps (level 3)
+p, m, g = MB(), MB(), MB()
+p.box((5.7, 3.7, .35), (0, 0, .1), col=GREY)
+p.box((5.74, 3.74, .1), (0, 0, .16), col=ORANGE)
+g.box((5.2, .05, .08), (0, -1.88, .02), col=WARM)
+add('plinth2', paint=p, metal=m, glow=g)
+m, g = MB(), MB()
+for x in (-2.7, 2.7):
+    m.tube((x, -1.7, 0), (x, -1.7, 1.5), .07, col=GREY)
+    m.lathe([(.05, 1.4), (.26, 1.5), (.26, 1.56), (.05, 1.6)], T((x, -1.7, 0)), GOLD, 16)
+    m.lathe([(.26, 2.0), (.2, 2.12), (.02, 2.2)], T((x, -1.7, 0)), GOLD, 16)
+    g.ball(.2, (x, -1.7, 1.8), col=rgb('#ffd890'), n=12)
+add('plinth3', metal=m, glow=g)
+
 # --- building spot marker
 g, m = MB(), MB()
 m.lathe([(1.5, 0), (1.6, .15), (1.4, .2), (1.3, .05)], None, GREY, 28)

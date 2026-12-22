@@ -65,7 +65,7 @@ export class Sub {
     // meters
     const D = -this.y * M;
     if (!busy) {
-      this.o2 -= dt; S.deepest = Math.max(S.deepest, D);
+      this.o2 -= dt * stat.breath(); S.deepest = Math.max(S.deepest, D);
       this.bat -= dt * ((this.light ? .32 : 0) + (this.boosting ? 3.2 : 0)); if (S.parts.generator && !this.light && !this.boosting) this.bat += dt * .9;
       this.bat = clamp(this.bat, 0, stat.battery()); if (this.bat <= 0 && this.light) { this.light = false; G.say('Battery empty. Go back to your base.', 1); }
       const over = D - stat.depth(); this.over = over;

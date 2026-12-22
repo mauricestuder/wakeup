@@ -61,7 +61,21 @@ button:disabled{opacity:.38;cursor:default}
 #sub{font-size:17px;color:#cfe8ec;text-shadow:0 1px 8px #000;margin:0 auto 22px;max-width:460px;white-space:pre-line}#load{width:240px;margin:auto}#load i{width:0}
 #btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#btns button{padding:15px 24px;font-size:17px;text-shadow:none;background-color:rgba(6,40,54,.85)}
 #rot{display:none}
+#menu.side{background:none;padding:0;pointer-events:none;display:block}
+.side .panel{pointer-events:auto;position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;bottom:10px;width:min(390px,calc(44vw - 10px));max-height:none}
+.side .body{grid-template-columns:1fr;align-content:start}.side .card{flex-wrap:wrap}.side .card>div{flex:1 1 190px}
+.side header .go{flex:1 1 auto}
+@media (orientation:portrait){.side .panel{left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:46%}}
+.body h2{margin:2px 4px 0;font-size:20px}.prog{height:8px;border-radius:4px;background:rgba(150,210,220,.18);margin:0 4px 6px;overflow:hidden}.prog i{display:block;height:100%;background:#98e066;border-radius:4px}
+.report{margin:0 0 6px;padding:10px 14px;border-radius:12px;background:rgba(152,224,102,.13);font-size:14px}.report b{display:block}.row{display:flex;gap:8px}
+.card .want:not(:disabled){background:rgba(120,210,230,.14);color:var(--txt);border:1px solid var(--line)}.card .want.on{color:#ffc46a;border-color:#ffc46a}
+#spots{position:fixed;inset:0}#spots button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:none;border:2px solid transparent;border-radius:14px;padding:0}
+#spots span{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;font-size:13px;opacity:0;background:var(--bg);padding:5px 9px;border-radius:8px;pointer-events:none}#spots button:hover span,#spots .sel span{opacity:1}#spots button:hover,#spots .sel{border-color:rgba(230,250,255,.6)}
+#spots .free{border:2px dashed #7affd2;color:#7affd2;background:rgba(4,40,50,.35);font-size:clamp(14px,2.4vw,26px)}#spots u{position:absolute;right:4px;top:4px;color:#98e066;text-decoration:none;text-shadow:0 1px 4px #000}
+.building #meters,.building .mid,.building #cargobox,.building #keys,.building #touch,.building #prompt{display:none!important}.building #msg{left:28%;top:auto;bottom:18px;width:46vw}@media (orientation:portrait){.building #msg{left:50%;bottom:50%;width:90vw}}
+.building #zone{visibility:hidden}.m{transition:opacity .8s}#screen.photo h1{font-size:clamp(30px,5.4vw,56px)}#screen.photo .shot{width:min(560px,78vw,64vh)}#screen.photo{background:rgba(2,14,20,.62)}#screen.photo .title{max-width:760px}#hul.full,#bat.full{display:none}#keys{transition:opacity 1s}#keys.gone{opacity:0}
 @media (max-height:480px){#meters{width:150px;gap:4px;padding:8px 10px;font-size:12px}.m s{height:5px;margin-top:2px}#depth{font-size:21px}#depthbox{padding:5px 12px;min-width:120px}#goal{font-size:12.5px}#cargobox{padding:7px 10px}#touch .corner{top:104px}h1{font-size:52px}#sub{margin-bottom:14px;font-size:15px}.stock{padding:6px 14px}}
 @media (max-width:640px){#meters{width:130px;padding:8px 10px;font-size:12px}#cargobox{min-width:80px;max-width:110px}#depth{font-size:20px}#depthbox{min-width:92px;padding:6px 8px}#goal{font-size:12.5px}#keys{display:none}.box{padding:8px}#touch .corner{top:150px}.touching #msg{top:200px;width:80vw}}
 @media (prefers-reduced-motion:reduce){#zone.show{animation-duration:4.4s;letter-spacing:0}}
-.shot{display:block;margin:0 auto 14px;width:min(330px,60vw);border:6px solid #f4f4ee;border-radius:3px;transform:rotate(-2deg)}
+.shot{display:block;margin:0 auto 14px;width:min(330px,60vw,70vh);border:6px solid #f4f4ee;border-radius:3px;transform:rotate(-2deg)}
+@media (max-height:480px){.side .panel header{padding:6px;gap:4px}.side .panel nav button{padding:8px 7px;font-size:13px}.side header .go{padding:9px 10px;font-size:14px}.side .stock{gap:2px 10px;padding:5px 10px}.side .stock .chip{font-size:12px}.side .body{padding:8px;gap:6px}.side .body h2{font-size:17px}.side .card{padding:8px 10px}.side .card p{font-size:13px}}

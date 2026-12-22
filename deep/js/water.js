@@ -37,8 +37,8 @@ const LOOK = {
   paint: { rough: .34, metal: .05, vary: .14, bump: .03, rust: .27, sc: .45, rim: .5 },
   metal: { rough: .45, metal: .5, vary: .25, bump: .05, rust: .36, sc: .6, rim: .4 },
   rust: { rough: .85, metal: .2, vary: .6, bump: .28, rust: .75, sc: .3, rim: .15 },
-  rock: { rough: .92, vary: .75, bump: 1.1, sc: .32, caust: 1 },
-  terrain: { rough: .93, vary: .7, bump: 1.3, sc: .13, caust: 1, world: 1 },
+  rock: { rough: .92, vary: .4, bump: .6, sc: .32, caust: 1 },
+  terrain: { rough: .95, vary: .3, bump: .5, sc: .13, caust: 1, world: 1 },
   wood: { rough: .85, vary: .5, bump: .2, sc: .5, caust: .6 },
   skin: { rough: .42, vary: .12, bump: .03, sc: .9, rim: .8, caust: .25 },
   plant: { rough: .7, vary: .3, bump: .1, sc: 1, rim: .35, caust: .8, side: 2 },
@@ -108,7 +108,7 @@ export function mat(name, opt = {}) {
         ${L.rim ? `totalEmissiveRadiance+=water(vP.y+26.)*fr*${f(L.rim)}*(.35+diffuseColor.rgb);` : ''}
         ${L.glow ? `totalEmissiveRadiance+=vColor.rgb*uGlow*(.85+.15*sin(uT*1.7+vP.x*.8+vP.y));` : ''}
         ${L.caust ? `{ vec2 q=vP.xz*.055+vP.y*.02; float c1=texture2D(uN,q+vec2(uT*.012,uT*.008)).b, c2=texture2D(uN,q*1.27-vec2(uT*.01,-uT*.013)).b;
-          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,1.,.95)*min(c1,c2)*2.1*uCaust*exp(vP.y*.022)*smoothstep(.05,.7,normalize(vG).y)*${f(L.caust)}; }` : ''}
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,1.,.95)*min(c1,c2)*1.3*uCaust*exp(vP.y*.022)*smoothstep(.05,.7,normalize(vG).y)*${f(L.caust)}; }` : ''}
         totalEmissiveRadiance+=uHit*vec3(.5,.9,1.)*(.3+fr);`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         ${L.alpha ? `gl_FragColor.a=clamp(${f(L.alpha)}*(.45+fr*1.2),0.,1.);` : ''}
@@ -145,17 +145,17 @@ export function makeSea(scene) {
     fragmentShader: `uniform float uT,uK; varying vec2 vU; varying vec3 vP; varying float vS;
       void main(){ float e=sin(vU.x*3.1416); float f=e*e*(.55+.45*sin(uT*.5+vS*20.))*(.6+.4*sin(vU.x*9.+uT*.7+vS*9.)); f*=smoothstep(0.,.75,vU.y)*uK;
       gl_FragColor=vec4(vec3(.55,.95,1.)*f*.16,1.); }` });
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 8; i++) {
     const w = 3 + r() * 8, h = 52 + r() * 22, g = new THREE.PlaneGeometry(w, h);
     const p = g.attributes.position, s = new Float32Array(p.count).fill(r());
     for (let k = 0; k < p.count; k++) p.setX(k, p.getX(k) * (p.getY(k) < 0 ? 1.7 : .7) - p.getY(k) * .28);
     g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
-    const m = new THREE.Mesh(g, rm); m.userData.x = i * 15 + r() * 8; m.position.set(0, -h / 2 + 2, -4 - r() * 24); m.renderOrder = 5; rays.add(m);
+    const m = new THREE.Mesh(g, rm); m.userData.x = i * 24 + r() * 10; m.position.set(0, -h / 2 + 2, -4 - r() * 24); m.renderOrder = 5; rays.add(m);
   }
   scene.add(rays);
 
   // plankton: points that wrap around the camera
-  const N = 900, pos = new Float32Array(N * 3), sd = new Float32Array(N);
+  const N = 380, pos = new Float32Array(N * 3), sd = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = r() * 80; pos[i * 3 + 1] = r() * 50; pos[i * 3 + 2] = r() * 46; sd[i] = r(); }
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('aS', new THREE.BufferAttribute(sd, 1));

@@ -220,15 +220,17 @@ Blender's Python module `bpy`) export `heist/models/*.glb`. Game code: `js/level
 
 ## Crush Depth
 
-A deep-sea survival game in `deep/` (Three.js, no build step), seen from the side with real 3D models, for computer and phone.
+A base-building game under the sea in `deep/` (Three.js, no build step), seen from the side with real 3D models, for computer and phone.
 Play it at https://mauricestuder.github.io/wakeup/deep/
 
-- You have a small yellow submarine and one tiny base on the reef. Something huge lives at the bottom of the
-  trench: photograph the giant anglerfish and come back alive.
-- **Loop:** collect materials, scan and photograph creatures, dock before oxygen, battery or hull run out, build your base
-  and better equipment, go deeper. Scans unlock technology (the moon jelly gives you the electric shock).
-- Four zones, deeper is scarier: Sunlit Reef, Twilight Slope, Midnight Hollow, The Trench. 14 creatures.
-  The giant squid is attracted by your light, the anglerfish by noise (boost, sonar, crashes).
+- **Goal:** you start with one small dome on the reef and build it into an ocean city. Expeditions with your yellow submarine
+  bring the materials.
+- **Base:** 12 buildings in five base levels (Camp, Station, Colony, Deep base, Ocean city). You choose the spot, also on a second
+  floor, and can move everything later. Most buildings have three levels. Each one helps your expeditions: more oxygen, more cargo,
+  drones that collect while you are away, a crew that saves your cargo when you sink. The command dome completes the base.
+- **Expeditions:** four zones, deeper is scarier and has the better materials: Sunlit Reef, Twilight Slope, Midnight Hollow, The Trench.
+  Dock before oxygen, battery or hull run out. The giant squid is attracted by your light, the anglerfish by noise.
+- **On the side:** 14 creatures to scan and photograph (some scans unlock technology), an outpost, chests, hidden caves.
 - **Controls:** WASD drive, mouse aims the light, Shift boost, F light, Q sonar, E grab / dock, R scan, P photo, X shock,
   H repair kit, B book, N map, Esc pause, M sound. On a phone: left thumb steers, buttons on the right.
 - If you die you wake up at your last base. What you carried floats where you went down.
@@ -237,7 +239,7 @@ Play it at https://mauricestuder.github.io/wakeup/deep/
 All 3D models were built in Blender from code: `deep/blender/*.py` (run `deep/blender/build_all.sh`) export `deep/models/*.glb`.
 Colours and baked shading are stored per vertex; the alpha channel says how far a vertex bends in the water, and the material name
 picks the shader settings in `js/water.js`. Other game code: `js/map.js` (shape of the sea as a density function), `js/world.js` (rock mesh
-and plants around the camera), `js/data.js` (recipes, equipment, creatures, deposits), `js/sub.js`, `js/creatures.js`, `js/base.js`,
+and plants around the camera), `js/data.js` (buildings, base levels, recipes, equipment, creatures, deposits), `js/sub.js`, `js/creatures.js`, `js/base.js`,
 `js/hud.js`, `js/input.js`, `js/audio.js` (all sound made in code), `js/state.js` (saving), `js/main.js`.
 
 ## Seven-Nil (bonus game)

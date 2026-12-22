@@ -13,7 +13,7 @@ import { Base, SITES } from './base.js';
 import { Hud } from './hud.js';
 import { HOME, OUTPOST, WRECK, STATION, RUBBLE, W, M, density, ground, clearLine, zoneAt } from './map.js';
 import { DEPOSITS, CHESTS, VENTS, MATS, CREATURES, ORDER, GEAR } from './data.js';
-import { S, restore, save, reset, stat, sum, give, load, store } from './state.js';
+import { S, restore, save, reset, stat, lvl, progress, sum, give, load, store } from './state.js';
 import { initInput, readInput, inp, hit, endInput } from './input.js';
 import { initAudio, audioFrame, sfx, toggleMute, isMuted } from './audio.js';
 import { rng, damp, clamp, lerp, smooth } from './noise.js';
@@ -46,7 +46,7 @@ function render() { R.info.reset(); comp ? comp.render() : R.render(scene, cam);
 
 // ---- things in the world
 function placeThings() {
-  world.keep.push([HOME.x, HOME.y + 1, 9], [HOME.x - 14, HOME.y + 1, 9], [HOME.x + 14, HOME.y + 1, 10], [HOME.x + 25, HOME.y + 1, 5], [OUTPOST.x, OUTPOST.y + 1, 9]);
+  world.keep.push([HOME.x, HOME.y + 1, 9], [HOME.x - 14, HOME.y + 1, 10], [HOME.x + 14, HOME.y + 1, 10], [HOME.x + 25, HOME.y + 1, 7], [OUTPOST.x, OUTPOST.y + 1, 9]);
   const wr = model('wreck'); wr.scale.setScalar(1.15); wr.rotation.set(.13, -Math.PI / 2 - .28, .1, 'YXZ'); wr.position.set(WRECK.x + 2, WRECK.y - 1.2, -11); scene.add(wr); world.keep.push([WRECK.x, WRECK.y, 12]); G.wreck = wr;
   const st = model('station'); st.position.set(STATION.x, STATION.y - .3, -7); st.scale.setScalar(1.05); scene.add(st); G.station = st; world.keep.push([STATION.x, STATION.y + 1, 11]);
   for (const [x, y] of VENTS) { const g = ground(x, y + 12, -3.5, 26); if (g !== null) { world.fixed('vent', x, g - .2, -3.5, 1, x); (G.vents ||= []).push([x, g + 4, -3.5]); world.keep.push([x, g, 3]); for (let i = 0; i < 4; i++) { const X = x + (i - 1.5) * 1.9, q = ground(X, g + 5, -2 - i % 2 * 3, 9); if (q !== null) world.fixed('worms', X, q, -2 - i % 2 * 3, .9 + i * .12, i); } } }
@@ -55,13 +55,13 @@ function placeThings() {
   G.air = []; for (const [x, y] of [[92, -20], [130, -30], [176, -50], [212, -70], [272, -88], [326, -98], [140, -84], [262, -115], [300, -160], [160, -170], [92, -172], [66, -230], [120, -275], [180, -275], [250, -275], [336, -224], [206, -210]]) { const g = ground(x, y + 6, -1.2, 40); if (g !== null) { world.fixed('airplant', x, g, -1.2, 1.15, x); world.keep.push([x, g, 2]); G.air.push({ x, y: g + 1.2, cd: 0 }); } }
   // materials
   const r = rng(9), used = [];
-  DEPOSITS.forEach(([k, x0, x1, y0, y1, n], di) => { let c = 0; for (let i = 0; i < n * 200 && c < n; i++) { const x = lerp(x0, x1, r()), y = lerp(y0, y1, r()); if (density(x, y) < 1.8) continue; const g = ground(x, y, 0, 40); if (g === null || g < y0 - 4 || density(x, g + 2) < 1.05 || Math.hypot(x - HOME.x, g - HOME.y) < 7 || Math.hypot(x - OUTPOST.x, g - OUTPOST.y) < 7 || used.some((u) => Math.hypot(u[0] - x, u[1] - g) < 2.7)) continue; used.push([x, g]); addNode(`${di}_${c++}`, k, x, g, r); } });
+  DEPOSITS.forEach(([k, x0, x1, y0, y1, n], di) => { let c = 0; for (let i = 0; i < n * 200 && c < n; i++) { const x = lerp(x0, x1, r()), y = lerp(y0, y1, r()); if (density(x, y) < 1.8) continue; const g = ground(x, y, 0, 40); if (g === null || g < y0 - 4 || density(x, g + 2) < 1.05 || (Math.abs(x - HOME.x - 3) < 25 && g > -32) || Math.hypot(x - OUTPOST.x, g - OUTPOST.y) < 7 || used.some((u) => Math.hypot(u[0] - x, u[1] - g) < 2.7)) continue; used.push([x, g]); addNode(`${di}_${c++}`, k, x, g, r); } });
   for (const c of CHESTS) { const g = ground(c.x, c.y, 0, 30); const o = model('chest', {}, true); o.position.set(c.x, g - .05, -.4); o.scale.setScalar(1.25); o.rotation.y = -.35; scene.add(o); G.nodes.push({ id: c.id, chest: c, x: c.x, y: g + .6, o }); world.keep.push([c.x, g, 3]); }
   for (const b of RUBBLE) { const g = new THREE.Group(), q = rng(b.x); for (let i = 0; i < 13; i++) { const m = model('rock' + (i % 4)), a = q() * 6.28, d = Math.sqrt(q()) * b.r * .8; m.position.set(Math.cos(a) * d, Math.sin(a) * d, -q() * 3 + .8); m.scale.setScalar(1.5 + q() * 1.5); m.rotation.set(q() * 6, q() * 6, 0); g.add(m); } g.position.set(b.x, b.y, 0); scene.add(g); b.o = g; }
   for (let i = 0; i < 12; i++) ground(0, 0);
 }
 function addNode(id, k, x, g, r) { const o = model(k); o.position.set(x, g - .08, -.3); o.scale.setScalar(1.15 + r() * .3); o.rotation.y = r() * 6.28; scene.add(o); G.nodes.push({ id, k, x, y: g + .5, o }); }
-const gone = (n) => (n.chest ? S.chests[n.id] : S.taken[n.id] && S.time - S.taken[n.id] < 300);
+const gone = (n) => (n.chest ? S.chests[n.id] : S.taken[n.id] && S.time - S.taken[n.id] < 240);
 
 // ---- picture helpers
 G.toScreen = (x, y, z = 0) => { V.set(x, y, z).project(cam); const h = innerHeight; return { x: (V.x * .5 + .5) * innerWidth, y: (-V.y * .5 + .5) * h, k: h / (2 * Math.tan(cam.fov * Math.PI / 360) * (cam.position.z - z)) }; };
@@ -79,7 +79,7 @@ function doGrab() {
   if (n.rub) { sfx.drill(); s.arm = 1; s.noise = 1; S.rubble[n.rub.id] = 1; G.shake = .5; for (let i = 0; i < 40; i++) G.puffs.add(n.rub.x + (Math.random() - .5) * 8, n.rub.y + (Math.random() - .5) * 8, Math.random() * 2, (Math.random() - .5) * 5, (Math.random() - .5) * 5, 1, .3, 2.4, 1, '#6d6a60', .6, .5); n.rub.o.visible = false; G.say('The way is open'); save(); return; }
   const room = stat.cargo() - sum(S.carry); if (room <= 0) { sfx.full(); G.say('Cargo is full. Bring it to your base', 1); return; }
   s.arm = 1; sfx.grab();
-  if (n.chest) { S.chests[n.id] = 1; give(S.carry, n.chest.give); G.say('Treasure: ' + Object.entries(n.chest.give).map(([k, v]) => `${v} ${MATS[k].name.toLowerCase()}`).join(', ')); sfx.scanned(); save(); } else { S.taken[n.id] = S.time || .01; give(S.carry, { [n.k]: 1 }); }
+  if (n.chest) { S.chests[n.id] = 1; give(S.carry, n.chest.give); G.say('Treasure: ' + Object.entries(n.chest.give).map(([k, v]) => `${v} ${MATS[k].name.toLowerCase()}`).join(', ')); sfx.scanned(); save(); } else { S.taken[n.id] = S.time || .01; give(S.carry, { [n.k]: Math.min(2, room) }); }
   G.fly.push({ o: n.o, t: 0, x: n.o.position.x, y: n.o.position.y, z: n.o.position.z, s: n.o.scale.x, keep: !!n.chest });
 }
 G.fly = [];
@@ -115,15 +115,18 @@ function shoot() {
 // ---- dying and winning
 G.die = (why) => {
   const s = G.sub; if (s.dead) return; s.dead = true; s.held = null; sfx.die(); G.photo = false; G.shake = 1; for (let i = 0; i < 60; i++) G.puffs.add(s.x + (Math.random() - .5) * 3, s.y + (Math.random() - .5) * 2, Math.random(), (Math.random() - .5) * 4, Math.random() * 3, 0, .08 + Math.random() * .3, 4);
-  const lost = sum(S.carry) || Object.keys(S.film).length; if (lost) S.crate = { x: s.x, y: s.y, carry: S.carry, film: S.film }; S.carry = {}; S.film = {}; save();
-  setTimeout(() => show('dead', why, lost ? 'Your cargo floats where you went down. Fetch it to get it back.' : 'You were not carrying anything.', [['Wake up at the base', respawn]]), 1900);
+  let saved = 0; const lost = sum(S.carry) || Object.keys(S.film).length; if (lost) { const k = stat.saved(); let n = 0; for (const q in S.carry) { const c = Math.round(S.carry[q] * k); S.mats[q] = (S.mats[q] || 0) + c; S.carry[q] -= c; n += c; } saved = n; if (sum(S.carry) || Object.keys(S.film).length) S.crate = { x: s.x, y: s.y, carry: S.carry, film: S.film }; } const left = sum(S.carry) || Object.keys(S.film).length; S.carry = {}; S.film = {}; S.out = false; save();
+  setTimeout(() => show('dead', why, lost ? `${saved ? `Your crew saved ${saved} pieces. ` : ''}${S.crate && saved ? 'The rest' : 'Your cargo'} floats where you went down.`.replace(/^(Your crew saved \d+ pieces\. ).*/, (m, a) => (left ? m : a)) + (left ? ' Fetch it to get it back.' : '') : 'You were not carrying anything.', [['Wake up at the base', respawn]]), 1900);
 };
-function respawn() { G.fade(() => { const k = S.at === 'outpost' && S.outpost ? 'outpost' : 'home', s = G.sub; s.dead = false; s.fill(); s.light = true; s.place(SITES[k].x, SITES[k].y + 5); s.hurtT = 9; G.life.calm(); G.red = 0; hide(); G.jump(); }); }
-G.win = () => { sfx.win(); const n = Object.keys(S.scans).length; show('win', 'You did it', `The first photo of the giant anglerfish. The whole world talks about it.\n\n${Math.round(S.deepest)} m deepest dive, ${Math.floor(S.time / 60)} minutes under water, ${n} of ${ORDER.length} creatures scanned.`, [['Keep exploring', () => { hide(); base.open('book'); }]], S.photos.angler?.img); };
+function respawn() { G.fade(() => { const k = S.at === 'outpost' && S.outpost ? 'outpost' : 'home', s = G.sub; s.dead = false; s.fill(); s.light = true; S.out = true; s.place(SITES[k].x, SITES[k].y + 5); s.hurtT = 9; G.life.calm(); G.red = 0; hide(); G.jump(); }); }
+G.win = () => { sfx.win(); const n = Object.keys(S.scans).length; show('win', 'What a photo', `The first picture of the giant anglerfish. The whole world talks about it, and about your base.\n\n${n} of ${ORDER.length} creatures scanned.`, [['Back to the base', () => { hide(); base.open(G.sub.docked === 'home' ? 'build' : 'gear'); }]], S.photos.angler?.img); };
+// the last building stands: a slow look at everything you built, then the ending
+G.finish = () => { G.tour = 5; $('#menu').hidden = true; sfx.win(); };
+function ending() { render(); const c = document.createElement('canvas'), k = R.domElement; c.width = 660; c.height = 372; const w = Math.min(k.width, k.height * 1.774), h = w / 1.774; c.getContext('2d').drawImage(k, (k.width - w) / 2, (k.height - h) / 2, w, h, 0, 0, 660, 372); show('win', 'Your ocean city stands', `You came with one small dome and built all of this.\n\n${S.trips} expeditions, ${Math.floor(S.time / 60)} minutes under water, ${Math.round(S.deepest)} m deepest dive.`, [['Keep building', () => { hide(); base.open('build'); }]], c.toDataURL('image/jpeg', .85)); }
 
 function show(state, title, text, btns, img) {
-  G.state = state; $('#ui').hidden = true; $('#over').hidden = true; const e = $('#screen'); e.hidden = false; e.style.opacity = 1; e.querySelector('h1').textContent = title; $('#sub').textContent = text; $('#load').hidden = true; const b = $('#btns'); b.hidden = false; b.innerHTML = ''; e.querySelector('.shot')?.remove();
-  if (img) { const i = new Image(); i.src = img; i.className = 'shot'; i.alt = 'Your photo of the giant anglerfish'; $('#sub').before(i); }
+  G.state = state; $('#ui').hidden = true; $('#over').hidden = true; const e = $('#screen'); e.hidden = false; e.style.opacity = 1; e.querySelector('h1').textContent = title; $('#sub').textContent = text; $('#load').hidden = true; e.classList.toggle('photo', !!img); const b = $('#btns'); b.hidden = false; b.innerHTML = ''; e.querySelector('.shot')?.remove();
+  if (img) { const i = new Image(); i.src = img; i.className = 'shot'; i.alt = ''; $('#sub').before(i); }
   btns.forEach(([t, f], i) => { const q = document.createElement('button'); q.textContent = t; if (!i) q.className = 'main'; q.onclick = () => { initAudio(); sfx.ui(); f(q); }; b.append(q); if (!i) q.focus({ preventScroll: true }); });
 }
 function hide() { G.state = 'play'; const e = $('#screen'); e.style.opacity = 0; e.hidden = true; $('#ui').hidden = $('#over').hidden = false; document.activeElement?.blur(); }
@@ -131,32 +134,40 @@ const qn = ['Low', 'Medium', 'High'];
 function pause() {
   save(); show('pause', 'Paused', 'WASD drive, mouse aims the light, Shift boost, F light, Q sonar, E grab and dock, R scan, P photo, X shock, H repair, B book, N map', [['Continue', hide], [`Sound: ${isMuted() ? 'off' : 'on'}`, (b) => { b.textContent = `Sound: ${toggleMute() ? 'off' : 'on'}`; }], [`Graphics: ${qn[quality]}`, () => { store('crush_q', (quality + 2) % 3); save(); location.reload(); }], ['Start over', (b) => { if (b.dataset.s) { reset(); location.reload(); } else { b.dataset.s = 1; b.textContent = 'Really delete everything?'; } }]]);
 }
-function title(had) { show('title', 'Crush Depth', 'Something huge lives at the bottom of the trench. Nobody has a photo of it.', had ? [['Continue', begin], ['New game', (b) => { if (b.dataset.s) { reset(); location.reload(); } else { b.dataset.s = 1; b.textContent = 'Delete the old game?'; } }]] : [['Dive', begin]]); }
-function begin() { const k = SITES[S.at === 'outpost' && S.outpost ? 'outpost' : 'home']; G.sub.place(k.x, k.y + 5); if (k !== HOME) G.jump(); hide(); G.zone = -1; if (!S.trips && !S.time) setTimeout(() => G.say(inp.touch || coarse ? 'Left thumb steers. Look for metal on the ground' : 'Drive with WASD. Look for metal on the ground and grab it with E'), 1800); }
+function title(had) { show('title', 'Crush Depth', 'Build your home at the bottom of the sea. Everything you need for it lies out there in the dark.', had ? [['Continue', begin], ['New game', (b) => { if (b.dataset.s) { reset(); location.reload(); } else { b.dataset.s = 1; b.textContent = 'Delete the old game?'; } }]] : [['Dive', begin]]); }
+function begin() { const k = SITES[S.at === 'outpost' && S.outpost ? 'outpost' : 'home']; G.sub.place(k.x, k.y + 5); if (k !== HOME) G.jump(); hide(); G.zone = -1; if (!S.trips && !S.time) setTimeout(() => G.say(inp.touch || coarse ? 'Left thumb steers. Collect scrap metal and copper for your base' : 'Drive with WASD. Collect scrap metal and copper for your base with E'), 1800); }
 
 // ---- camera
 function camera(dt) {
-  const s = G.sub, a = G.state === 'title' ? 0 : 1, lx = s.docked ? 0 : clamp(s.vx * .55, -7, 7) + Math.cos(s.aim) * 3.4 * a, ly = s.docked ? .8 : clamp(s.vy * .4, -4, 4) + Math.sin(s.aim) * 2.2 + .9;
+  const s = G.sub, tan = Math.tan(cam.fov * Math.PI / 360), v = base?.viewing || G.tour > 0 ? base.view(tan) : null, a = G.state === 'title' ? 0 : 1, lx = s.docked ? 0 : clamp(s.vx * .55, -7, 7) + Math.cos(s.aim) * 3.4 * a, ly = s.docked ? .8 : clamp(s.vy * .4, -4, 4) + Math.sin(s.aim) * 2.2 + .9;
   cx = dt ? damp(cx, s.x + lx, 2.2, dt) : s.x; cy = dt ? damp(cy, Math.min(-3, s.y + ly), 2.4, dt) : Math.min(-3, s.y + 1);
-  const big = G.life.danger > .6 ? 1.14 : s.docked ? .82 : 1; G.zoom = damp(G.zoom ?? 1, big * (S.scans && s.y > -112 && s.x > 135 && s.y < -36 ? 1.1 : 1), 1.2, dt || .01); const D = dist * G.zoom, k = Math.max(s.shake, G.shake) ** 1.5, t = G.t * 31;
+  const big = G.life.danger > .6 ? 1.14 : s.docked ? .82 : 1; G.zoom = damp(G.zoom ?? 1, big * (S.scans && s.y > -112 && s.x > 135 && s.y < -36 ? 1.1 : 1), 1.2, dt || .01); G.vk = damp(G.vk || 0, v ? 1 : 0, v ? 3 : 4, dt || 1); if (v) G.vt = v; if (G.vk < .001) G.vk = 0; if (G.vt && G.vk) { if (G.tour > 0) { G.vt.x = lerp(G.vt.x, HOME.x + 3, 1); G.vt.d *= .92; } }
+  const q = G.vk && G.vt ? G.vk * G.vk * (3 - 2 * G.vk) : 0, D = lerp(dist * G.zoom, G.vt?.d || 0, q), bx = cx, by = cy; if (q) { cx = lerp(cx, G.vt.x, q); cy = lerp(cy, G.vt.y, q); }
+  const k = Math.max(s.shake, G.shake) ** 1.5, t = G.t * 31;
   cam.position.set(cx + Math.sin(t) * k * .7, cy + 1.6 + Math.sin(t * 1.3 + 1) * k * .7, D); cam.lookAt(cx + Math.sin(t) * k * .5, cy + Math.sin(t * 1.3 + 1) * k * .5, 0); cam.rotation.z = Math.sin(t * .8) * k * .015 + Math.sin(G.t * .3) * .004; cam.updateMatrixWorld();
-  const hh = Math.tan(cam.fov * Math.PI / 360) * (D + 26), hw = hh * cam.aspect; return [hw, hh];
+  const hh = tan * (D + 26), hw = hh * cam.aspect; G.look = [cx, cy]; cx = bx; cy = by; return [hw, hh];
 }
 function atmosphere(dt) {
   const y = cam.position.y - 1.6, l = Math.exp(Math.min(0, y + 6) * .021), deep = smooth(-190, -240, y); U.uCam.value.copy(cam.position); U.uNear.value = cam.position.z - 3; U.uDens.value = lerp(.0145, .026, smooth(-30, -130, y)); U.uCaust.value = 1.1;
-  hemi.intensity = 1.55 * l + lerp(.8, .85, deep); hemi.color.set('#c8f6ff').lerp(waterColor(y - 4), .28); hemi.groundColor.set('#6f9a90').multiplyScalar(.25 + l * .6); sun.intensity = 2.2 * l + .22; sun.color.set('#fff6dc').lerp(waterColor(y), clamp(-y / 110)); R.toneMappingExposure = lerp(.95, 1.5, smooth(-15, -120, y)); if (bloom) bloom.strength = lerp(.28, .62, smooth(-20, -140, y));
+  hemi.intensity = 1.55 * l + lerp(.8, .85, deep); hemi.color.set('#c8f6ff').lerp(waterColor(y - 4), .28); hemi.groundColor.set('#6f9a90').multiplyScalar(.25 + l * .6); sun.intensity = 2.2 * l + .22; sun.color.set('#fff6dc').lerp(waterColor(y), clamp(-y / 110)); R.toneMappingExposure = lerp(.95, 1.5, smooth(-15, -120, y)); if (bloom) bloom.strength = lerp(.18, .45, smooth(-20, -140, y));
   U.uDim.value = 1; sea.update(cam.position); const s = G.sub, u = sea.snow.uniforms; u.uSub.value.set(s.x + s.face * 1.3, s.y + .8, 0); u.uAim.value.set(Math.cos(s.aim), Math.sin(s.aim)); u.uLit.value = s.lit * clamp(-s.y / 50, .1, 1); u.uRange.value = stat.range() * 1.3;
+}
+
+// drones collect while you are out: only what grows in zones you have already reached
+function drones(dt) {
+  const l = lvl('drones'); if (!l || (S.drone += dt) < [40, 28, 18][l - 1]) return; S.drone = 0;
+  const p = ['scrap', 'copper', 'scrap', ...(S.reach > 0 ? ['quartz', 'quartz'] : []), ...(S.reach > 1 ? ['sulphur', 'glowcrystal'] : []), ...(S.reach > 2 ? ['abyssore'] : [])], k = p[Math.random() * p.length | 0]; give(S.mats, { [k]: 1 }); give(S.flown ||= {}, { [k]: 1 });
 }
 
 // ---- one step of the game
 function step(dt) {
   const s = G.sub, play = G.state === 'play', menu = !$('#menu').hidden; G.t += dt; U.uT.value = G.t; readInput();
   if (menu || !play) { inp.mx = inp.my = 0; inp.boost = inp.scan = false; }
-  if (play && hit('pause')) { if (menu) base.close(); else if (G.photo) G.photo = false; else pause(); } else if (G.state === 'pause' && hit('pause')) hide();
+  if (play && hit('pause')) { if (menu) base.back(); else if (G.photo) G.photo = false; else pause(); } else if (G.state === 'pause' && hit('pause')) hide();
   if (hit('mute')) toggleMute();
   if (play) {
-    if (!s.docked && !s.dead) S.time += dt;
-    if (hit('book')) { if (menu) base.close(); else if (!s.dead) base.open('book'); } if (hit('map')) { if (menu) base.close(); else if (!s.dead) base.open('map'); }
+    if (!s.docked && !s.dead) { S.time += dt; S.reach = Math.max(S.reach, zoneAt(s.y)); drones(dt); } if (G.tour > 0 && (G.tour -= dt) <= 0) { G.tour = 0; ending(); return; }
+    if (hit('book')) { if (menu) base.close(); else if (!s.dead && !s.docked) base.open('book'); } if (hit('map')) { if (menu) base.close(); else if (!s.dead && !s.docked) base.open('map'); }
     if (s.docked) G.marks = [];
     if (menu && s.docked && hit('grab')) base.close();
     else if (!menu && !s.docked && !s.dead) {
@@ -187,7 +198,7 @@ function step(dt) {
   if (G.ping && (G.ping.t += dt) > 2.4) G.ping = null; G.marks = G.marks.filter((m) => (m.t += dt) < m.life); G.shake = Math.max(0, G.shake - dt); G.red = Math.max(0, G.red - dt * 1.4);
   if (G.white) { G.white = Math.max(0, G.white - dt * 3.5); $('#fade').style.cssText = G.white ? `background:#dffaff;opacity:${G.white};transition:none` : ''; }
   base.update(dt, G.t); G.puffs.update(dt);
-  const [hw, hh] = camera(dt); G.pend = world.update(cx, cy, hw, hh, G.state === 'title' ? 2 : 1); atmosphere(dt); see(s.x, s.y); if (play) { see(s.x + 9, s.y); see(s.x - 9, s.y); see(s.x, s.y - 9); see(s.x, s.y + 9); const z = zoneAt(s.y); if (z !== G.zone && Math.abs(s.y + [0, 42, 112, 200][Math.max(z, G.zone)] || 9) > 1) { if (z > G.zone || G.zone < 0) G.hud.zone(z); G.zone = z; } }
+  const [hw, hh] = camera(dt); G.pend = world.update(G.look[0], G.look[1], hw, hh, G.state === 'title' ? 2 : 1); atmosphere(dt); see(s.x, s.y); if (play) { see(s.x + 9, s.y); see(s.x - 9, s.y); see(s.x, s.y - 9); see(s.x, s.y + 9); const z = zoneAt(s.y); if (z !== G.zone && Math.abs(s.y + [0, 42, 112, 200][Math.max(z, G.zone)] || 9) > 1) { if (z > G.zone || G.zone < 0) G.hud.zone(z); G.zone = z; } }
   if (play) G.hud.update(dt); audioFrame(dt, Math.min(1, Math.hypot(s.vx, s.vy) / 14), s.boosting, s.y, G.life.danger, play); endInput();
   if (play && (G.sv = (G.sv || 0) + dt) > 12) { G.sv = 0; save(); }
 }

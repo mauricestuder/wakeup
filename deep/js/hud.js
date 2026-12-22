@@ -1,7 +1,7 @@
 // Meters, messages, goals, creature book, map, and the drawings over the picture (sonar marks, scan ring, photo frame).
-import { MATS, CREATURES, ORDER, GEAR, PARTS, OUTPOST_COST } from './data.js';
+import { MATS, WHERE, CREATURES, ORDER, GEAR, PARTS, STAGES } from './data.js';
 import { W, M, ZONES, HOME, OUTPOST, density, RUBBLE } from './map.js';
-import { S, stat, sum } from './state.js';
+import { S, stat, sum, lvl, baseLevel } from './state.js';
 import { inp } from './input.js';
 
 const $ = (q) => document.querySelector(q);
@@ -9,30 +9,32 @@ export class Hud {
   constructor(G) { this.G = G; this.cv = $('#over'); this.c = this.cv.getContext('2d'); this.last = {}; this.toasts = []; }
   size() { const d = Math.min(2, devicePixelRatio || 1); this.d = d; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; }
   set(id, v) { if (this.last[id] === v) return; this.last[id] = v; $(id).innerHTML = v; }
-  bar(id, v, max) { const p = Math.round(Math.max(0, v / max) * 100); if (this.last[id] === p) return; this.last[id] = p; const e = $(id); e.querySelector('i').style.width = p + '%'; e.querySelector('b').textContent = p + '%'; e.classList.toggle('low', p < 25); }
+  bar(id, v, max) { const p = Math.round(Math.max(0, v / max) * 100); if (this.last[id] === p) return; this.last[id] = p; const e = $(id); e.querySelector('i').style.width = p + '%'; e.querySelector('b').textContent = p + '%'; e.classList.toggle('low', p < 25); e.classList.toggle('full', p > 98); }
   say(t, bad) { const e = document.createElement('div'); e.className = bad ? 'bad' : ''; e.textContent = t; const b = $('#msg'); while (b.children.length > 1) b.firstChild.remove(); b.append(e); setTimeout(() => e.classList.add('out'), 4200 + t.length * 25); setTimeout(() => e.remove(), 4900 + t.length * 25); }
   zone(z) { const e = $('#zone'); e.innerHTML = `<b>${ZONES[z].name}</b><span>${['0 – 126 m', '126 – 336 m', '336 – 600 m', 'below 600 m'][z]}</span>`; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
-  // what to do next, worked out from what you have
+  // what to do next for the base. If a material lies too deep for you, the way there comes first.
   goal() {
-    const m = S.mats, c = S.carry, has = (k) => (m[k] || 0) + (c[k] || 0), need = (cost) => Object.entries(cost).filter(([k, n]) => has(k) < n).map(([k, n]) => `${n - has(k)} ${MATS[k].name.toLowerCase()}`).join(' and ');
-    const plan = (cost, what) => { const n = need(cost); return n ? `Find ${n} for the ${what}` : `Dock and build the ${what}`; };
-    if (S.film.angler) return 'You have the photo! Get back to a base alive';
-    if (S.won) return `Finish your book: ${Object.keys(S.scans).length}/${ORDER.length} scanned`;
-    if (!S.parts.workshop) return plan(PARTS.workshop.cost, 'workshop');
-    if (!Object.keys(S.scans).length) return inp.touch ? 'Hold SCAN close to a fish' : 'Hold R close to a fish to scan it';
-    if (S.gear.hull < 1) return plan(GEAR.hull.cost[0], 'pressure hull 2');
-    if (!S.scans.jelly) return 'Go down the slope and scan a moon jelly';
-    if (S.gear.hull < 2) return plan(GEAR.hull.cost[1], 'pressure hull 3');
-    if (!S.outpost) { const n = need(OUTPOST_COST); return n ? `Outpost in the Midnight Hollow: find ${n}` : 'Build the outpost at the glowing ring in the Midnight Hollow'; }
-    if (S.gear.hull < 3) return plan(GEAR.hull.cost[2], 'pressure hull 4');
-    return 'Photograph the giant in the trench. It hears everything';
+    if (S.film.angler) return 'You have the photo! Get back to your base alive';
+    const L = baseLevel(), home = !!this.G.sub.docked, has = (k) => (S.mats[k] || 0) + (S.carry[k] || 0), DEEP = { quartz: 1, sulphur: 2, glowcrystal: 2, abyssore: 3 };
+    const plan = (id, n = 0) => {
+      const [t, k] = id.split(':'), l = t === 'p' ? lvl(k) : S.gear[k], cost = (t === 'p' ? PARTS[k] : GEAR[k]).cost[l]; if (!cost) return '';
+      if (t === 'g' && lvl('workshop') < l + 1 && n < 6) return plan('p:workshop', n + 1);
+      const miss = Object.entries(cost).filter(([q, c]) => has(q) < c), deep = miss.find(([q]) => (DEEP[q] || 0) > S.gear.hull); if (deep && n < 6) return plan('g:hull', n + 1);
+      const what = t === 'g' ? `${GEAR[k].name} ${l + 2}` : l ? `${PARTS[k].name} level ${l + 1}` : PARTS[k].name;
+      if (!miss.length) return `You have everything for: ${what}. ${home ? 'Build it' : 'Go back to your base'}`;
+      return `${what}: find ${miss.map(([q, c]) => `${c - has(q)} ${MATS[q].name.toLowerCase()}`).join(' and ')} ${WHERE[miss.at(-1)[0]]}`;
+    };
+    if (S.want) { const p = plan(S.want); if (p) return p; }
+    const next = STAGES[L - 1]?.parts.filter((k) => !lvl(k)); if (next?.length) return plan('p:' + (next.find((k) => Object.entries(PARTS[k].cost[0]).every(([q, c]) => has(q) >= c)) || next[0]));
+    if (!S.won) return 'Your base is complete. One thing is left: photograph the giant in the Trench';
+    return `Finish your book: ${Object.keys(S.scans).length}/${ORDER.length} scanned`;
   }
   update(dt) {
     const G = this.G, s = G.sub, D = Math.max(0, Math.round(-s.y * M));
     this.bar('#oxy', s.o2, stat.oxygen()); this.bar('#hul', s.hp, stat.hull()); this.bar('#bat', s.bat, stat.battery());
     this.set('#depth', `${D} m`); this.set('#safe', s.over > 0 ? 'TOO DEEP' : `safe to ${stat.depth()} m`); $('#depthbox').classList.toggle('low', s.over > -15);
     const n = sum(S.carry); this.set('#cargo', `<b>${n}/${stat.cargo()}</b>` + Object.entries(S.carry).filter((e) => e[1]).map(([k, v]) => `<span class="chip"><i style="background:${MATS[k].color}"></i>${v}</span>`).join('') + (Object.keys(S.film).length ? `<span class="chip">Photos ${Object.keys(S.film).length}</span>` : ''));
-    this.set('#goal', this.goal()); this.set('#prompt', G.prompt ? (inp.touch ? G.prompt.replace(/ \(\w\)/g, '') : G.prompt) : ''); $('#prompt').hidden = !G.prompt; $('#goal').hidden = G.photo;
+    this.set('#goal', this.goal()); this.set('#prompt', G.prompt ? (inp.touch ? G.prompt.replace(/ \(\w\)/g, '') : G.prompt) : ''); $('#prompt').hidden = !G.prompt; $('#goal').hidden = G.photo; $('#keys').classList.toggle('gone', S.trips > 1);
     const t = (k, v) => { const e = $(`#touch [data-k=${k}]`); if (e.hidden === v) e.hidden = !v; };
     t('shock', !!S.tech.shock); t('kit', s.hp < stat.hull() * .7 && S.kits > 0); t('grab', !!G.prompt && !G.photo); t('scan', !!G.scanT || !!G.canScan); this.set('#touch [data-k=grab]', G.promptWord || 'Grab');
     $('#hurt').style.opacity = Math.min(1, G.red + (s.hp < 30 ? .25 + Math.sin(G.t * 5) * .12 : 0) + (s.o2 <= 0 ? .4 : 0)); $('#dark').style.opacity = Math.min(1, G.life.danger * .7);
