@@ -308,6 +308,8 @@ Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/rou
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
 The crew (`js/crew.js`): Mia repairs, Finn shoots, Otto shovels, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
 
+The pictures in the menus (`art/i-*.png`, `stop`, `forge`, `friends`, `boss-*`) are cut out of one drawn sheet: `python3 train/art/cut.py sheet.png`.
+
 The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an arrow. It is the first ride of a new game (with Skip) and a practice ride from the title that saves nothing. `node train/test/tutorial.cjs phone` (or `wide`) plays it by following only the arrow. The round pixel frames in `frames.css` come from `python train/art/frames.py`.
 
 Only what is in the picture is drawn (`js/view.js`): the land is built in chunks of 48 m, and every thing in them is checked against the camera with a 6 m edge, together with its shadow. `node train/test/view.cjs 1280 720` draws random moments with and without this and compares every pixel.

@@ -80,7 +80,7 @@ G.rebuilt = () => { G.train.build(); hud.build(); G.jobs.start(); };
 G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = Math.max(3, G.v); save(); };
 
 // ---------- things other files call
-G.say = (t, s) => hud.say(t, s);
+G.test = TEST; G.say = (t, s, face) => hud.say(t, s, face);
 const tip = (k, t = TIPS[k], s = 5) => { if (S.seen[k]) return false; S.seen[k] = 1; hud.say(t, s); return true; };
 const warn = (k, t, s = 4) => { if ((G.warned[k] || -99) > G.t - 14) return; G.warned[k] = G.t; hud.say(t, s); sfx.warn(); };
 G.canLeave = () => G.v < 4.6 && S.D > G.sEnd - 40;
@@ -135,7 +135,7 @@ function events(dt) {
     else if (e.t === 'bridge') { if (d < 210 && d > 0 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; hud.say(L.world === 1 ? TIPS.bridge : TIPS.bridge0, 5); if (L.world === 1) sfx.warn(); } if (L.world === 1 && d < 0 && D + T.tail < e.s + e.len && G.v > SAFE_BRIDGE + .4) { G.shake = Math.max(G.shake, .3); G.bt = (G.bt || 0) - dt * (G.v / 9); if (G.bt < 0) { G.bt = .55; sfx.creak(); T.hurt((Math.random() * T.n) | 0, 5); warn('fast', 'Too fast for this bridge! {brake} to brake!', 2); } } }
     if (S.done[i]) return;
     if (e.t === 'raid' && d < 0) { S.done[i] = 1; G.life.raid(e); tip(e.by === 'wolves' ? 'wolves' : e.by === 'sled' ? 'sled' : 'raid') || hud.say(e.by === 'wolves' ? 'Wolves!' : e.by === 'sled' ? TIPS.sled : e.by === 'horse' ? 'Riders! They throw dynamite.' : 'Raiders are coming!', 3); }
-    else if (e.t === 'hooks' && d < 200 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; tip('hooks', TIPS.hooks, 7) || hud.say('Coal sacks ahead!', 3); } else if (e.t === 'boss' && d < 0) { S.done[i] = 1; S.done.boss = 1; G.life.boss = makeBoss(G, e.boss); sfx.horn(); hud.say(G.life.boss.K.name + '!', 3); setTimeout(() => G.life.boss && hud.say(e.boss === 'plough' ? TIPS.snow : TIPS.bomb, 6), TEST ? 0 : 3500); }
+    else if (e.t === 'hooks' && d < 200 && !G.warned['e' + i]) { G.warned['e' + i] = G.t; tip('hooks', TIPS.hooks, 7) || hud.say('Coal sacks ahead!', 3); } else if (e.t === 'boss' && d < 0) { S.done[i] = 1; S.done.boss = 1; G.life.boss = makeBoss(G, e.boss); sfx.horn(); const b = 'boss-' + e.boss; if (!S.seen[b]) { S.seen[b] = 1; G.state = 'menu'; hud.boss(e.boss, G.life.boss.K.name, e.boss === 'plough' ? TIPS.snow : TIPS.bomb, () => { G.state = 'play'; }); return; } hud.say(G.life.boss.K.name + '!', 3); setTimeout(() => G.life.boss && hud.say(e.boss === 'plough' ? TIPS.snow : TIPS.bomb, 6), TEST ? 0 : 3500); }
   });
   if (G.life.boss?.alive || G.tut?.hold) { const n = G.v * dt; G.push += n; S.push += n; G.sEnd += n; G.world.push(n); lootG.position.x = G.push; if (G.npc) G.npc.r.o.position.x = G.npc.s + G.push; }
   // roadblocks
