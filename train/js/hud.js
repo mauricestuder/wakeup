@@ -41,7 +41,7 @@ export class Hud {
     const b = G.life.boss; this.set('boss', b?.alive ? Math.round(b.hp / b.max * 100) : -1, (v) => { const e = $('#boss'); e.hidden = v < 0; if (v >= 0) { e.querySelector('b').textContent = b.K.name; e.querySelector('i').style.width = v + '%'; } });
   }
   dot(P, cars) { const i = this.G.train.unitAt(P.x); this.set('dot', `${i}${P.on === 'ground'}${P.y > 3}`, () => cars.forEach((c, q) => { c.classList.toggle('me', q === i && P.on !== 'ground'); c.classList.toggle('up', q === i && P.y > 3); })); }
-  marks(x) { const G = this.G, see = stat.sight(), L = G.leg; $('#marks').innerHTML = L.events.map((e, i) => { if (S.done[i] || e.s < S.D - 20 || e.s > S.D + see) return ''; return `<i class="${e.t}" style="left:${x(e.s)}%" title="${{ raid: 'Raiders', tunnel: 'Tunnel', bridge: 'Bridge', block: 'Roadblock', hooks: 'Coal sacks', boss: 'Boss' }[e.t]}"></i>`; }).join('') + `<i class="${L.haven ? 'haven' : 'station'}" style="left:98%"></i>`; }
+  marks(x) { const G = this.G, see = stat.sight(), L = G.leg; $('#marks').innerHTML = L.events.map((e, i) => { if (S.done[i] || e.s < S.D - 20 || e.s > S.D + see) return ''; return `<i class="${e.t}" style="left:${x(e.s)}%" title="${{ raid: e.by === 'wolves' ? 'Wolves' : 'Raiders', tunnel: 'Tunnel', bridge: 'Bridge', block: 'Roadblock', hooks: 'Coal sacks', boss: 'Boss' }[e.t]}"></i>`; }).join('') + `<i class="${L.haven ? 'haven' : 'station'}" style="left:98%"></i>`; }
 
   // ---------- menus
   preload() { for (const k of ['hills', 'canyon', 'north', 'city', 'haven', 'lost']) new Image().src = `art/${k}.png`; }

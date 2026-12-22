@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { look, pixel } from './look.js';
 export const time = { value: 0 }, wind = { value: 1 };
-// snow lies on all that looks up, but not inside the wagons
+// snow lies on all that looks up, but not inside the wagons and not on things to pick up
 export const snow = { value: 0 };
 const snowy = (s) => { s.uniforms.uSnow = snow; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;').replace('#include <color_fragment>', `#include <color_fragment>
-  if (uSnow > 0.) { vec3 wp = cameraPosition - vViewPosition * mat3(viewMatrix), up = normalize(vNormal) * mat3(viewMatrix); float k = smoothstep(.5, .7, up.y); if (abs(wp.z) < 1.75 && wp.y > -.1 && wp.y < 3.98) k = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .9, .98), k * uSnow); }`); };
+  if (uSnow > 0.) { vec3 wp = cameraPosition - vViewPosition * mat3(viewMatrix), up = normalize(vNormal) * mat3(viewMatrix); float k = smoothstep(.5, .7, up.y); if (abs(wp.z) < 1.75 && wp.y > -.1 && wp.y < 3.98 || wp.z > 1.8 && wp.z < 3.6 && wp.y > -.24 && wp.y < 1.3) k = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .9, .98), k * uSnow); }`); };
 let low = false; export const setLow = (v) => { low = v; };
 const cache = new Map();
 export function mat(n, own = '') {
