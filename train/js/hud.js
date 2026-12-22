@@ -22,7 +22,7 @@ export const key = (t) => t.replace(/\{(\w+)\}/g, (_, k) => (inp.touch ? { use: 
 export class Hud {
   constructor(G) { this.G = G; this.last = {}; this.msgT = 0; $('#mats').innerHTML = ['wood', 'iron', 'gears', 'gold'].map((k) => `<div data-m="${k}">${icon(k)}<b>0</b></div>`).join(''); $('#coalicon').innerHTML = icon('coal'); $('#hpicon').innerHTML = icon('heart'); $('#warmicon').innerHTML = icon('flake'); this.pops = $('#pops'); }
   set(id, v, f) { if (this.last[id] === v) return; this.last[id] = v; f(v); }
-  say(t, s = 4) { const m = $('#msg'); m.textContent = key(t); m.classList.add('on'); this.msgT = s; }
+  say(t, s = 4) { if (this.G.tut) return; const m = $('#msg'); m.textContent = key(t); m.classList.add('on'); this.msgT = s; }
   pop(x, y, t, c = '') { const p = el(`<div class="pop ${c}">${t}</div>`); p.style.left = x + 'px'; p.style.top = y + 'px'; this.pops.append(p); setTimeout(() => p.remove(), 1100); if (this.pops.children.length > 8) this.pops.firstChild.remove(); }
   build() {
     $('#cars').innerHTML = S.train.map((u, i) => `<i data-i="${i}" class="${u.k}" title="${UNITS[u.k].name}"><s></s></i>`).reverse().join(''); this.carEl = [...document.querySelectorAll('#cars i')].reverse(); this.last = {};

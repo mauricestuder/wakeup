@@ -4,7 +4,7 @@ const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
   hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
-  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
+  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
   stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
@@ -13,7 +13,8 @@ export const S = fresh();
 export function restore() { const d = load(KEY, null); if (!d || !Array.isArray(d.train)) return false; const f = fresh(); Object.assign(S, f, d, { gear: { ...f.gear, ...d.gear }, mats: { ...f.mats, ...d.mats }, stats: { ...f.stats, ...d.stats } }); S.world = Math.min(S.world, WORLDS.length);
   const p = d.parts || 2; if (S.world === p && p < WORLDS.length) Object.assign(S, { leg: 0, at: 'stop', track: 'main', D: 0, push: 0, done: {}, got: {}, bossDead: false, haven: false, gap: Math.max(S.gap, DRIVE.gapStart) });     // a new world has opened since: from the side lines straight to it
   S.parts = WORLDS.length; return true; }
-export const save = () => store(KEY, S);
+export const practice = { on: false };          // the tutorial from the title: nothing is saved
+export const save = () => practice.on || store(KEY, S);
 export function reset(hard) { for (const k in S) delete S[k]; Object.assign(S, fresh(), { hard: !!hard }); save(); }
 
 // the level of a wagon. Broken wagons do not work

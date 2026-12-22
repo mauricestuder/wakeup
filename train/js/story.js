@@ -1,9 +1,5 @@
 // All longer texts.
-export const INTRO = [
-  'It began on the coast. The lights went out, one town after the other, and where they had been there was only the Dusk.',
-  'It is a storm that does not end. It eats the land, and it always comes from behind.',
-  'But it is slower than a train. So you took the last one that was still running, and you have not stopped since.',
-];
+export const INTRO = ['The Dusk is a storm that eats the land. It is right behind you.', 'You have the last train. Never stop.'];
 export const LETTERS = {   // read when you leave a station, by world and leg
   hills: ['A note on the signal box: "Haven at Millgate still has walls. If you read this, keep the fire high. Tilda"', 'An old map on a wall. Somebody drew the line all the way to the sea and wrote: THE LIGHT IS STILL ON.', '"They took our handcars first, then our coal. The one with the skull flag gives the orders. Tilda"', 'Scratched into a bench: "The Dusk stops at iron walls. Nobody knows why. Maybe it is afraid of being shut in."', '"He is waiting before Millgate. He throws bombs. My brother hit one back with a shovel. It worked. Tilda"'],
   north: ['"Take a coat. No, take two. I hear the wolves from here. Bram"', 'Frozen to a door: "We burned the chairs first, then the doors. Do not let your fire go out. Ever."', 'A page from a logbook: "The green lights came back. As long as they shine, the Dusk goes slower. We do not know why."', '"My grandmother built the Snowbreaker to keep this line open. Then somebody found out that it also closes lines. Edda"', '"It waits before Hearthhold and throws half a mountain at every train. Go inside to warm up, then hit its bombs back. Edda"'],
@@ -16,7 +12,6 @@ export const HAVEN = {
 };
 export const TIPS = {
   cold: 'The blue bar is your warmth. Warm up at the firebox or in the sleeper.', cold2: 'You are freezing! Go to a fire or the sleeper!', wolves: 'Wolves! They jump aboard and come after you. Hit them with {hit}.', sled: 'Raiders on snow sleds!', drift: 'Snowdrift! Slow down with {brake}, or shoot it with the cannon.', snow: 'Get out of the blue rings! Hit the bombs back with {hit}!', snowed: 'Snow in the firebox! Shovel coal!',
-  start: ['Go right to the firebox and hold {use} to shovel coal.', 'Fire makes speed. Speed keeps you ahead of the Dusk.'],
   hooks: 'Sacks of coal hang over the track! Climb onto a roof (up at a ladder) and jump when they come.',
   raid: 'Raiders! They wreck your wagons. Hit them with {hit}.', tunnel: 'Tunnel! Get off the roof!', bridge: 'Bridge ahead. Slow down to 9 with {brake}!', bridge0: 'Bridge ahead. Enjoy the view.',
   block: 'Roadblock! Slow down with {brake}, or shoot it with the cannon.', station: 'Station! The train never stops. Get off (down at a platform between wagons), grab what you can, and get back on before the last wagon is gone.',
