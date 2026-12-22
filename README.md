@@ -258,3 +258,23 @@ After the first visit it works fully offline (`seven/sw.js` caches every file; b
 `CACHE` there when you add a file).
 The squads are in `seven/js/data.js`, about 40 squads from 1954 to 2022. The match odds are in
 `seven/js/sim.js`.
+
+## Last Light
+
+A first-person story game in the fog in `light/` (Three.js, no build step), for computer and phone.
+Play it at https://mauricestuder.github.io/wakeup/light/
+
+- **Goal:** you are the new keeper of a lighthouse. Leave with your lantern, collect materials, be back before it goes out, make
+  something better, get further, and find out where everybody went. Part 1 (the Shore, about 45 minutes) is playable.
+- **Trips:** the lantern burns down, faster far from home. When it goes out you have 15 seconds to find a light. Otherwise you wake up at
+  home without half of what you carried. Upgrades and story things are never lost.
+- **Upgrades:** 10 of the 30 planned upgrades can be made in part 1. Lamp posts can be lit for good (2 oil) and give light once per trip.
+- **The Listener** is blind and hears you. Stand still, walk quietly or throw a stone.
+- **Controls:** WASD, mouse, E use, Shift quiet, F stone, C hand crank, Tab journal, Esc pause, M sound. On a phone: left thumb walks,
+  right thumb looks, buttons on the right.
+- Progress is saved in the browser (`lastlight_v1`). `?q=0`, `1` or `2` sets the graphics quality.
+
+All models were built in Blender from code: `light/blender/*.py` (run `light/blender/build_all.sh`) export `light/models/*.glb`.
+Game code: `js/data.js` (all numbers), `js/story.js` (all texts), `js/map.js` (shape of the shore, where things lie), `js/fog.js` (materials and fog),
+`js/world.js`, `js/lantern.js`, `js/creatures.js`, `js/home.js`, `js/hud.js`, `js/main.js`.
+Tests: `node light/test/sim.mjs` plays the grinding part many times, `node light/test/play.cjs phone` (or `wide`) plays the story in a browser.
