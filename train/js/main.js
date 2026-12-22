@@ -1,18 +1,14 @@
 // Last Train: the loop, the camera, what happens on a leg.
 import * as THREE from 'three';
-import { EffectComposer } from '../vendor/post/EffectComposer.js';
-import { RenderPass } from '../vendor/post/RenderPass.js';
-import { UnrealBloomPass } from '../vendor/post/UnrealBloomPass.js';
-import { OutputPass } from '../vendor/post/OutputPass.js';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, give, checkpoint, lose, unit, practice } from './state.js';
-import { WORLDS, UNITS, SAFE_BRIDGE, MATS, COLD, CREW } from './data.js';
+import { WORLDS, UNITS, SAFE_BRIDGE, WORN, MATS, COLD, CREW } from './data.js';
 import { drive, shovel } from './sim.js';
 import { makeLeg, open, LOOT } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
-import { setLow, time, wind } from './mats.js';
-import { look, PixelView } from './look.js';
+import { time, wind } from './mats.js';
+import { look, STYLES, PixelView } from './look.js';
 import { World } from './world.js';
-import { Train, FLOOR, centre } from './train.js';
+import { Train, FLOOR, SACK, centre } from './train.js';
 import { Puffs, Dusk, Snow } from './fx.js';
 import { Player, GROUND, LANE } from './player.js';
 import { Life } from './enemies.js';
@@ -29,24 +25,22 @@ import { damp, clamp, lerp } from './noise.js';
 
 const $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), TEST = Q.has('test'), coarse = matchMedia('(pointer:coarse)').matches;
 const G = { t: 0, v: 10, state: 'load', shake: 0, near: null, useP: 0, sinceHit: 9, halt: false, block: null, quality: clamp(Q.has('q') ? +Q.get('q') : load('lasttrain_q', coarse ? 1 : 2), 0, 2), warned: {} };
-look.pixel = (Q.get('look') || load('lasttrain_look', 'pixel')) === 'pixel'; document.documentElement.classList.toggle('pixel', look.pixel);
-let R, scene, cam, comp, view, bloom, cx = -6, cy = 3, dist = 24, hud, pm, V = new THREE.Vector3(), lootG, props = [];
+look.style = [Q.get('look'), load('lasttrain_style', 'clean'), 'clean'].find((q) => STYLES.includes(q));
+let R, scene, cam, view, cx = -6, cy = 3, dist = 24, hud, V = new THREE.Vector3(), lootG, props = [];
 
 function setup() {
-  R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: G.quality === 0 && !look.pixel, powerPreference: 'high-performance' }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.PCFSoftShadowMap; R.info.autoReset = false; setLow(G.quality === 0);
-  G.scene = scene = new THREE.Scene(); cam = G.cam = new THREE.PerspectiveCamera(34, 1, .5, 420); pm = new THREE.PMREMGenerator(R);
-  if (look.pixel) view = new PixelView(R, scene, cam); else if (G.quality > 0) { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: G.quality > 1 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .5, 1); comp.addPass(bloom); comp.addPass(new OutputPass()); }
+  R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' }); R.shadowMap.enabled = G.quality > 0; R.shadowMap.type = THREE.BasicShadowMap; R.info.autoReset = false;
+  G.scene = scene = new THREE.Scene(); cam = G.cam = new THREE.PerspectiveCamera(34, 1, .5, 420);
+  view = new PixelView(R, scene, cam);
 }
-let scaleP = 1;
-function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][G.quality]) * scaleP; if (!view) { R.setPixelRatio(pr); R.setSize(w, h); comp?.setPixelRatio(pr); comp?.setSize(w, h); } cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; if (view) { const n = view.size(w, h, devicePixelRatio || 1); if (!view.ok) { G.setLook('smooth'); return; } // this device cannot draw into two pictures at once
-    if (G.fx) G.fx.mat.uniforms.uPx.value = G.snow.u.uPx.value = n / (2 * Math.tan(17 * Math.PI / 180)); return; } if (G.fx) G.fx.mat.uniforms.uPx.value = G.snow.u.uPx.value = h * pr / (2 * Math.tan(17 * Math.PI / 180)); }
-function render() { R.info.reset(); if (view) view.render(G.world, dist); else if (comp) comp.render(); else R.render(scene, cam); }
+function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; const n = view.size(w, h, devicePixelRatio || 1); if (!G.fx) return; G.fx.mat.uniforms.uPx.value = G.snow.u.uPx.value = n / (2 * Math.tan(17 * Math.PI / 180)); G.fx.mat.uniforms.uMin.value = view.ss; }
+function render() { R.info.reset(); view.render(G.world, dist); }
 
 // ---------- a leg
 function begin(at = {}) {
   const w = S.world >= WORLDS.length ? S.sw : S.world, side = S.world >= WORLDS.length; const L = G.leg = at.leg || (side ? makeLeg(S.seed, w, 3, S.track, S.sides + 2) : makeLeg(S.seed, w, S.leg, S.track)); if (side) L.side = true; if (S.tut !== null && !side && !S.push && S.D < 5) S.push = 640 - L.len; L.len += S.push;      // the ride with the tutorial is short
   G.sEnd = L.len; G.push = 0; G.hold = null;
-  G.train.build(); hud.build(); G.world.start(L, G.train.len); makeEnv(); G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); clearProps(); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
+  G.train.build(); hud.build(); G.world.start(L, G.train.len); G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); clearProps(); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
   const P = G.player; P.place(-3.8); cx = P.x; lootG = new THREE.Group(); G.world.g.add(lootG);
   for (const o of L.loot) if (!S.got[o.id]) { const m = made(o.k); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
   L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = made(G.world.L.snow ? 'north_drift' : 'barricade'); m.position.set(e.s, 0, 0); G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') G.addHooks(e.s, e.n); });
@@ -55,8 +49,7 @@ function begin(at = {}) {
   G.cold = !!WORLDS[L.world].cold; if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {}; if (G.tut) { const i = S.tut; G.tut.end(); S.tut = i; } G.tut = null; if (S.tut !== null && !side && !at.leg) { if (G.sEnd - S.D > 60) { L.events.forEach((e, i) => { S.done[i] = 1; }); for (const p of props.filter((q) => q.hook)) { p.o.removeFromParent(); p.post.removeFromParent(); } props = props.filter((q) => !q.hook); $('#msg').classList.remove('on'); G.tut = new Tutor(G); } else S.tut = null; }
 }
 function clearProps() { for (const p of props) { p.o.removeFromParent(); p.post?.removeFromParent(); } props = []; lootG?.removeFromParent(); if (G.npc) { dropRig(G.npc.r); G.npc = null; } }
-let envT; function makeEnv() { if (!G.quality || view) return; const s = new THREE.Scene(), k = G.world.sky, u = k.material.uniforms, old = u.uDusk.value; u.uDusk.value = 0; k.position.set(0, 0, 0); scene.remove(k); s.add(k); const gr = new THREE.Mesh(new THREE.CircleGeometry(300, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(G.world.L.ground[0]).multiplyScalar(G.world.S.night ? .1 : .7) })); gr.rotation.x = -Math.PI / 2; gr.position.y = -3; s.add(gr); envT?.dispose(); envT = pm.fromScene(s, .02, 1, 400); scene.add(k); u.uDusk.value = old; scene.environment = envT.texture; scene.environmentIntensity = G.world.S.night ? .7 : .42; }
-G.addHooks = (at, n) => { for (let q = 0; q < n; q++) { const s = at + q * 30, a = made('hook'), c = made('coal'); a.position.set(s, -.1, 0); c.position.set(s, 5.75, .2); G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } };
+G.addHooks = (at, n) => { for (let q = 0; q < n; q++) { const s = at + q * 30, a = made('hook'), c = made('coal'); a.position.set(s, -.1, 0); c.position.set(s, SACK, .2); a.scale.y = (SACK + .1) / 5.85; G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } };
 G.props = () => props; G.unprop = (p) => { props = props.filter((q) => q !== p); };
 G.hooks = () => props.filter((p) => p.hook); G.loot = () => props.filter((p) => p.loot);
 G.tutEnd = () => { G.tut?.end(); G.tut = null; if (G.push) G.settle(); save(); };
@@ -92,7 +85,7 @@ G.bossDown = () => { S.bossDead = true; const g = give({ gold: 4, gears: 6, iron
 G.settle = () => { if (!G.push) return; G.world.settle(); for (const p of props) if (p.loot) { p.s = G.sEnd + p.x; } lootG.position.x = G.push; if (G.npc) { G.npc.s += G.push; G.npc.r.o.position.x = G.npc.s; } G.push = 0; for (const p of props) if (p.loot) p.o.position.x = p.s - lootG.position.x; };
 G.breakBlock = (shot) => { const b = G.block; if (!b) return; G.fx.boom(b.x, 1.2, 0); for (let i = 0; i < 12; i++) G.fx.dust(b.x + Math.random() * 3, 1 + Math.random() * 2, 1, G.world.L.snow ? G.world.L.dust : [.5, .36, .22], { vy: 5 * Math.random(), vx: 6 * Math.random() }); b.p.o.removeFromParent(); props = props.filter((q) => q !== b.p); S.done[b.p.i] = 1; G.block = null; if (shot) G.got(give({ wood: 3 }), Math.min(b.x, 8), 3); };
 G.closeMenu = () => { hud.close(); G.state = 'play'; };
-G.setLook = (v) => { store('lasttrain_look', v); G.keep(); const u = new URL(location); u.searchParams.delete('look'); location.replace(u); };
+G.setLook = (v) => { look.style = v; store('lasttrain_style', v); resize(); };
 G.setQuality = (q) => { store('lasttrain_q', q); G.keep(); const u = new URL(location); u.searchParams.delete('q'); location.replace(u); };
 
 function fail(why) {
@@ -116,7 +109,7 @@ function interact(dt) {
     else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 7, P.y + .5, .5, { vy: 2 }); } };
     else if (low) {
       if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Get some at the next station', word: 'Empty', tap: () => sfx.no() }; } }
-      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'cannon') { const t = G.life.cannonAim(), k = clamp(1 - (G.cannonT || 0) / UNITS.cannon.load[u.lv - 1]); if (t) n = { label: k < 1 ? 'Loading' : 'Fire the cannon', word: 'Fire', act: 'work', wait: k, hold: .12, soft: k < 1, done: () => { if (G.life.cannon()) G.cannonT = UNITS.cannon.load[u.lv - 1]; } }; } else if (u.k === 'workshop') n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', G.halt ? 'rest' : null); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
+      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'cannon') { const t = G.life.cannonAim(), k = clamp(1 - (G.cannonT || 0) / UNITS.cannon.load[u.lv - 1]); if (t) n = { label: k < 1 ? 'Loading' : 'Fire the cannon', word: 'Fire', act: 'work', wait: k, hold: .12, soft: k < 1, done: () => { if (G.life.cannon()) G.cannonT = UNITS.cannon.load[u.lv - 1]; } }; } else if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
       if ((!n || (n.soft && u.k === 'engine' && lost > 50)) && lost > 1) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
     } else if (lost > 1 && T.roof(P.x) !== null) n = null;
   }
@@ -143,7 +136,7 @@ function events(dt) {
   // tunnels sweep the roofs
   const inn = (x) => G.world.holes.some(([a, c]) => D + x > a && D + x < c); if (P.y > 3 && P.on !== 'ground' && inn(P.x)) { P.inv = 0; P.hurt(38); const g = T.gate(P.x); P.on = 'train'; P.x = g.x; P.y = 2; P.vy = 0; sfx.crash(); G.shake = 1; } for (const f of G.life.foes) if (!f.car && f.y > 3 && f.st === 'walk' && inn(f.x)) G.life.damage(f, 99, -1);
   // sacks of coal over the roofs
-  for (const p of props) if (p.hook && !p.got) { const x = p.s - D; if (Math.abs(x - P.x) < 1.25 && P.y > 4.55 && P.on !== 'ground') { p.got = 1; p.o.removeFromParent(); G.got(give({ coal: 5 }), P.x, P.y + 2); sfx.coal(); } }
+  for (const p of props) if (p.hook && !p.got) { const x = p.s - D; if (Math.abs(x - P.x) < 1.25 && P.y > SACK - 1.6 && P.on !== 'ground') { p.got = 1; p.o.removeFromParent(); G.got(give({ coal: 5 }), P.x, P.y + 2); sfx.coal(); } }
   // loot that you just run over
   if (P.on === 'ground') for (const p of [...props]) if (p.loot && p.k !== 'crate' && p.k !== 'chest' && Math.abs(p.s - D - P.x) < .85 && P.y < 1.2) { const g = give({ [p.k]: p.n }); if (Object.keys(g).length) { S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'coal' ? sfx.coal : sfx.take)(); G.got(g, P.x, 1.8); } else if (!(G.fullT > G.t)) { G.fullT = G.t + 5; hud.say(p.k === 'coal' ? 'The tender is full.' : TIPS.full, 3); } }
 }
@@ -161,6 +154,13 @@ function cold(dt) {
   S.warm = clamp(S.warm + k * dt, 0, 100); if (S.D > 60 && S.warm < 97) tip('cold', TIPS.cold, 8); if (S.warm < 30 && k < 0) warn('cold', TIPS.cold2, 4);
   if (S.warm <= 0) { S.hp -= COLD.hurt * dt; G.sinceHit = 0; } if (k > 5 && S.warm < 99 && Math.random() < dt * 5) G.fx.steam(P.x, P.y + 1.5, P.z + .3, { s: .2, a: .25, l: .7 }); if (out > 1 && Math.sin(G.t * 2.4) > .93 && Math.random() < dt * 30) G.fx.steam(P.x + P.face * .4, P.y + 1.55, P.z + .2, { s: .12, a: .4, l: .6, vy: .4, vx: P.face });
 }
+// says it when something breaks, and what that means
+function worn() {
+  S.train.forEach((u, i) => {
+    const p = u.hp / maxHp(u), k = p <= 0 ? 2 : p < WORN ? 1 : 0, old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4, .5, .9); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is badly damaged. Repair it before it breaks!` : 'The engine is badly damaged. Repair it at the back of the cab!', 4); }
+    if (k !== old && !(k < old && p < WORN + .08 && k === 0)) u.w = k;
+  });
+}
 let saveT = 0, autoT = 0;
 function play(dt) {
   const P = G.player; S.stats.time += dt; if (hit('pause')) { G.state = 'menu'; hud.pause(); return; } if (hit('train')) { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); return; } if (hit('mute')) hud.say(toggleMute() ? 'Sound off' : 'Sound on', 1.5);
@@ -169,6 +169,7 @@ function play(dt) {
   if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
   if (S.gap <= 0) return fail('dusk');
   if (hit('hit')) G.life.attack(); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); events(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
+  worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   G.cannonT = Math.max(0, (G.cannonT || 0) - dt); if (lvl('cannon') > 2 && !G.cannonT && (autoT -= dt) < 0) { autoT = .6; if (G.life.cannon()) G.cannonT = UNITS.cannon.load[2] * 1.8; }
   G.sinceHit += dt; if (G.sinceHit > 7) S.hp = Math.min(stat.health(), S.hp + 1.3 * dt); cold(dt); if (S.hp <= 0 && S.food > 0) { S.food--; S.hp = 40; S.warm = Math.max(S.warm, 40); P.inv = 1.6; sfx.chest(); hud.pop(...G.screen(P.x, P.y + 2), '+40'); hud.say(TIPS.saved, 3); } if (S.hp <= 0) return fail(G.cold && S.warm <= 0 ? 'cold' : 'health'); if ((saveT += dt) > 5) { saveT = 0; G.keep(); }
@@ -181,9 +182,9 @@ function step(dt) {
   if (q) { T.step(q, G.t, G.v, inside, P.x); G.fx.step(q, G.v); } if (G.npc) { const d = P.x - (G.npc.s + G.push - (G.hold ?? S.D)); pose(G.npc.r, 'idle', dt, { face: d < 0 ? -1 : 1 }); }
   if (G.v > 8 && q && Math.random() < q * 5) { G.fx.dust(-Math.random() * T.len, -.2, 1.8, G.world.L.dust, { a: .2 }); }
   // camera
-  const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : P.on === 'ground' ? 25 : inside ? 21.5 : 25) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' ? 2.3 : inside ? 2.75 : 4.6) + (G.life.boss?.K.tall ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); dist = damp(dist, want, 2.2, dt); G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
+  const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : P.on === 'ground' ? 25 : inside ? 21.5 : 25) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' ? 2.3 : inside ? 2.75 : 4.6) + (G.life.boss?.K.tall ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); if (Math.abs(cy - ty) < .03) cy = ty; dist = damp(dist, want, 2.2, dt); if (Math.abs(dist - want) < .06) dist = want; G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
   const D = G.hold ?? S.D, tun = G.world.holes?.some(([a, b]) => D + cx > a && D + cx < b) ? 1 : 0; G.world.frame(dt, G.t, D, cam, cx, S.gap, tun); G.snow.step(G.t, D, cx, G.world.L.snow ? 1 - G.world.dark : 0); G.dusk.step(dt, G.t, Math.min(T.tail + 12 - Math.min(S.gap, 120) * .2 - Math.max(0, S.gap - 120) * .05, G.leg?.haven ? G.sEnd - 34 - D : 99), clamp(1 - S.gap / 200)); if (G.dusk.flash === 1 && S.gap < 260 && live) sfx.thunder(); T.lamp.intensity = damp(T.lamp.intensity, (inside ? 6 : 0) + tun * 9, 6, dt);
-  hud.draw(dt); audioFrame(dt, { v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1 - S.gap / 180), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && G.life.danger, world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
+  hud.draw(dt); audioFrame(dt, { roof: P.on !== 'ground' && P.y > 3, v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1 - S.gap / 180), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && G.life.danger, world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
 }
 
 // ---------- title
@@ -197,7 +198,7 @@ function title(had) {
 function start(then) { fade(() => { $('#screen').hidden = true; $('#ui').hidden = false; then(); if (coarse && innerWidth < innerHeight) hud.say('Turn your phone sideways to see more of your train.', 5); }); }
 
 async function boot() {
-  setup(); initInput($('#gl')); await loadAll(['engine', 'wagons', 'people', 'places', 'hills', 'canyon', 'north'], (p) => { $('#load i').style.width = p * 100 + '%'; });
+  setup(); initInput($('#gl')); document.fonts?.load('40px "Jersey 15"').catch(() => {}); await loadAll(['engine', 'wagons', 'people', 'places', 'damage', 'hills', 'canyon', 'north'], (p) => { $('#load i').style.width = p * 100 + '%'; });
   G.fx = new Puffs(scene, G.quality ? 520 : 260); G.snow = new Snow(scene, G.quality ? 620 : 330); G.dusk = new Dusk(scene, G.quality ? 90 : 55); G.train = new Train(scene, G.fx); G.world = new World(scene, G.quality); G.player = new Player(G); G.life = new Life(G); G.crew = new Crew(G); G.jobs = new Jobs(G); G.hud = hud = new Hud(G);
   const had = restore(), keepS = JSON.stringify(S); if (!had) { S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon'].map((k) => unit(k)); S.coal = 30; }
   // the title shows your own train on a quiet piece of the line
@@ -205,6 +206,6 @@ async function boot() {
   resize(); addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) { if (G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } } }); addEventListener('pagehide', () => G.keep());
   $('#btns').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) back(); }, true); title(had); if (TEST) window.T = { G, S, step, render, R, inp, hud, begin, start, back, reset, fail, endLeg, stopMenu, WORLDS, props: () => props, give, unit, save, cam, scene };
   let last = performance.now(), slow = 0, n = 0, shown = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); if (G.state !== 'title' || shown++ < 4 || $('.noart')) render(); }
-    if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && scaleP > .6 && n > 200) { scaleP -= .12; if (view) view.ss = 1; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true; hud.preload();
+    if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && view.ss > 1 && n > 200) { view.ss = 1; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true; hud.preload();
 }
 boot().catch((e) => { console.error(e); $('#sub').textContent = 'The game could not start: ' + e.message; });

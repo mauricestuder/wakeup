@@ -294,8 +294,13 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
-- **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. The smooth look is
-  still there: Pause, Look, or `?look=smooth`. Font: Jersey 15 (`fonts/`, Open Font License).
+- **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
+  of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 12 pictures a second.
+  Pause, Pixels: clean, big or with dots (or `?look=big`).
+- **Damage:** below 40 % a wagon gets holes and a yellow sign, at 0 it is burnt, leans, smokes and has a red sign (`HARM` in `js/train.js`, models
+  from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine
+  loses 5 health a second. Upgrades only at stations.
+- Font: Jersey 15 (`fonts/`, Open Font License).
 - **Logo:** `art/logo.png`, made by the user with ChatGPT.
 - **Pictures:** also by the user, 204 × 112 pixels and 48 colours: worlds, Haven and losing, shown in letters and menus (`pic()` in `js/hud.js`). `ash` and `end` wait for the next releases.
   The app icon is in `icons/`.

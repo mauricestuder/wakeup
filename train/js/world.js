@@ -1,6 +1,6 @@
 // The land that streams past. Everything lies on a line s (metres along the track); the group moves by -D, the train stays where it is.
 import * as THREE from 'three';
-import { look, pixel } from './look.js';
+import { pixel } from './look.js';
 import { parts, model, merge, has } from './assets.js';
 import { rng, noise3, clamp, lerp, smooth } from './noise.js';
 import { hash, LOOT } from './route.js';
@@ -33,7 +33,7 @@ export const SKY = [   // time of day: top, horizon, sun, strength, sky light, g
 ];
 
 function board(text, w, h, x, y, z) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#3a2a20'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = 78; do g.font = `700 ${k}px Georgia, serif`; while (g.measureText(text).width > 470 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2 + 4);
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#181425'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = Math.round(c.height * 1.05); do g.font = `${k}px "Jersey 15", sans-serif`; while (g.measureText(text).width > 490 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text')); m.position.set(x, y, z); m.userData.text = true; return m;
 }
 class Field {   // instances of one model: first those that throw shadows into the picture, then the rest that is seen
@@ -64,7 +64,7 @@ export class World {
         c = mix(c, vec3(.03, .015, .05), clamp(smoothstep(.25, -1., d.x) * uDusk, 0., .92)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` }));
     this.sky.frustumCulled = false; this.sky.renderOrder = -10; scene.add(this.sky); this.far = new THREE.Group(); scene.add(this.far);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = quality > 0; const c = this.sun.shadow; c.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(c.camera, { left: -34, right: 34, top: 24, bottom: -18, near: 1, far: 130 }); c.normalBias = .05; c.bias = -.0006; this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.hemi);
-    this.gm = pixel(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); if (look.pixel) { const m = this.sky.material; m.fragmentShader = m.fragmentShader.replace('smoothstep(.56, .8, f)', 'smoothstep(.58, .61, f)').replace('* .72);', '* .85);').replace('y * 2.6', 'y * 4.2').replace('.5 - uN * .5', '.8 - uN * .8'); pixel(m, 'sky'); }
+    this.gm = pixel(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); { const m = this.sky.material; m.fragmentShader = m.fragmentShader.replace('smoothstep(.56, .8, f)', 'smoothstep(.58, .61, f)').replace('* .72);', '* .85);').replace('y * 2.6', 'y * 4.2').replace('.5 - uN * .5', '.8 - uN * .8'); pixel(m, 'sky'); }
   }
   // a new leg: which world, what time of day, where bridges and tunnels are
   start(leg, trainLen) {
@@ -75,7 +75,7 @@ export class World {
     this.scene.fog = new THREE.Fog(low.clone().lerp(C(S.top), .12), 60, 300); this.sun.color.set(S.sun); this.sun.intensity = S.k; this.hemi.color.set(S.a); this.hemi.groundColor.set(S.b); this.hemi.intensity = S.amb;
     const field = (k, n, shadow) => { this.fields[k] ||= new Field(this.g, n, shadow); }; for (const [name] of this.L.kinds) field(name, this.id + '_' + name, !['grass', 'flowers', 'wheat'].includes(name));
     for (const n of ['track', 'ballast', 'tunnel', 'bridge', 'lamp', 'portal']) field(n, n, n !== 'ballast' && n !== 'track'); field('pole', this.id + '_pole', true);
-    this.wm ||= look.pixel ? pixel(new THREE.MeshLambertMaterial(), 'water') : new THREE.MeshStandardMaterial({ roughness: .12, metalness: .1 }); this.wg ||= new THREE.PlaneGeometry(1, 260); this.wm.color.set(this.L.water); for (const w of this.waters || []) w.removeFromParent();
+    this.wm ||= pixel(new THREE.MeshLambertMaterial(), 'water'); this.wg ||= new THREE.PlaneGeometry(1, 260); this.wm.color.set(this.L.water); for (const w of this.waters || []) w.removeFromParent();
     this.waters = this.pits.map(([p, q]) => { const w = new THREE.Mesh(this.wg, this.wm); w.rotation.x = -Math.PI / 2; w.scale.x = q - p + 10; w.position.set((p + q) / 2, -13.4, -40); this.g.add(w); return w; });
     this.ridges(); this.station(leg.len);
   }
@@ -129,7 +129,7 @@ export class World {
     for (const m of [...this.far.children]) { m.geometry.dispose(); m.removeFromParent(); }
     const cy = this.id === 'canyon', no = this.id === 'north'; [[-150, .16, 20], [-205, .08, 32]].forEach(([z, k, H], j) => {
       const P = [], I = [], per = 640, n = 160; for (let i = 0; i <= n * 2; i++) { const x = i / n * per, a = (x % per) / per * 6.283, w = noise3(Math.cos(a) * 3 + j * 9, Math.sin(a) * 3, j + this.r0) + .5, w2 = noise3(Math.cos(a) * 11, Math.sin(a) * 11, j + 7); let y = cy ? H * (smooth(.42, .5, w) * .8 + smooth(.62, .66, w) * .5 + .15 + w2 * .08) : no ? H * (.1 + Math.max(0, w) ** 1.6 * 1.7 + (.5 - Math.abs(w2)) * .5 * w + noise3(Math.cos(a) * 30, Math.sin(a) * 30, j) * .12) : H * (w * 1.1 + w2 * .3); P.push(x - per, y, 0, x - per, -30, 0); if (i) { const q = i * 2; I.push(q - 2, q - 1, q, q, q - 1, q + 1); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const c = C(this.L.far[j]).lerp(this.scene.fog.color, (.35 + j * .25) * (look.pixel ? .3 : 1)); if (this.S.night) c.multiplyScalar(.5); const m = new THREE.Mesh(g, pixel(new THREE.MeshBasicMaterial({ color: c, fog: false }), 'far')); m.position.z = z; m.userData = { k, per }; m.frustumCulled = false; this.far.add(m);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const c = C(this.L.far[j]).lerp(this.scene.fog.color, (.35 + j * .25) * .3); if (this.S.night) c.multiplyScalar(.5); const m = new THREE.Mesh(g, pixel(new THREE.MeshBasicMaterial({ color: c, fog: false }), 'far')); m.position.z = z; m.userData = { k, per }; m.frustumCulled = false; this.far.add(m);
     });
   }
   // the station at s (or the Haven)
