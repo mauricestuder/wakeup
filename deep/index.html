@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Crush Depth</title>
+<meta name="theme-color" content="#041a24">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23063040'/><ellipse cx='15' cy='18' rx='10' ry='6' fill='%23f0a512'/><rect x='11' y='8' width='6' height='6' fill='%23f0a512'/><circle cx='22' cy='18' r='3.4' fill='%239fe6ff'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vig"></div><div id="dark"></div><div id="hurt"></div>
+<canvas id="over"></canvas>
+<div id="ui" hidden>
+  <div class="box" id="meters">
+    <div class="m" id="oxy">Oxygen<b></b><s><i></i></s></div><div class="m" id="hul">Hull<b></b><s><i></i></s></div><div class="m" id="bat">Battery<b></b><s><i></i></s></div>
+  </div>
+  <div class="mid"><div class="box" id="depthbox"><small>Depth</small><b id="depth"></b><small id="safe"></small></div><div id="goal"></div></div>
+  <div class="box" id="cargobox"><small>Cargo</small><div id="cargo"></div></div>
+  <div id="msg" role="status"></div><div id="prompt" hidden></div><div id="zone"></div>
+  <div id="keys"><b>WASD</b> drive <b>Mouse</b> light <b>Shift</b> boost <b>F</b> light on/off <b>Q</b> sonar <b>E</b> grab <b>R</b> scan <b>P</b> photo <b>B</b> book <b>N</b> map</div>
+  <div id="touch">
+    <button data-k="boost">Boost</button><button data-k="light">Light</button><button data-k="sonar">Sonar</button><button data-k="photo">Photo</button>
+    <button data-k="scan" class="hot">Scan</button><button data-k="grab" class="hot">Grab</button><button data-k="shock">Shock</button><button data-k="kit">Repair</button>
+    <div class="corner"><button data-k="book">Book</button><button data-k="pause">Pause</button></div>
+  </div>
+</div>
+<div id="menu" hidden></div>
+<div id="screen">
+  <div class="title"><h1>Crush Depth</h1><p id="sub">Something huge lives at the bottom of the trench. Nobody has a photo of it.</p>
+    <div id="load"><s><i></i></s></div><div id="btns" hidden></div></div>
+</div>
+<div id="fade"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
