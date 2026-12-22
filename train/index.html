@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#23303a">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23f0b45a'/><path d='M0 0h13C9 6 14 12 9 18s2 9-2 14H0z' fill='%231d1526'/><rect x='12' y='13' width='15' height='9' rx='4' fill='%232f6a4a'/><rect x='10' y='9' width='7' height='13' fill='%23b23a2a'/><rect x='22' y='8' width='3' height='6' fill='%2325282c'/><circle cx='14' cy='24' r='3' fill='%2325282c'/><circle cx='23' cy='24' r='3' fill='%2325282c'/></svg>">
 <link rel="preload" as="image" href="art/title.png">
+<link rel="preload" as="image" href="art/logo.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -29,7 +30,7 @@
   <div id="touch"><button data-k="brake" id="brake">Brake</button><button data-k="hit" id="hitb">Hit</button><button data-k="use" id="use">Use</button><button data-k="jump" id="jump">Jump</button></div>
 </div>
 <div id="menu" hidden></div>
-<div id="screen"><canvas id="art" aria-hidden="true"></canvas><i id="shade"></i><div class="title"><h1>Last Train</h1><p id="sub">The Dusk eats the land behind you. Keep the fire up, defend your wagons, and never stop.</p><div id="load"><s><i></i></s></div><div id="btns" hidden></div></div></div>
+<div id="screen"><canvas id="art" aria-hidden="true"></canvas><i id="shade"></i><div class="title"><h1><img src="art/logo.png" width="1032" height="628" alt="Last Train"></h1><p id="sub">The Dusk eats the land behind you. Keep the fire up, defend your wagons, and never stop.</p><div id="load"><s><i></i></s></div><div id="btns" hidden></div></div></div>
 <div id="fade"></div>
 <script type="module" src="js/title.js"></script>
 <script type="module" src="js/main.js"></script>
