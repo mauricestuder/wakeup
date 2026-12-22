@@ -108,3 +108,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pixel #touch button { border: 0; border-radius: 0; background: var(--f-round) center / 100% 100%; } .pixel #touch .hot { background-image: var(--f-roundhot); } .pixel #touch .teach { background-image: var(--f-roundteach); } .pixel #touch .on { background-image: var(--f-roundon); }
 #ui:has(#tut:not([hidden])) #prompt { display: none; } /* one text at a time */
 .pixel button:focus-visible { outline: 0; filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff); }
+#extra { display: flex; gap: 10px; margin-top: 5px; font-variant-numeric: tabular-nums; } #extra:empty { display: none; } #extra span { display: flex; align-items: center; gap: 3px; } #extra .full { animation: blink .5s infinite alternate; }
+.card .sell { margin-top: 6px !important; } .pixel .card .sell { --f: var(--f-btn); color: var(--ink); }
+@media (max-width: 560px) { #prompt { white-space: normal; width: max-content; max-width: 92%; line-height: 1.15; } }

@@ -436,4 +436,127 @@ def lookout(b, g, gl, fr):
 
 
 wagon('lookout', rgb('#c98a35'), CREAM, rgb('#6a4a3a'), [(-3.8, -2.0, 2.3, 3.3), (1.6, 3.6, 2.3, 3.3)], lookout)
+
+
+def greenhouse(b, g, gl, fr):
+    LEAF, LEAF2, SOIL, FRUIT = rgb('#4f9a3c'), rgb('#7cc04a'), rgb('#4a3226'), rgb('#e2402f')
+    for x, l in ((-2.6, 3.2), (2.6, 3.2)):
+        b.box((l, .95, .62), (x, .92, F + .31), col=WOOD2)
+        b.box((l - .16, .8, .06), (x, .92, F + .64), col=SOIL)
+        for i in range(6):
+            q = x - l / 2 + .32 + i * (l - .6) / 5
+            h = .75 + rnd.random() * .55
+            b.tube((q, .95, F + .6), (q, .95, F + .6 + h), .035, col=LEAF, n=5)
+            for k in range(5):
+                a = k * 2.4 + i
+                b.ball(.2, (q + math.cos(a) * .15, .92 + math.sin(a) * .16, F + .72 + k * h / 5), (1, 1, .7), LEAF if k % 2 else LEAF2, 7)
+            for k in range(3):
+                a = k * 2.1 + i * 1.3
+                b.ball(.085, (q + math.cos(a) * .2, .72 - abs(math.sin(a)) * .06, F + .82 + k * h / 4), col=FRUIT, n=8)
+    barrel(b, 0, 1.0, F + .02, .36, .85, BLUE)
+    b.tube((0, 1.0, F + .8), (0, 1.0, F + 1.3), .04, col=STEEL)
+    for x in (-3.6, -1.2, 1.2, 3.6):                              # baskets under the roof
+        b.tube((x, .6, 3.75), (x, .6, 3.3), .012, col=IRON, n=4)
+        b.ball(.24, (x, .6, 3.15), (1, 1, .7), LEAF2, 8)
+        b.ball(.14, (x + .16, .55, 3.0), (1, 1, 1.4), LEAF, 7)
+    b.box((1.2, .5, .3), (0, -.2, F + .02 - .13), col=WOOD)
+
+
+wagon('greenhouse', rgb('#5f9a6a'), CREAM, rgb('#4a7a5a'), [(-4.1, -1.5, 1.95, 3.45), (-1.1, 1.1, 1.95, 3.45), (1.5, 4.1, 1.95, 3.45)], greenhouse)
+
+
+def kitchen(b, g, gl, fr):
+    b.box((2.0, .85, .95), (0, .97, F + .48), col=BLACK)           # range
+    b.box((2.1, .92, .07), (0, .96, F + .98), col=STEEL)
+    for x in (-.55, .55):
+        b.box((.75, .05, .5), (x, .53, F + .45), col=IRON)
+        g.box((.5, .04, .1), (x, .51, F + .3), col=HOT)
+    b.lathe([(.02, 0), (.36, 0), (.4, .06), (.4, .42), (.44, .46), (.38, .47), (.37, .4), (.02, .4)], Matrix.Translation((-.5, .92, F + 1.02)), BRASS, 16)
+    b.ball(.35, (-.5, .92, F + 1.4), (1, 1, .16), ORANGE, 12)
+    b.lathe([(.02, 0), (.24, 0), (.3, .08), (.3, .16), (.02, .12)], Matrix.Translation((.5, .92, F + 1.02)), IRON, 14)
+    b.tube((.5, .7, F + 1.12), (.5, .3, F + 1.2), .03, col=WOOD2)
+    b.tube((.95, 1.2, F + 1), (.95, 1.2, 4.8), .15, col=IRON)
+    b.cone(.26, .1, .18, (.95, 1.2, 4.85), col=IRON, n=10)
+    b.box((2.4, .8, .1), (-2.9, .95, F + .9), col=CREAM)          # worktop
+    b.box((2.3, .7, .86), (-2.9, .98, F + .43), col=WOOD)
+    for i, c in enumerate((RED, YEL, ORANGE, GREEN)):
+        b.ball(.12, (-3.7 + i * .26, .85, F + 1.05), col=c, n=8)
+    b.box((.5, .32, .04), (-2.4, .8, F + .97), col=WOOD2)
+    for x in (2.2, 3.6):                                          # table and stools
+        b.cone(.22, .2, .5, (x, .3, F + .25), col=WOOD2, n=10)
+    b.box((1.5, .8, .09), (2.9, .95, F + .85), col=WOOD)
+    b.box((.12, .6, .82), (2.9, .95, F + .42), col=WOOD2)
+    for x in (2.5, 3.2):
+        b.lathe([(.02, 0), (.09, 0), (.17, .09), (.02, .06)], Matrix.Translation((x, .85, F + .9)), WHITE, 12)
+    b.box((3.2, .3, .06), (-1.9, 1.25, F + 1.85), col=WOOD2)
+    for i in range(8):
+        b.cone(.1, .1, .24, (-3.3 + i * .4, 1.25, F + 2.0), col=[RED, CREAM, BLUE, YEL][i % 4], n=10)
+
+
+wagon('kitchen', rgb('#d8b45a'), RED, rgb('#7a4632'), [(-3.9, -2.0, 2.3, 3.3), (2.0, 3.8, 2.3, 3.3)], kitchen)
+
+
+def crane(b, g, gl, fr):
+    b.cone(.9, .85, .3, (0, .9, F + .15), col=IRON, n=18)          # winch
+    b.cone(.42, .42, 1.3, (0, .9, F + .85), (0, math.pi / 2, 0), WOOD, 16)
+    for x in (-.7, .7):
+        b.cone(.6, .6, .09, (x, .9, F + .85), (0, math.pi / 2, 0), YEL, 18)
+    for i in range(9):
+        b.cone(.445, .445, .04, (-.5 + i * .125, .9, F + .85), (0, math.pi / 2, 0), IRON, 14)
+    b.tube((0, .9, F + 1.2), (0, .9, 4.2), .07, col=STEEL)
+    for x, z in ((-3.6, 0), (-2.8, 0), (-3.2, 1), (2.7, 0), (3.5, 0)):
+        crate(b, x, 1.0, F + .13 + z * .8, .6, (WOOD, YEL, ORANGE)[rnd.randrange(3)])
+    b.box((1.0, .05, .5), (2.9, 1.36, F + 1.7), col=YEL)
+    b.path([(-2, 1.3, F + 1.9), (-1.7, 1.25, F + 1.4), (-1.4, 1.25, F + 1.4), (-1.1, 1.3, F + 1.9)], .05, IRON, 6)
+
+
+wagon('crane', rgb('#c9952f'), BLACK, rgb('#4c5358'), [(-3.9, -2.3, 2.5, 3.2), (2.3, 3.9, 2.5, 3.2)], crane)
+if PART == 'wagons':
+    b = MB()                                                       # the arm on the roof: reaches along +x, turns around its origin
+    b.cone(.55, .5, .22, (0, 0, .1), col=IRON, n=16)
+    b.box((.7, .6, .6), (-.1, 0, .5), col=YEL)
+    b.box((.5, .5, .45), (-.65, 0, .45), col=IRON)
+    for y in (-.16, .16):
+        b.tube((.1, y, .6), (3.2, y * .5, 2.0), .05, col=YEL, n=6)
+        b.tube((.1, y, 1.05), (3.2, y * .5, 2.05), .04, col=YEL, n=6)
+    for i in range(7):
+        t = (i + .5) / 7
+        b.tube((.1 + 3.1 * t, -.14, .6 + 1.4 * t), (.1 + 3.1 * t + .15, .14, 1.05 + 1.0 * t), .025, col=BLACK, n=5)
+    b.cone(.16, .16, .14, (3.25, 0, 2.02), (math.pi / 2, 0, 0), IRON, 12)
+    add('cranearm', ao=.4, ground=None, solid=b)
+    b = MB()                                                       # its claw, hangs from its origin
+    b.ball(.17, (0, 0, 0), (1, 1, .8), IRON, 10)
+    for k in range(3):
+        a = k * 2.094
+        b.path([(0, 0, -.05), (math.cos(a) * .3, math.sin(a) * .3, -.2), (math.cos(a) * .26, math.sin(a) * .26, -.5)], .05, YEL, 6)
+    add('claw', ao=0, ground=None, solid=b)
+
+
+def generator(b, g, gl, fr):
+    COPPER = rgb('#d97a3a', .8)
+    M = Matrix.Translation((-.2, .8, F + .85)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
+    b.lathe([(.02, -1.25), (.45, -1.25), (.5, -1.15), (.5, -.9), (.62, -.85), (.62, .85), (.5, .9), (.5, 1.15), (.45, 1.25), (.02, 1.25)], M, lambda p: COPPER if abs(p.x + .2) < .84 else BLUE, 22)
+    for i in range(8):
+        b.cone(.645, .645, .06, (-.95 + i * .215, .8, F + .85), (0, math.pi / 2, 0), COPPER if i % 2 else BLACK, 20)
+    b.box((2.7, .95, .3), (-.2, .85, F + .15), col=IRON)
+    b.cone(.16, .16, .7, (1.35, .8, F + .85), (0, math.pi / 2, 0), STEEL, 10)
+    b.cone(.62, .62, .12, (1.7, .8, F + .85), (0, math.pi / 2, 0), RED, 20)
+    for x in (-3.5, -2.7):                                        # coils with a glowing ball
+        b.cone(.3, .24, .35, (x, .95, F + .17), col=IRON, n=14)
+        b.tube((x, .95, F + .3), (x, .95, F + 1.5), .09, col=WHITE, n=10)
+        for k in range(6):
+            b.cone(.17, .17, .05, (x, .95, F + .5 + k * .17), col=COPPER, n=14)
+        g.ball(.19, (x, .95, F + 1.65), col=rgb('#8fe8ff'), n=12)
+    b.box((1.5, .25, 1.7), (3.2, 1.22, F + 1.1), col=IRON)         # switchboard
+    for i in range(3):
+        b.cone(.17, .17, .05, (2.75 + i * .45, 1.08, F + 1.6), (math.pi / 2, 0, 0), CREAM, 14)
+        g.ball(.06, (2.75 + i * .45, 1.07, F + 1.2), col=[rgb('#7cff6a'), LAMP, HOT][i], n=8)
+    b.tube((3.2, 1.05, F + .7), (3.2, .75, F + 1.0), .04, col=RED)
+    b.path([(-2.7, .95, F + 1.9), (-1.6, 1.2, 3.55), (1.6, 1.2, 3.55), (2.9, 1.2, F + 1.95)], .04, BLACK, 6)
+    for x in (-3.2, 3.2):                                         # lightning rods on the back edge of the roof
+        b.tube((x, 1.2, 4.0), (x, 1.2, 4.9), .05, col=COPPER, n=8)
+        g.ball(.12, (x, 1.2, 4.98), col=rgb('#8fe8ff'), n=10)
+
+
+wagon('generator', rgb('#3f5f7c'), rgb('#d97a3a', .8), rgb('#39424e'), [(-3.9, -2.2, 2.3, 3.3)], generator)
 done(PART)
