@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Last Light</title>
+<meta name="description" content="A story game in the fog. Leave the lighthouse with your lantern, and be back before it goes out.">
+<meta name="theme-color" content="#1a2c35">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23294550'/><path d='M16 11 L32 4 V18Z' fill='%23ffd27a' opacity='.6'/><path d='M12 28 L13.5 12 h5 L20 28Z' fill='%23e8e2d0'/><path d='M12.6 22 h6.8 l-.4-4 h-6z' fill='%23a33b2c'/><rect x='13' y='8' width='6' height='4' fill='%23ffd27a'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vig"></div>
+<div id="ui" hidden>
+  <div id="lamp"><div id="oil" role="img" aria-label="Lantern"><i></i></div><b id="time"></b></div>
+  <div id="goal"></div><div id="bag"></div>
+  <div id="dot"></div><div id="prompt" hidden></div><div id="msg" role="status"></div>
+  <div id="touch"><button data-k="pause" id="pause">Pause</button><button data-k="book" id="book">Journal</button><button data-k="quiet" id="quiet">Quiet</button><button data-k="stone" id="stone">Stone</button><button data-k="crank" id="crank" hidden>Crank</button><button data-k="use" id="use">Use</button></div>
+</div>
+<div id="black"></div>
+<div id="read" hidden></div>
+<div id="menu" hidden></div>
+<div id="screen"><h1>Last Light</h1><p id="sub">Leave the lighthouse. Find what you need. Be back before the lantern goes out.</p><div id="load"><i></i></div><div id="btns" hidden></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
