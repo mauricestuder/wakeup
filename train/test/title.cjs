@@ -1,0 +1,21 @@
+// The picture behind the title: only smoke, steam, scarf, fire light and the storm may change, everything else stands still: node test/title.cjs [folder for frames]
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), MT = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }, dir = process.argv[2]; let bad = 0; const is = (ok, t, x = '') => { console.log(ok ? '  ok  ' : ' FAIL ', t, JSON.stringify(x)); if (!ok) bad++; };
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = []; let p;
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390]]) { p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/?test&manual&q=1`); await p.waitForFunction('window.titleArt && window.ready', null, { timeout: 60000 }); await p.waitForTimeout(700); if (dir) await p.screenshot({ path: `${dir}/start${w}.png` }); }
+  const r = await p.evaluate(() => {
+    document.querySelector('#screen').hidden = true; const c = document.querySelector('#art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, A = titleArt, rnd = Math.random; let T = 100;
+    const px = () => new Uint32Array(x.getImageData(0, 0, W, H).data.buffer), watch = (n, each) => { const f = px(), ch = new Uint8Array(W * H); for (let i = 0; i < n; i++) { each?.(i); A.draw((T += .07), .07); const q = px(); for (let k = 0; k < f.length; k++) if (q[k] !== f[k]) ch[k] = 1; } return ch; };
+    Math.random = () => .99; A.strike(); for (let i = 0; i < 30; i++) A.draw((T += .07), .07);
+    const inside = (x, y) => (x >= 100 && x <= 356 && y >= 40 && y <= 116 && !(y > 82 && x > 318) && !(y > 97 && x > 226)) || (x >= 110 && x <= 350 && y >= 168 && y <= 192) || (x >= 214 && x <= 250 && y >= 112 && y <= 138) || (x >= 236 && x <= 285 && y >= 107 && y <= 142);
+    const calm = watch(60), out = [], train = [[95, 160, 180, 170], [185, 142, 224, 166], [288, 100, 372, 150], [252, 104, 268, 107]]; let moved = 0; for (let k = 0; k < calm.length; k++) if (calm[k]) { moved++; if (!inside(k % W, k / W | 0)) out.push([k % W, k / W | 0]); }
+    const coal = []; for (let y = 134; y < 146; y++) for (let q = 195; q < 230; q++) if (calm[y * W + q]) coal.push([q, y]);
+    Math.random = rnd; let hit = 0, sky = 0; for (let n = 0; n < 12; n++) { A.draw((T += 1), .07); const s = Math.random; Math.random = () => .99; for (let i = 0; i < 40; i++) A.draw((T += .07), .07); Math.random = s; A.strike(); Math.random = () => .99; const ch = watch(14); Math.random = s; for (const [a, b2, c2, d] of train) for (let y = b2; y < d; y++) for (let q = a; q < c2; q++) hit += ch[y * W + q]; for (let y = 0; y < 60; y++) for (let q = 0; q < 200; q++) sky += ch[y * W + q]; }
+    let t0 = performance.now(); for (let i = 0; i < 60; i++) A.draw((T += .07), .07); return { moved, out: out.length, where: out.slice(0, 6), coal: coal.length, hit, sky, ms: +((performance.now() - t0) / 60).toFixed(2) };
+  });
+  is(r.moved > 3000, 'the picture moves', r.moved); is(r.out === 0 && r.coal === 0, 'nothing moves that should stand still', [r.out, r.where, r.coal]); is(r.hit === 0 && r.sky > 1000, 'lightning lights the clouds, not the train', [r.hit, r.sky]); is(r.ms < 12, 'one picture is quick to draw (ms)', r.ms);
+  if (dir) { const o = await p.evaluate(() => { const c = document.querySelector('#art'), o = []; for (let i = 0; i < 70; i++) { if (i === 25) titleArt.strike(); titleArt.draw(900 + i * .07, .07); o.push(c.toDataURL()); } return o; }); o.forEach((d, i) => fs.writeFileSync(`${dir}/tf${String(i).padStart(2, '0')}.png`, Buffer.from(d.split(',')[1], 'base64'))); }
+  is(!errs.length, 'no errors', errs.slice(0, 3)); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log(' FAIL ', e.message.slice(0, 600)); process.exit(1); });
