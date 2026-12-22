@@ -32,15 +32,18 @@ export const SKY = [   // time of day: top, horizon, sun, strength, sky light, g
   { top: '#6c8cb8', low: '#ffd8c0', sun: '#ffd0a0', k: 2.7, a: '#ccc4d8', b: '#8a7058', h: .5, amb: 1.15 },
 ];
 
-function board(text, w, h, x, y, z) {
+// at: where the house stands that the board hangs on, so that both are drawn from the same side
+function board(text, w, h, x, y, z, at, yaw = 0) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#181425'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = Math.round(c.height * 1.05); do g.font = `${k}px "Jersey 15", sans-serif`; while (g.measureText(text).width > 490 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text')); m.position.set(x, y, z); m.userData.text = true; return m;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text', 'prop')); m.geometry.rotateY(yaw).translate(x - at[0], y + .3, z - at[1]); m.position.set(at[0], -.3, at[1]); m.userData.text = true; return m;
 }
+const OWN = { track: 'track', ballast: 'track', bridge: '', tunnel: '', portal: '' };
+// shadows would crawl over the houses while they move past, so only the ground and the track show them
 class Field {   // instances of one model: first those that throw shadows into the picture, then the rest that is seen
   constructor(parent, name, shadow) {
     this.max = 32; this.casts = shadow; this.n = this.k = 0; const F = this, box = new THREE.Box3(), ps = parts(name); for (const [g] of ps) { g.boundingBox || g.computeBoundingBox(); box.union(g.boundingBox); } this.ball = box.getBoundingSphere(new THREE.Sphere());
     this.im = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 16), 16);
-    this.m = ps.map(([g, m, n]) => { const q = new THREE.InstancedMesh(g, m, 1); q.instanceMatrix = this.im; q.count = 0; q.visible = false; q.frustumCulled = false; q.castShadow = shadow && n !== 'glow'; q.receiveShadow = n === 'solid'; q.onBeforeShadow = () => { q.count = F.k; }; q.onAfterShadow = () => { q.count = F.n; }; parent.add(q); return q; });
+    this.m = ps.map(([g, m, n]) => { const q = new THREE.InstancedMesh(g, mat(n, OWN[name] ?? 'prop'), 1); q.instanceMatrix = this.im; q.count = 0; q.visible = false; q.frustumCulled = false; q.castShadow = shadow && n !== 'glow'; q.receiveShadow = n === 'solid' && name in OWN; q.onBeforeShadow = () => { q.count = F.k; }; q.onAfterShadow = () => { q.count = F.n; }; parent.add(q); return q; });
   }
   clear() { this.n = this.k = 0; this.rest = []; }
   room(n) { if (n <= this.max) return; while (this.max < n) this.max *= 2; const a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 16), 16); a.array.set(this.im.array); for (const q of this.m) q.dispose(); this.im = a; for (const q of this.m) q.instanceMatrix = a; }
@@ -115,7 +118,7 @@ export class World {
     const by = {}, o = this.o, k = { m, by: [], mills: [] }; for (const p of put) if (p[0] === 'sail') k.mills.push(this.sails(p)); else if (this.fields[p[0]]) (by[p[0]] ||= []).push(p);
     for (const n in by) { const L = by[n], b = this.fields[n].ball, M = new Float32Array(L.length * 16), B = new Float32Array(L.length * 4), c = new THREE.Vector3(); L.forEach(([, x, y, z, yaw, s], i) => { o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); o.matrix.toArray(M, i * 16); c.copy(b.center).applyMatrix4(o.matrix).toArray(B, i * 4); B[i * 4 + 3] = b.radius * s; }); k.by.push([n, M, B]); } return k;
   }
-  sails(p) { const m = model(this.id + '_sails'); m.scale.setScalar(p[5]); m.position.set(p[1] - Math.sin(p[4]) * -2.3 * p[5], p[2] - .7 * p[5] + 6.9 * p[5], p[3] + Math.cos(p[4]) * 2.3 * p[5]); m.rotation.y = p[4]; m.rotation.order = 'YXZ'; this.g.add(m); return m; }
+  sails(p) { const m = model(this.id + '_sails', 'prop'); m.userData.at = [p[1], p[3]]; m.scale.setScalar(p[5]); m.position.set(p[1] - Math.sin(p[4]) * -2.3 * p[5], p[2] - .7 * p[5] + 6.9 * p[5], p[3] + Math.cos(p[4]) * 2.3 * p[5]); m.userData.off = m.position.x - p[1]; m.rotation.y = p[4]; m.rotation.order = 'YXZ'; this.g.add(m); return m; }
   // throws a chunk away, or all
   drop(i) { if (i === undefined) { for (const q of [...this.chunks.keys()]) this.drop(q); this.view.on = false; return; } const k = this.chunks.get(i); k.m.geometry.dispose(); k.m.removeFromParent(); for (const m of k.mills) m.removeFromParent(); this.chunks.delete(i); }
   // chooses what is drawn. Runs before every picture; the choice is kept as long as the picture stays inside its edge
@@ -135,13 +138,14 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
     if (this.leg.haven) { this.flat = [s - 30, s + 130]; put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + ({ hills: 'farm', canyon: 'saloon', north: 'cabin' })[this.id], s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else if (this.id === 'north') { put('north_cabin', s + 80, -26, -.4, .2, 1.3); put('north_snowman', s + 55, -5.4); put('north_logs', s + 24, -6.4); } else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
     else { put('sign', s - 4, -6.4); put('station', s + 22 + (this.r0 % 18), -11); put('watertower', s + 56, -8.6); put('coalshed', s + 68, -9.4); if (this.id === 'canyon') put('canyon_saloon', s + 5, -16, -.3, .15); else if (this.id === 'north') { put('north_cabin', s + 3, -17, -.3, .2, 1.1); put('north_logs', s + 45, -8.4); } else put('hills_barn', s + 2, -19, -.3, .2); }
     if (this.id === 'north') for (const x of this.leg.haven ? [30, 62, 96] : [20, 50]) { put('north_brazier', s + x, 1.98); this.fires.push(s + x); }
-    const m = merge(g); m.traverse((q) => { if (q.isMesh) q.frustumCulled = true; }); this.fix.add(m);
+    // every house on its own, drawn from its own front; walls and gates in one piece
+    const w0 = new THREE.Group(); for (const c of [...g.children]) { let own = 0; c.traverse((q) => { if (q.isMesh && q.material.defines?.SPRITE !== undefined) own = 1; }); if (!own) { w0.add(c); continue; } const p = c.position.clone(); c.position.set(0, 0, 0); c.removeFromParent(); const m = merge(c); m.traverse((q) => { q.receiveShadow = false; }); m.position.copy(p); this.fix.add(m); } if (w0.children.length) this.fix.add(merge(w0));
     // the name of the place on its boards
-    const N = this.leg.name, w = this.leg.haven ? [s + 98, 4, -10.72] : [s + 22 + (this.r0 % 18), 4, -7.72]; this.fix.add(board(N, 3.5, .74, ...w)); if (!this.leg.haven) this.fix.add(board(N, 3.5, .8, s - 4, 1.9, -6.25)); if (!this.leg.haven && this.id === 'canyon') { const q = board('SALOON', 4.9, 1, s + 5.5, 5.1, -12.7); q.rotation.y = .15; this.fix.add(q); }
+    const N = this.leg.name, w = this.leg.haven ? [s + 98, 4, -10.72, [s + 98, -14]] : [s + 22 + (this.r0 % 18), 4, -7.72, [s + 22 + (this.r0 % 18), -11]]; this.fix.add(board(N, 3.5, .74, ...w)); if (!this.leg.haven) this.fix.add(board(N, 3.5, .8, s - 4, 1.9, -6.25, [s - 4, -6.4])); if (!this.leg.haven && this.id === 'canyon') this.fix.add(board('SALOON', 4.9, 1, s + 5.5, 5.1, -12.7, [s + 5, -16], .15));
   }
   // moves the station further away (while a boss fight lasts)
   push(d) { this.shift += d; this.fix.position.x = this.shift; }
@@ -152,7 +156,7 @@ export class World {
     X.multiplyScalar(Math.round(a / tx) * tx - a).add(Y.multiplyScalar(Math.round(b / ty) * ty - b)); p.add(X); sun.position.add(X);
   }
   frame(dt, t, D, cam, camX, gap, inTunnel) {
-    this.update(D, cam); this.sky.position.set(camX, 0, 0); this.sky.material.uniforms.uT.value = t; this.sky.material.uniforms.uDusk.value = clamp(1.15 - gap / 330, .1, 1); for (const k of this.chunks.values()) for (const m of k.mills) m.rotation.z = -t * .5;
+    this.update(D, cam); this.sky.position.set(camX, 0, 0); this.sky.material.uniforms.uT.value = t; this.sky.material.uniforms.uDusk.value = clamp(1.15 - gap / 330, .1, 1); for (const k of this.chunks.values()) for (const m of k.mills) { m.rotation.z = -Math.floor(t * 12) / 24; const [s, z] = m.userData.at, c = cam.position, q = (c.z - m.position.z) / (c.z - z); m.position.x = c.x + D + (s - D - c.x) * q + m.userData.off; }
     for (const m of this.far.children) m.position.x = camX - ((D + camX) * m.userData.k) % m.userData.per + m.userData.per * .5 - 60; this.dark = lerp(this.dark || 0, inTunnel, 1 - Math.exp(-dt * 4)); const w = 1 - this.dark * .72; this.sun.intensity = this.S.k * w; this.hemi.intensity = this.S.amb * (1 - this.dark * .5);
     this.sun.target.position.set(camX, 2, 0); this.sun.position.copy(this.dir).multiplyScalar(60).add(this.sun.target.position); this.lock(); this.sun.target.updateMatrixWorld();
   }

@@ -1,5 +1,5 @@
 // The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
-import { WORLDS, TRACKS, NAMES } from './data.js';
+import { COAL, WORLDS, TRACKS, NAMES } from './data.js';
 import { rng } from './noise.js';
 
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -42,7 +42,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   // the station
   const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 2.3 + r() * 1.1 });
   const m = T.loot * (1.22 + lvl * .055), more = (k) => (T.more === k ? 1.9 : 1);
-  for (let i = 0; i < Math.round((first ? 4 : 5) * T.coal); i++) put('coal', 5);
+  for (let i = 0; i < Math.round(COAL.sacks * T.coal); i++) put('coal', COAL.sack);
   for (let i = 0; i < Math.round(3 * m * more('wood')); i++) put('wood', 2 + ((r() * 2) | 0));
   for (let i = 0; i < Math.round(4.2 * m * more('iron')); i++) put('iron', 2 + ((r() * 2) | 0));
   for (let i = 0; i < Math.round(2.6 * m); i++) put('gears', 1);

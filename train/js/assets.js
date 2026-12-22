@@ -9,9 +9,9 @@ const L = new GLTFLoader(), loaded = {};
 const file = (f) => (loaded[f] ||= L.loadAsync(`models/${f}.glb`).then((g) => { g.scene.updateMatrixWorld(true); const pre = ['hills', 'canyon', 'north'].includes(f) ? f + '_' : ''; for (const o of [...g.scene.children]) { o.position.set(0, 0, 0); src[pre + o.name] = o; } }));
 export async function loadAll(names, onProgress = () => {}) { let n = 0; await Promise.all(names.map(async (f) => { await file(f); onProgress(++n / names.length); })); }
 export const has = (n) => !!src[n];
-export function model(name) {
+export function model(name, own = 'thing') {
   if (!src[name]) throw new Error('no model ' + name);
-  const g = src[name].clone(true); g.traverse((o) => { if (!o.isMesh) return; const n = base(o.material); o.material = mat(n); o.castShadow = n === 'solid' || n === 'plant'; o.receiveShadow = o.castShadow; }); return g;
+  const g = src[name].clone(true); g.traverse((o) => { if (!o.isMesh) return; const n = base(o.material); o.material = mat(n, own); o.castShadow = n === 'solid' || n === 'plant'; o.receiveShadow = o.castShadow; }); return g;
 }
 // for instancing: list of [geometry in the model's space, material, name]
 const pc = {};
