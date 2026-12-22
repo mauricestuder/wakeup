@@ -296,7 +296,9 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
   of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second. The train is drawn flat, so that its walls never flicker when the camera
-  moves (`TRAIN` in `js/look.js`).
+  moves (`TRAIN` in `js/look.js`). Trees, houses and things are drawn as if the camera stood right in front of them (`SPRITE`), so they keep their form while they pass.
+  Dark lines: always all around the train, people, attackers and things to pick up, never around the land.
+- **Coal** is scarce: all amounts are in `COAL` in `js/data.js`, `test/sim.mjs` checks that it still lasts. Going to another tab or window pauses the game.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
 - **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
   from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine

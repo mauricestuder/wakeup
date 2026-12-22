@@ -7,6 +7,7 @@ export const snow = { value: 0 };
 const snowy = (s) => { s.uniforms.uSnow = snow; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;').replace('#include <color_fragment>', `#include <color_fragment>
   if (uSnow > 0.) { vec3 wp = cameraPosition - vViewPosition * mat3(viewMatrix), up = normalize(vNormal) * mat3(viewMatrix); float k = smoothstep(.5, .7, up.y); if (abs(wp.z) < 1.75 && wp.y > -.1 && wp.y < 3.98 || wp.z > 1.8 && wp.z < 3.6 && wp.y > -.24 && wp.y < 1.3) k = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .9, .98), k * uSnow); }`); };
 const cache = new Map();
+// own: 'train' / 'burnt' parts of the train, 'track' rails, 'prop' land, 'thing' everything that matters (it gets a dark line), '' land that is seen from the side
 export function mat(n, own = '') {
   const k = n + own; if (cache.has(k)) return cache.get(k); let m;
   if (n === 'glow') m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) });
@@ -18,7 +19,7 @@ export function mat(n, own = '') {
         #ifdef USE_INSTANCING
         wp = instanceMatrix * wp;
         #endif
-        float a = sin(uT * 1.7 + wp.x * .35 + wp.z * .5) + .5 * sin(uT * 3.9 + wp.x * 1.3); transformed.x += a * color.a * .09 * uW; transformed.z += a * color.a * .04 * uW; }`); };
+        float t = floor(uT * 3.) / 3., a = sin(t * 1.7 + wp.x * .35 + wp.z * .5) + .5 * sin(t * 3.9 + wp.x * 1.3); transformed.x += a * color.a * .09 * uW; transformed.z += a * color.a * .04 * uW; }`); };
   } else { m = new THREE.MeshLambertMaterial({ vertexColors: true }); if (n === 'solid') m.onBeforeCompile = snowy; if (own === 'burnt') m.color.set('#c6b2b6'); }
-  m.name = n; pixel(m, '', own === 'train' || own === 'burnt'); cache.set(k, m); return m;
+  m.name = n; pixel(m, '', own); cache.set(k, m); return m;
 }

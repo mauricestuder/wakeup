@@ -1,7 +1,7 @@
 // Last Train: the loop, the camera, what happens on a leg.
 import * as THREE from 'three';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, give, checkpoint, lose, unit, practice } from './state.js';
-import { WORLDS, UNITS, SAFE_BRIDGE, WORN, MATS, COLD, CREW } from './data.js';
+import { COAL, WORLDS, UNITS, SAFE_BRIDGE, WORN, MATS, COLD, CREW } from './data.js';
 import { drive, shovel } from './sim.js';
 import { makeLeg, open, LOOT } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
@@ -65,7 +65,7 @@ function stopMenu(tab = 'track') { G.state = 'menu'; document.body.classList.rem
 function endLeg() {
   if (practice.on) { G.tutEnd(); fade(() => { G.state = 'menu'; document.body.classList.remove('playing'); hud.text('You are ready!', ['At every station you build your train and pick the next track.'], 'To the title', () => location.reload(), 'hills'); }); return; }
   const L = G.leg; S.stats.legs++; S.again = 0; S.at = 'stop'; S.v = 10; S.gap = Math.max(S.gap, 150); for (const u of S.train) u.fire = 0; G.life.clear(); let letter;
-  if (L.side) S.sides++; else if (L.haven) { S.world++; S.leg = 0; S.hp = stat.health(); S.coal = Math.max(S.coal, 26); S.gap = 300; for (const u of S.train) u.hp = Math.max(u.hp, maxHp(u) * .7); } else { letter = LETTERS[WORLDS[L.world].id]?.[S.leg]; S.leg++; }
+  if (L.side) S.sides++; else if (L.haven) { S.world++; S.leg = 0; S.hp = stat.health(); S.coal = Math.max(S.coal, COAL.haven); S.gap = 300; for (const u of S.train) u.hp = Math.max(u.hp, maxHp(u) * .7); } else { letter = LETTERS[WORLDS[L.world].id]?.[S.leg]; S.leg++; }
   G.hold = S.D; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; checkpoint(); save(); fade(() => { if (letter) { G.state = 'menu'; hud.text('Found at the station', [letter], 'Go on', () => stopMenu()); } else stopMenu(); }, 700);
 }
 G.depart = (track, w) => { S.track = track; S.sw = w; S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 10; S.fire = Math.max(S.fire, 48); S.warm = 100; checkpoint(); save(); fade(() => begin()); };
@@ -136,7 +136,7 @@ function events(dt) {
   // tunnels sweep the roofs
   const inn = (x) => G.world.holes.some(([a, c]) => D + x > a && D + x < c); if (P.y > 3 && P.on !== 'ground' && inn(P.x)) { P.inv = 0; P.hurt(38); const g = T.gate(P.x); P.on = 'train'; P.x = g.x; P.y = 2; P.vy = 0; sfx.crash(); G.shake = 1; } for (const f of G.life.foes) if (!f.car && f.y > 3 && f.st === 'walk' && inn(f.x)) G.life.damage(f, 99, -1);
   // sacks of coal over the roofs
-  for (const p of props) if (p.hook && !p.got) { const x = p.s - D; if (Math.abs(x - P.x) < 1.25 && P.y > SACK - 1.6 && P.on !== 'ground') { p.got = 1; p.o.removeFromParent(); G.got(give({ coal: 5 }), P.x, P.y + 2); sfx.coal(); } }
+  for (const p of props) if (p.hook && !p.got) { const x = p.s - D; if (Math.abs(x - P.x) < 1.25 && P.y > SACK - 1.6 && P.on !== 'ground') { p.got = 1; p.o.removeFromParent(); G.got(give({ coal: COAL.hook }), P.x, P.y + 2); sfx.coal(); } }
   // loot that you just run over
   if (P.on === 'ground') for (const p of [...props]) if (p.loot && p.k !== 'crate' && p.k !== 'chest' && Math.abs(p.s - D - P.x) < .85 && P.y < 1.2) { const g = give({ [p.k]: p.n }); if (Object.keys(g).length) { S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'coal' ? sfx.coal : sfx.take)(); G.got(g, P.x, 1.8); } else if (!(G.fullT > G.t)) { G.fullT = G.t + 5; hud.say(p.k === 'coal' ? 'The tender is full.' : TIPS.full, 3); } }
 }
@@ -203,7 +203,8 @@ async function boot() {
   const had = restore(), keepS = JSON.stringify(S); if (!had) { S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon'].map((k) => unit(k)); S.coal = 30; }
   // the title shows your own train on a quiet piece of the line
   const L = makeLeg(7, Math.min(WORLDS.length - 1, S.world), 1, 'quiet'); L.events = []; L.time = 1; L.haven = false; L.loot = []; S.D = 60; begin({ leg: L }); document.body.classList.remove('playing'); const back = () => { for (const k in S) delete S[k]; Object.assign(S, JSON.parse(keepS)); }; G.fromTitle = back;
-  resize(); addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) { if (G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } } }); addEventListener('pagehide', () => G.keep());
+  resize(); addEventListener('resize', resize); // going to another tab or window stops the game
+  const away = (on) => { audioSleep(on); if (on && G.state === 'play') { G.keep(); G.state = 'menu'; hud.pause(); } }; document.addEventListener('visibilitychange', () => away(document.hidden)); addEventListener('blur', () => away(true)); addEventListener('focus', () => away(document.hidden)); addEventListener('pagehide', () => G.keep());
   $('#btns').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) back(); }, true); title(had); if (TEST) window.T = { G, S, step, render, R, inp, hud, begin, start, back, reset, fail, endLeg, stopMenu, WORLDS, props: () => props, give, unit, save, cam, scene };
   let last = performance.now(), slow = 0, n = 0, shown = 0; const loop = (now) => { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!Q.has('manual')) { step(dt); if (G.state !== 'title' || shown++ < 4 || $('.noart')) render(); }
     if (!TEST && G.state === 'play' && ++n > 60) { slow = slow * .97 + (now - (G.pt || now)) * .03; if (slow > 27 && view.ss > 1 && n > 200) { view.ss = 1; n = 0; slow = 16; resize(); } } G.pt = now; }; requestAnimationFrame(loop); window.ready = true; hud.preload();

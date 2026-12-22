@@ -1,7 +1,7 @@
 // What the greenhouse, the kitchen, the crane and the generator do.
 import * as THREE from 'three';
 import { S, lvl, has, stat, give } from './state.js';
-import { UNITS, MATS } from './data.js';
+import { COAL, UNITS, MATS } from './data.js';
 import { made } from './assets.js';
 import { centre, SACK } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
@@ -40,7 +40,7 @@ export class Jobs {
     const it = this.item; if (it) {
       this.t += dt / 1.3; const k = this.t, [s, y, z] = this.at, tip = [c + Math.cos(arm.rotation.y) * 3.2, 6.3, -.9 - Math.sin(arm.rotation.y) * 3.2]; let q; if (k < .5) { q = [lerp(tip[0], s - D, clamp(k * 2.4)), lerp(5.6, y + .6, clamp(k * 2.4)), lerp(tip[2], z, clamp(k * 2.4))]; this.hold = q; yaw = Math.atan2(-(z + .9), clamp(s - D - c, -4, 4)); this.yaw = yaw; } else { const f = (k - .5) * 2; q = [lerp(this.hold[0], c, f), lerp(this.hold[1], 4.8, Math.sqrt(clamp(f))), lerp(this.hold[2], -.4, f)]; yaw = lerp(this.yaw, 0, clamp(f * 1.4 - .4)); it.o.position.set(q[0] + D - (it.o.parent?.position.x && !it.hook ? it.o.parent.position.x : 0), q[1] - .75, q[2]); }
       lift = 0; this.claw.visible = this.cab.visible = true; this.claw.position.set(...q); this.cab.position.set((tip[0] + q[0]) / 2, (tip[1] + q[1]) / 2, (tip[2] + q[2]) / 2); const v = new THREE.Vector3(tip[0] - q[0], tip[1] - q[1], tip[2] - q[2]), d = v.length(); this.cab.scale.y = Math.max(.01, d); this.cab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
-      if (k >= 1) { const o = it.hook ? { coal: 5 } : it.k === 'crate' || it.k === 'chest' ? open(it.k, it.id, G.leg.seed, G.leg.world) : { [it.k]: it.n }; G.got(give(o), c, 5); (o.coal ? sfx.coal : sfx.take)(); it.o.removeFromParent(); this.item = null; this.wait = UNITS.crane.wait[l - 1] ?? 4; this.claw.visible = this.cab.visible = false; }
+      if (k >= 1) { const o = it.hook ? { coal: COAL.hook } : it.k === 'crate' || it.k === 'chest' ? open(it.k, it.id, G.leg.seed, G.leg.world) : { [it.k]: it.n }; G.got(give(o), c, 5); (o.coal ? sfx.coal : sfx.take)(); it.o.removeFromParent(); this.item = null; this.wait = UNITS.crane.wait[l - 1] ?? 4; this.claw.visible = this.cab.visible = false; }
     }
     arm.rotation.y = damp(arm.rotation.y, yaw, 7, dt); arm.rotation.z = damp(arm.rotation.z, lift, 7, dt);
   }

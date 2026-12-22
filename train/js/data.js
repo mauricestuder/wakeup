@@ -8,6 +8,9 @@ export const DRIVE = {
   gapStart: 260, gapMax: 520, gapFail: 230, duskCrawl: 4.1,
 };
 
+// coal is precious. sacks: how many lie at a station, sack: coal in each, hook: coal in a sack over the track, haven: what a Haven gives you
+export const COAL = { sacks: 5, sack: 3, hook: 3, haven: 22 };
+
 // cost[i] is the price of level i + 1. pull: how many units (with engine and tender) this engine can move
 export const UNITS = {
   engine: { name: 'Engine', hp: 160, text: ['Pulls 5 units.', 'Pulls 7 units and is faster.', 'Pulls 10 units. The plough takes most of the force out of roadblocks.'], cost: [{}, { iron: 22, gears: 5 }, { iron: 28, gears: 16, gold: 6 }], pull: [5, 7, 10], v: [0, 1, 2] },

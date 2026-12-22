@@ -2,7 +2,7 @@
 // node train/test/sim.mjs
 import { drive, shovel } from '../js/sim.js';
 import { makeLeg, choices, open, LOOT } from '../js/route.js';
-import { WORLDS, UNITS, WAGONS, DRIVE, COLD } from '../js/data.js';
+import { WORLDS, UNITS, WAGONS, DRIVE, COLD, COAL } from '../js/data.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const { S, reset, stat, give, canPay, pay, nextCost, gearCost, gearNeeds, has, lvl, unit, checkpoint, lose, maxHp } = await import('../js/state.js');
 const { rng } = await import('../js/noise.js');
@@ -21,7 +21,7 @@ function leg(P, r) {
       if (e.t === 'block') { if (r() > P.brake && !lvl('cannon')) { d.v *= .4; has('engine').hp -= 35; } else busy = 3; }
       if (e.t === 'bridge') { if (r() > P.brake) for (const u of S.train) u.hp -= 12; else { d.v = Math.min(d.v, 9); d.fire = Math.min(d.fire, 45); } }
       if (e.t === 'boss') busy = 0;
-      if (e.t === 'hooks' && r() < P.loot * .6) give({ coal: 3 });
+      if (e.t === 'hooks' && r() < P.loot * .6) d.coal = Math.min(stat.coal(), d.coal + 2 * COAL.hook);
     }
     const boss = L.boss && bossHp > 0 && d.D > len - 420; if (boss) { len += d.v * dt; bossHp -= dt * P.fight; if (r() < .004) S.hp -= 12; }
     if (w.cold) { S.warm -= dt * COLD.coat[S.gear.coat - 1] * (crawl ? 2.4 : boss ? 2.6 : busy > 0 ? 2.2 : .4); if (S.warm < 40 - P.look * 3) { busy = Math.max(busy, 0) + 5; S.warm = 100; S.warmed = (S.warmed || 0) + 1; } if (S.warm < 0) { S.warm = 0; S.hp -= COLD.hurt * dt; } }
@@ -47,19 +47,19 @@ function shop() {
   for (const u of S.train) while (u.hp < maxHp(u) && S.mats.iron > 0) { S.mats.iron--; u.hp = Math.min(maxHp(u), u.hp + 25); }
 }
 for (const [name, P] of Object.entries(KINDS)) for (const hard of [false, true]) {
-  let fin = 0, T = 0, falls = 0, dry = 0, legs = 0, full = {}, mins = [], why = {}; const N = 60;
+  let coal = [], fin = 0, T = 0, falls = 0, dry = 0, legs = 0, full = {}, mins = [], why = {}; const N = 60;
   for (let g = 0; g < N; g++) {
     reset(hard); S.seed = 1000 + g; const r = rng(g + 1); let tries = 0;
     while (S.world < WORLDS.length && tries < 30 * WORLDS.length) {
       const c = choices(S.seed, S.world, S.leg); S.track = c[(r() * c.length) | 0]; checkpoint(); const o = leg(P, r); T += o.t; legs++; tries++; dry += o.dry || 0; mins.push(o.min);
       if (o.fail) { falls++; why[o.fail] = (why[o.fail] || 0) + 1; lose(); if (hard) S.coal = Math.max(S.coal, 12); continue; }
-      S.again = 0; S.leg++; if (S.leg >= WORLDS[S.world].legs) { S.leg = 0; S.world++; S.coal = Math.max(S.coal, 24); } shop();
+      coal.push(S.coal / stat.coal()); S.again = 0; S.leg++; if (S.leg >= WORLDS[S.world].legs) { S.leg = 0; S.world++; S.coal = Math.max(S.coal, COAL.haven); } shop();
       for (const k of WAGONS) if (has(k) && full[`${g}${k}`] === undefined) full[`${g}${k}`] = S.world * 6 + S.leg;
     }
     if (S.world >= WORLDS.length) fin++;
   }
   mins.sort((a, b) => a - b); const at = (k) => { const v = Object.entries(full).filter(([q]) => q.endsWith(k)).map(([, x]) => x); return v.length ? `${k} ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)} (${v.length})` : `${k} never`; };
-  console.log(`${name}${hard ? ' hard' : ''}: finished ${fin}/${N}, ${(T / N / 60).toFixed(0)} min, ${(falls / N).toFixed(1)} losses ${JSON.stringify(why)}, ${(dry / legs).toFixed(1)} s without coal per leg, closest Dusk ${mins[mins.length * .1 | 0]?.toFixed(0)}/${mins[mins.length >> 1]?.toFixed(0)} m; leg bought: ${WAGONS.slice(1).map(at).join(', ')}`);
+  console.log(`${name}${hard ? ' hard' : ''}: finished ${fin}/${N}, ${(T / N / 60).toFixed(0)} min, ${(falls / N).toFixed(1)} losses ${JSON.stringify(why)}, ${(dry / legs).toFixed(1)} s without coal per leg, tender after a station ${Math.round(coal.reduce((a, b) => a + b, 0) / coal.length * 100)} % full, closest Dusk ${mins[mins.length * .1 | 0]?.toFixed(0)}/${mins[mins.length >> 1]?.toFixed(0)} m; leg bought: ${WAGONS.slice(1).map(at).join(', ')}`);
   if (name !== 'careless' && !hard) { is(fin === N, `${name} players finish on Calm`); is(dry / legs < 6, 'the coal lasts'); }
   if (name === 'average' && !hard) { is(['storage', 'workshop', 'cannon', 'lookout', 'crane'].every((k) => Object.keys(full).filter((q) => q.endsWith(k)).length > N * .8), 'the most important wagons can be bought in time'); is(falls / N < 5, 'an average player does not lose all the time'); }
   if (name === 'careless' && !hard) { is(falls / N > .4, 'careless players do lose'); is(fin > N * .9, 'but on Calm even they get there'); }
