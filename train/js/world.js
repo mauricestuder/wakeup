@@ -1,5 +1,6 @@
 // The land that streams past. Everything lies on a line s (metres along the track); the group moves by -D, the train stays where it is.
 import * as THREE from 'three';
+import { look, pixel } from './look.js';
 import { parts, model, merge, has } from './assets.js';
 import { rng, noise3, clamp, lerp, smooth } from './noise.js';
 import { hash, LOOT } from './route.js';
@@ -27,7 +28,7 @@ export const SKY = [   // time of day: top, horizon, sun, strength, sky light, g
 
 function board(text, w, h, x, y, z) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#3a2a20'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = 78; do g.font = `700 ${k}px Georgia, serif`; while (g.measureText(text).width > 470 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2 + 4);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); m.position.set(x, y, z); m.userData.text = true; return m;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text')); m.position.set(x, y, z); m.userData.text = true; return m;
 }
 class Field {   // instances of one model
   constructor(parent, name, max, shadow) { this.max = max; this.n = 0; this.m = parts(name).map(([g, m, n]) => { const q = new THREE.InstancedMesh(g, m, max); q.count = 0; q.frustumCulled = false; q.castShadow = shadow && n !== 'glow'; q.receiveShadow = n === 'solid'; parent.add(q); return q; }); }
@@ -48,7 +49,7 @@ export class World {
         c = mix(c, vec3(.03, .015, .05), clamp(smoothstep(.25, -1., d.x) * uDusk, 0., .92)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` }));
     this.sky.frustumCulled = false; this.sky.renderOrder = -10; scene.add(this.sky); this.far = new THREE.Group(); scene.add(this.far);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = quality > 0; const c = this.sun.shadow; c.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(c.camera, { left: -34, right: 34, top: 24, bottom: -18, near: 1, far: 130 }); c.normalBias = .05; c.bias = -.0006; this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.hemi);
-    this.gm = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.gm = pixel(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); if (look.pixel) { const m = this.sky.material; m.fragmentShader = m.fragmentShader.replace('smoothstep(.56, .8, f)', 'smoothstep(.58, .61, f)').replace('* .72);', '* .85);').replace('y * 2.6', 'y * 4.2').replace('.5 - uN * .5', '.8 - uN * .8'); pixel(m, 'sky'); }
   }
   // a new leg: which world, what time of day, where bridges and tunnels are
   start(leg, trainLen) {
@@ -97,14 +98,14 @@ export class World {
     for (const [p, q] of this.holes) { if (p > D + 190 || q < D - 130) continue; for (let s = p; s < q; s += 10) put('tunnel', s + 5, 0, 0); put('portal', p, 0, 0); put('portal', q, 0, 0, Math.PI); }
     if (this.flat) for (let s = this.flat[0] + 6; s < this.flat[1]; s += 19) put('lamp', s, -.3, -4.6);
     for (const k in F) F[k].done(); this.mills ||= []; this.mills.forEach((m) => m.removeFromParent()); this.mills = sails.map((p) => { const m = model(this.id + '_sails'); m.scale.setScalar(p[5]); m.position.set(p[1] - Math.sin(p[4]) * -2.3 * p[5], p[2] - .7 * p[5] + 6.9 * p[5], p[3] + Math.cos(p[4]) * 2.3 * p[5]); m.rotation.y = p[4]; m.rotation.order = 'YXZ'; this.g.add(m); return m; });
-    this.water ||= (() => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 260), new THREE.MeshStandardMaterial({ roughness: .12, metalness: .1 })); w.rotation.x = -Math.PI / 2; this.g.add(w); return w; })(); const pit = this.pits.find(([p, q]) => q > D - 130 && p < D + 190); this.water.visible = !!pit; if (pit) { this.water.scale.x = pit[1] - pit[0] + 10; this.water.position.set((pit[0] + pit[1]) / 2, -13.4, -40); this.water.material.color.set(this.L.water); }
+    this.water ||= (() => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 260), look.pixel ? pixel(new THREE.MeshLambertMaterial(), 'water') : new THREE.MeshStandardMaterial({ roughness: .12, metalness: .1 })); w.rotation.x = -Math.PI / 2; this.g.add(w); return w; })(); const pit = this.pits.find(([p, q]) => q > D - 130 && p < D + 190); this.water.visible = !!pit; if (pit) { this.water.scale.x = pit[1] - pit[0] + 10; this.water.position.set((pit[0] + pit[1]) / 2, -13.4, -40); this.water.material.color.set(this.L.water); }
   }
   // far hills that hardly move
   ridges() {
     for (const m of [...this.far.children]) { m.geometry.dispose(); m.removeFromParent(); }
     const cy = this.id === 'canyon'; [[-150, .16, 20], [-205, .08, 32]].forEach(([z, k, H], j) => {
       const P = [], I = [], per = 640, n = 160; for (let i = 0; i <= n * 2; i++) { const x = i / n * per, a = (x % per) / per * 6.283, w = noise3(Math.cos(a) * 3 + j * 9, Math.sin(a) * 3, j + this.r0) + .5, w2 = noise3(Math.cos(a) * 11, Math.sin(a) * 11, j + 7); let y = cy ? H * (smooth(.42, .5, w) * .8 + smooth(.62, .66, w) * .5 + .15 + w2 * .08) : H * (w * 1.1 + w2 * .3); P.push(x - per, y, 0, x - per, -30, 0); if (i) { const q = i * 2; I.push(q - 2, q - 1, q, q, q - 1, q + 1); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const c = C(this.L.far[j]).lerp(this.scene.fog.color, .35 + j * .25); if (this.S.night) c.multiplyScalar(.5); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, fog: false })); m.position.z = z; m.userData = { k, per }; m.frustumCulled = false; this.far.add(m);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const c = C(this.L.far[j]).lerp(this.scene.fog.color, (.35 + j * .25) * (look.pixel ? .3 : 1)); if (this.S.night) c.multiplyScalar(.5); const m = new THREE.Mesh(g, pixel(new THREE.MeshBasicMaterial({ color: c, fog: false }), 'far')); m.position.z = z; m.userData = { k, per }; m.frustumCulled = false; this.far.add(m);
     });
   }
   // the station at s (or the Haven)

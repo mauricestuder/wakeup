@@ -292,6 +292,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit and shoot, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
+- **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. The smooth look is
+  still there: Pause, Look, or `?look=smooth`. Font: Jersey 15 (`fonts/`, Open Font License).
 - Progress is saved in the browser (`lasttrain_v1`). `?q=0`, `1` or `2` sets the graphics quality.
 
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.

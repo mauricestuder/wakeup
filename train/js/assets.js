@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mat } from './mats.js';
+import { look, pixel } from './look.js';
 
 const src = {}, base = (m) => m.name.replace(/[._]?\d+$/, '');
 const L = new GLTFLoader(), loaded = {};
@@ -47,7 +48,7 @@ export function rig(name) {
     walk(s, -1); return { bones, geo: join(rows, true) };
   })();
   const bs = R.bones.map((q) => { const x = new THREE.Bone(); x.name = q.n; x.position.copy(q.p); return x; }), root = new THREE.Group(), b = {}; R.bones.forEach((q, i) => { (q.parent < 0 ? root : bs[q.parent]).add(bs[i]); b[q.n] = bs[i]; });
-  const m = mat('solid').clone(); m.onBeforeCompile = mat('solid').onBeforeCompile; m.name = 'solid'; if (m.emissive) m.emissive.set('#000');
+  const m = look.pixel ? pixel(new THREE.MeshLambertMaterial({ vertexColors: true }), 'actor') : mat('solid').clone(); if (!look.pixel) m.onBeforeCompile = mat('solid').onBeforeCompile; m.name = 'solid'; if (m.emissive) m.emissive.set('#000');
   const mesh = new THREE.SkinnedMesh(R.geo, m); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bs)); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
   const rest = R.bones.map((q) => q.p); return { o: root, b, mesh, m, ph: Math.random() * 6, rest, bs };
 }

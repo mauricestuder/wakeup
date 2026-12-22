@@ -1,5 +1,6 @@
 // Raiders, their handcars and horses, bombs and bolts.
 import * as THREE from 'three';
+import { pixel } from './look.js';
 import { rig, dropRig, made } from './assets.js';
 import { pose, gallop } from './pose.js';
 import { FOES, UNITS, GEAR } from './data.js';
@@ -75,7 +76,7 @@ export class Life {
     else if (t.boss) this.boss?.hurt(n * (big ? this.boss.K.cannon : .5)); else if (t.block && G.block) { G.breakBlock(true); } if (big) { G.fx.boom(t.x, t.y, t.z); sfx.boom(); }
   }
   // ---- bombs: they land on the train and lie there until the fuse is burnt. Hit them back!
-  bomb(x, y, z, to, owner, kind = 'bomb', fuse = 3.2) { const o = made(kind), T = this.G.train, r = T.roof(to), ring = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(to, (r ?? FLOOR) + .08, .1); this.G.scene.add(o, ring); const b = { o, ring, x, y, z, a: [x, y, z], to: [to, (r ?? FLOOR) + .3, .15], owner, kind, st: 'fly', t: 0, fuse }; this.bombs.push(b); return b; }
+  bomb(x, y, z, to, owner, kind = 'bomb', fuse = 3.2) { const o = made(kind), T = this.G.train, r = T.roof(to), ring = new THREE.Mesh(this.ringG, pixel(new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }), 'ring')); ring.rotation.x = -Math.PI / 2; ring.position.set(to, (r ?? FLOOR) + .08, .1); this.G.scene.add(o, ring); const b = { o, ring, x, y, z, a: [x, y, z], to: [to, (r ?? FLOOR) + .3, .15], owner, kind, st: 'fly', t: 0, fuse }; this.bombs.push(b); return b; }
   back(b) { b.st = 'back'; b.t = 0; b.a = [b.x, b.y, b.z]; b.ring.visible = false; sfx.clang(); this.G.fx.sparks(b.x, b.y, .6, 10); }
   explode(b) {
     const G = this.G, P = G.player; G.fx.boom(b.x, b.y, b.z); sfx.boom(); G.shake = Math.max(G.shake, .8); b.gone = true; const i = G.train.unitAt(b.x); G.train.hurt(i, b.kind === 'bomb' ? 15 : 11); if (Math.random() < .3 && S.train[i].fire <= 0 && S.train[i].hp > 0) { S.train[i].fire = 1; G.alarm('fire', i); }

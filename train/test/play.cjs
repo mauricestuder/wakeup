@@ -67,6 +67,9 @@ let bad = 0; const is = (ok, t, x = '') => { console.log(ok ? '  ok  ' : ' FAIL 
     // saving in the middle of a leg
     await ev(() => { leg(0, 2, ['engine', 'tender', 'sleeper', 'storage'], false); T.S.D = 700; T.S.done = { 0: 1, 1: 1 }; T.S.mats.iron = 17; run(6); T.G.keep(); }); const D = await ev(() => T.S.D); await open(); await p.locator('#btns [data-go]').click(); r = await ev(() => [T.S.D, T.S.mats.iron, T.S.train.length, T.G.state]); is(Math.abs(r[0] - D) < 90 && r[1] === 17 && r[2] === 4 && r[3] === 'play', 'a reload goes on where you were', [D, r]);
     await ev(() => { T.inp.pressed.add('pause'); T.step(.03); }); is(await p.locator('#menu [data-a=go]').isVisible(), 'pause'); await p.locator('#menu [data-a=go]').click(); is(await ev(() => T.G.state) === 'play', 'and go on');
+    // the two looks
+    for (const [now, next] of [['pixel', 'smooth'], ['smooth', 'pixel']]) { is(await ev(() => document.documentElement.classList.contains('pixel')) === (now === 'pixel'), 'look: ' + now); await ev(() => { T.inp.pressed.add('pause'); T.step(.03); T.render(); }); await Promise.all([p.waitForEvent('load'), p.locator('#menu [data-a=look]').click()]); await p.waitForFunction('window.ready', null, { timeout: 40000 }); await p.locator('#btns [data-go]').click(); is(await ev(() => [T.S.mats.iron, T.G.state].join()) === '17,play', `change to ${next} and go on`); }
+    await open();
     // cost of a picture
     r = await ev(() => { let m = [0, 0]; for (const w of [0, 1]) for (const l of [1, 2, 5]) { leg(w, l, ['engine', 'tender', 'sleeper', 'storage', 'workshop', 'cannon', 'lookout']); for (const s of [200, T.G.leg.len + 20]) { T.S.D = s; for (const x of [-4, -30, -60]) { P().place(x); T.S.fire = 60; run(.2); T.render(); m = [Math.max(m[0], T.R.info.render.calls), Math.max(m[1], T.R.info.render.triangles)]; } } } return m; }); is(r[0] < 170 && r[1] < 300000, 'the picture stays inside the budget', r);
   }
