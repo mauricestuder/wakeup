@@ -218,6 +218,28 @@ Blender's Python module `bpy`) export `heist/models/*.glb`. Game code: `js/level
 `js/world.js` (walls, collision, pathfinding), `js/player.js`, `js/guards.js`, `js/security.js`,
 `js/assets.js` (toon shading and outlines), `js/audio.js` (sounds made in code), `js/main.js`.
 
+## Crush Depth
+
+A deep-sea survival game in `deep/` (Three.js, no build step), seen from the side with real 3D models, for computer and phone.
+Play it at https://mauricestuder.github.io/wakeup/deep/
+
+- You have a small yellow submarine and one tiny base on the reef. Something huge lives at the bottom of the
+  trench: photograph the giant anglerfish and come back alive.
+- **Loop:** collect materials, scan and photograph creatures, dock before oxygen, battery or hull run out, build your base
+  and better equipment, go deeper. Scans unlock technology (the moon jelly gives you the electric shock).
+- Four zones, deeper is scarier: Sunlit Reef, Twilight Slope, Midnight Hollow, The Trench. 14 creatures.
+  The giant squid is attracted by your light, the anglerfish by noise (boost, sonar, crashes).
+- **Controls:** WASD drive, mouse aims the light, Shift boost, F light, Q sonar, E grab / dock, R scan, P photo, X shock,
+  H repair kit, B book, N map, Esc pause, M sound. On a phone: left thumb steers, buttons on the right.
+- If you die you wake up at your last base. What you carried floats where you went down.
+- Progress is saved in the browser (`crushdepth_v1`). `?q=0`, `1` or `2` sets the graphics quality.
+
+All 3D models were built in Blender from code: `deep/blender/*.py` (run `deep/blender/build_all.sh`) export `deep/models/*.glb`.
+Colours and baked shading are stored per vertex; the alpha channel says how far a vertex bends in the water, and the material name
+picks the shader settings in `js/water.js`. Other game code: `js/map.js` (shape of the sea as a density function), `js/world.js` (rock mesh
+and plants around the camera), `js/data.js` (recipes, equipment, creatures, deposits), `js/sub.js`, `js/creatures.js`, `js/base.js`,
+`js/hud.js`, `js/input.js`, `js/audio.js` (all sound made in code), `js/state.js` (saving), `js/main.js`.
+
 ## Seven-Nil (bonus game)
 
 `seven/` is a separate World Cup draft game in the style of 7a0. Spin a nation
