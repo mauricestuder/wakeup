@@ -22,7 +22,7 @@ export class Crew {
   has(k) { return this.m.some((c) => c.k === k); }
   // the person at the station jumps aboard
   join() {
-    const g = this.guest, G = this.G, x = g.s - S.D, c = this.add(g.k, x); S.crew.push(g.k); c.st = 'jump'; c.from = [x, -.28, 3.7]; c.to = G.train.gate(x + 1).x; dropRig(g.r); this.guest = null; $('#arrow').hidden = true; sfx.chest(); G.say(`${CREW[g.k].name}: “${CREW[g.k].hi}”`, 6);
+    const g = this.guest, G = this.G, x = g.s - S.D, c = this.add(g.k, x); S.crew.push(g.k); c.st = 'jump'; c.from = [x, -.28, 3.7]; c.to = G.train.gate(x + 1).x; dropRig(g.r); this.guest = null; $('#arrow').hidden = true; sfx.chest(); G.say(`${CREW[g.k].name}: “${CREW[g.k].hi}”`, 6, g.k);
   }
   step(dt) {
     const G = this.G; for (const c of this.m) this.one(c, dt); const g = this.guest; if (!g) return;
