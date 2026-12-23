@@ -1,0 +1,12 @@
+// node fight/test/moves.cjs : every blow of every fighter at the moment it hits. Is the hand or foot where the rules say (js/data.js ACT)? Do the feet stand on the ground?
+const { chromium } = require('playwright'), { serve } = require('./shot.cjs');
+(async () => {
+  const [s, url] = await serve(), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.goto(url + 'test/pose.html?a=jab&t=0'); await p.waitForFunction(() => document.title === 'ok');
+  const out = await p.evaluate(async () => {
+    const [{ WHO, MOVES, ACT }, { act }, { sample, pose }, { Rig }, { GLTFLoader }] = await Promise.all(['../js/data.js', '../js/moves.js', '../js/pose.js', '../js/rig.js', '../vendor/loaders/GLTFLoader.js'].map((f) => import(f))), R = [], P = pose({});
+    const JOINT = { handL: 'handL', handR: 'handR', footL: 'footL', footR: 'footR', foreR: 'foreR', armL: 'armL', shinR: 'shinR', head: 'head' };
+    for (const w in WHO) { const rig = new Rig(await new GLTFLoader().loadAsync('../models/' + w + '.glb')), k = rig.k, seen = new Set(); for (const m of Object.values(MOVES[w])) for (const b of m.seq) { if (b.counter || b.grab || seen.has(b.act)) continue; seen.add(b.act); const A = ACT[b.act]; let best = -9, yy = 0; for (const t of [0, .33, .66, 1]) { sample(P, act(WHO[w].stance, b.act), t); rig.apply(P); rig.o.updateMatrixWorld(true); const f = rig.o.worldToLocal(rig.b[JOINT[A.limb]].getWorldPosition(rig.p.hips.clone())); if (f.z > best) { best = f.z; yy = f.y; } }
+      const far = A.reach * k, gap = far - best, lo = A.y[0] * k, hi = A.y[1] * k, bad = []; if (gap > .48) bad.push('too short by ' + (gap - .4).toFixed(2)); if (gap < -.12) bad.push('reaches too far'); if (yy < lo - .2 || yy > hi + .25) bad.push(`height ${yy.toFixed(2)} not in ${lo.toFixed(2)}-${hi.toFixed(2)}`); if (!m.air) { /* on the ball of the foot the ankle is higher */ const g = Math.min(rig.p.footL.y - rig.at.footL.y, rig.p.footR.y - rig.at.footR.y); if (g > .14 && !b.hop) bad.push('floats ' + g.toFixed(2)); if (g < -.06) bad.push('in the ground ' + g.toFixed(2)); } R.push([w, b.act, best.toFixed(2), far.toFixed(2), yy.toFixed(2), bad.join(', ')]); } }
+    return R; });
+  const bad = out.filter((r) => r[5]); console.log(out.length, 'blows,', bad.length, 'wrong'); for (const r of bad) console.log(...r); await b.close(); s.close(); process.exit(bad.length ? 1 : 0);
+})();

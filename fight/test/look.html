@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#445}</style><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// ?m=nico,yara  shows people next to each other. &a=turn in degrees &y=height &d=distance &v=metres high in the picture
+import * as THREE from 'three'; import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), M = q.get('m').split(','), v = +(q.get('v') || 2.1), y = +(q.get('y') || .98), gap = +(q.get('gap') || 1.15), a = +(q.get('a') || 0) / 57.3, dir = q.get('dir') || '../models/';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#5a6470'); const h = v / 2, w = h * innerWidth / innerHeight, c = new THREE.PerspectiveCamera(20, w / h, .1, 100); c.position.set(0, y, v / 2 / Math.tan(.1745)); c.lookAt(0, y, 0);
+s.add(new THREE.HemisphereLight('#cfe0ff', '#54483c', 1.6)); const k = new THREE.DirectionalLight('#fff0dc', 3); k.position.set(-2, 4, 4); s.add(k); const b = new THREE.DirectionalLight('#7fb0ff', 2.5); b.position.set(3, 3, -4); s.add(b);
+await Promise.all(M.map(async (n, i) => { const g = await new GLTFLoader().loadAsync(dir + n + '.glb'); g.scene.position.x = (i - (M.length - 1) / 2) * gap; g.scene.rotation.y = a; s.add(g.scene); g.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); }));
+r.render(s, c); document.title = 'ok';
+</script>
