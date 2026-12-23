@@ -1,13 +1,13 @@
 // The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
-import { COAL, WORLDS, TRACKS, NAMES, ODDS } from './data.js';
+import { COAL, DRIVE, WORLDS, TRACKS, NAMES, ODDS } from './data.js';
 import { rng, clamp } from './noise.js';
 import { waiting } from './decay.js';
 
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const LOOT = 76;                              // length of a station
 
-// the hall of a station begins at s - 6 and is HALL long. The middle of the train stops in its middle. len: how long the train is
-export const HALL = 90, standAt = (s, len) => s + 38 + len / 2 - 5.5;
+// the hall of a station begins at s - 6 and is HALL long. The train rolls through it from s + ROLL to s + MARK: there it goes fast again. NOSE: where the front of the engine is
+export const HALL = 90, MARK = 80, ROLL = MARK - DRIVE.crawl * DRIVE.wait, NOSE = 8;
 
 export function stationName(seed, world, leg) { const w = WORLDS[world], L = NAMES[w.id]; return leg >= w.legs ? w.haven : L[(hash(seed, world) + leg * 3) % L.length]; }
 

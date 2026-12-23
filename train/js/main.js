@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, wear, give, checkpoint, lose, unit, practice } from './state.js';
 import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW, LANES } from './data.js';
-import { drive, shovel, front } from './sim.js';
-import { makeLeg, open, LOOT, standAt, stationName } from './route.js';
+import { drive, shovel, logs, slowing, front } from './sim.js';
+import { makeLeg, open, LOOT, MARK, ROLL, stationName } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
 import { time, wind } from './mats.js';
 import { look, STYLES, PixelView } from './look.js';
@@ -48,8 +48,8 @@ function render() { R.info.reset(); view.render(G.world, dist, !zoom); }
 // ---------- a leg
 function begin(at = {}) {
   const w = S.world >= WORLDS.length ? S.sw : S.world, side = S.world >= WORLDS.length; const L = G.leg = at.leg || (side ? makeLeg(S.seed, w, 3, S.track, S.sides + 2) : makeLeg(S.seed, w, S.leg, S.track)); if (side) { L.side = true; L.zeds = Math.max(L.zeds, 4); } if (S.tut !== null && !side && !S.push && S.D < 5) S.push = 640 - L.len; L.len += S.push; L.practice = !!at.leg;      // the ride with the tutorial is short
-  G.sEnd = L.len; G.push = 0; G.hold = null; G.cap = undefined; G.held = false;
-  G.train.build(); hud.build(); G.world.tall = G.train.tall; G.world.start(L, G.train.len, at.leg ? null : { s: -standAt(0, G.train.len), name: side || S.leg || !w ? stationName(S.seed, w, side ? 3 : S.leg) : WORLDS[w - 1].haven }); G.folk.start(L, at.leg ? null : G.world.from); G.stand = 0; G.crawl = false; G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); G.storm.clear(); G.odd.clear(); clearProps(); L.events.forEach((e, i) => { if (e.t !== 'boss' && e.s < S.D - 60) S.done[i] = 1; }); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
+  G.sEnd = L.len; G.push = 0; G.hold = null; G.cap = undefined; G.held = false; G.coldT = 0; G.now = 0;
+  G.train.build(); hud.build(); G.world.tall = G.train.tall; G.world.start(L, G.train.len, at.leg ? null : { s: -MARK, name: side || S.leg || !w ? stationName(S.seed, w, side ? 3 : S.leg) : WORLDS[w - 1].haven }); G.folk.start(L, at.leg ? null : G.world.from); G.stand = 0; G.crawl = false; G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); G.storm.clear(); G.odd.clear(); clearProps(); L.events.forEach((e, i) => { if (e.t !== 'boss' && e.s < S.D - 60) S.done[i] = 1; }); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
   const P = G.player; P.place(-3.8); cx = P.x; lootG = new THREE.Group(); G.world.g.add(lootG);
   for (const o of L.loot) if (!S.got[o.id]) { const m = made(o.k); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid', 'flat'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
   L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = made(G.world.L.block || 'barricade'); m.position.set(e.s, 0, 0); if (L.world === 3) m.rotation.y = -.75; G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') G.addHooks(e.s, e.n); });
@@ -77,7 +77,7 @@ function endLeg() {
   if (L.side) S.sides++; else if (L.haven) { S.world++; S.leg = 0; S.hp = stat.health(); S.coal = Math.max(S.coal, COAL.haven); S.gap = DRIVE.gapStart; for (const u of S.train) u.hp = Math.max(u.hp, maxHp(u) * .7); } else { letter = LETTERS[WORLDS[L.world].id]?.[S.leg]; S.leg++; }
   G.hold = S.D; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; checkpoint(); save(); fade(() => { if (letter || job) { G.state = 'menu'; hud.text(job ? job.ok ? 'Mission done!' : 'Mission failed' : 'Found at the station', [...(job ? [hud.paid(job)] : []), ...(letter ? [letter] : [])], 'Go on', () => stopMenu()); } else stopMenu(); }, 700);
 }
-G.depart = (track, w) => { S.track = track; S.sw = w; S.task = S.world >= WORLDS.length ? offer(S.seed, w, 3, track, S.sides + 2) : offer(S.seed, S.world, S.leg, track); S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 0; S.fire = Math.max(S.fire, 60); S.warm = 100; S.charge = 1; S.ripe = 1; G.cannonT = 0; checkpoint(); save(); fade(() => begin()); };
+G.depart = (track, w) => { S.track = track; S.sw = w; S.task = S.world >= WORLDS.length ? offer(S.seed, w, 3, track, S.sides + 2) : offer(S.seed, S.world, S.leg, track); S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = S.leg === 0 && S.world < WORLDS.length ? 0 : 8; S.fire = Math.max(S.fire, 60); S.warm = 100; S.charge = 1; S.ripe = 1; G.cannonT = 0; checkpoint(); save(); fade(() => begin()); };
 G.hang = () => { const y = G.train.sack; for (const p of props) if (p.hook && !p.got) { p.o.position.y = y; p.post.scale.y = (y + .1) / 5.85; } };      // the sacks hang as high as your highest roof needs
 G.rebuilt = () => { G.train.build(); G.hang(); G.spots.hang(); hud.build(); G.jobs.start(); G.job.start(); };
 // a wagon was put on another one or taken down: you wait in the cab meanwhile
@@ -89,14 +89,14 @@ G.sold = (i) => {
   if (P.on !== 'ground') { P.x = up(P.x); P.i = T.gate(P.x).i; } for (const c of G.crew.m) { c.x = up(c.x); c.fix = undefined; if (c.to) c.to = up(c.to); }
   for (const f of L.foes) if (!f.car && f.st !== 'dead') { f.x = up(f.x); if (f.to) f.to[0] = up(f.to[0]); L.target(f); } for (const c of L.cars) { c.to = up(c.to); c.i = Math.min(c.i, T.m - 1); } for (const q of L.bombs) { q.x = up(q.x); q.to[0] = up(q.to[0]); q.ring.position.x = q.to[0]; }
 };
-G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = S.D < 5 ? 0 : Math.max(3, G.v); save(); };
+G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = S.D < 5 ? S.v : Math.max(3, G.v); save(); };
 
 // ---------- things other files call
 G.test = TEST; G.say = (t, s, face) => hud.say(t, s, face);
 const tip = (k, t = TIPS[k], s = 5) => { if (S.seen[k]) return false; S.seen[k] = 1; hud.say(t, s); return true; };
 const warn = (k, t, s = 4) => { if ((G.warned[k] || -99) > G.t - 14) return; G.warned[k] = G.t; hud.say(t, s); sfx.warn(); };
 G.canLeave = () => G.v < DRIVE.crawl + 1.6 && S.D > G.sEnd - 40 && !G.leaving;
-G.goNow = () => { G.stand = .01; };
+G.goNow = () => { G.now = 1; };
 G.screen = (x, y, z = 1) => { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; };
 G.got = (o, x, y) => { const t = Object.entries(o).map(([k, n]) => `+${n} ${k === 'coal' ? 'Coal' : MATS[k]}`); if (t.length) hud.pop(...G.screen(x, y), t.join('<br>')); };
 G.alarm = (what, i) => { if (what === 'snowed') warn('snowed', TIPS.snowed, 3); if (what === 'fire') warn('fire' + i, `The ${UNITS[S.train[i].k].name.toLowerCase()} ${TIPS.fire}`); };
@@ -112,8 +112,8 @@ G.setQuality = (q) => { store('lasttrain_q', q); G.quality = q; G.world.setQuali
 const amount = () => { const q = G.quality; G.fx.most(q ? 520 : 260); G.snow.most(q ? 620 : 330); G.dusk.most(q ? 90 : 55); };
 
 function fail(why) {
-  if (G.state !== 'play') return; G.state = 'over'; sfx.lose(); letGo(); if (G.tut) { const i = Math.min(S.tut, 7); G.tut.end(); G.tut = null; S.tut = i; } const D = S.D, r = lose(), T = { dusk: 'The Dusk has caught you', health: 'You passed out', cold: 'You froze', missed: 'The train left without you' }[why]; if (r.how !== 'wagon') G.hold = D;
-  const t = r.how === 'station' ? ['You wake up at the last station. What you collected since then is gone. Your wagons and your gear are still there.'] : r.how === 'wagon' ? [`You make it back to the cab. But the ${UNITS[r.unit.k].name.toLowerCase()} at the end of the train is gone.`] : ['There is nothing left behind the engine. You roll back to the last Haven, and people there give you an old wagon.']; save();
+  if (G.state !== 'play') return; G.state = 'over'; sfx.lose(); letGo(); if (G.tut) { const i = Math.min(S.tut, 7); G.tut.end(); G.tut = null; S.tut = i; } const D = S.D, r = lose(why === 'fire'), T = { dusk: 'The Dusk has caught you', health: 'You passed out', cold: 'You froze', missed: 'The train left without you', fire: 'The fire is out' }[why]; if (r.how !== 'wagon') G.hold = D;
+  const t = r.how === 'station' ? ['You wake up at the last station. What you collected since then is gone. Your wagons and your gear are still there.'] : r.how === 'wagon' ? [`You make it back to the cab. But the ${UNITS[r.unit.k].name.toLowerCase()} at the end of the train is gone.`] : why === 'fire' ? ['Nobody can light it again out here. People pull your train back to the last Haven. Your wagons are still there, but what you collected on this leg is gone.'] : ['There is nothing left behind the engine. You roll back to the last Haven, and people there give you an old wagon.']; save();
   const go = () => { G.state = 'menu'; hud.text(T, t, 'Get up', () => { if (r.how === 'wagon') { G.life.foes.concat().forEach((f) => { f.gone = true; f.car = null; f.r.o.visible = false; dropRig(f.r); }); G.life.foes = []; for (const c of G.life.cars) { c.o.removeFromParent(); if (c.h) dropRig(c.h); } G.life.cars = []; G.life.bombs.forEach((b) => (b.gone = true)); S.D = D; G.rebuilt(); G.player.place(-3.8); G.state = 'play'; if (why === 'missed') G.leaving = true; save(); } else { if (r.how === 'haven') S.at = 'leg'; begin(); } }, why === 'dusk' ? 'lost' : r.how === 'haven' ? 'haven' : ''); }; if (TEST) go(); else { $('#fade').classList.add('red'); setTimeout(() => { $('#fade').classList.remove('red'); go(); }, 1300); }
 }
 
@@ -133,7 +133,7 @@ function interact(dt) {
     else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 5.6, P.y + .5, .5, { vy: 2 }); } };
     else if ((n = G.vines.near()));
     else if (low) {
-      if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: G.held ? 'Shovel to go faster' : S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; G.cap = undefined; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Jump for the sacks over the track', word: 'Empty', tap: () => { G.cap = undefined; sfx.no(); } }; } }
+      if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.fire <= 0) n = { label: 'The fire is out', word: 'Out', tap: () => sfx.no() }; else if (S.coal >= 1) n = { label: G.held ? 'Shovel to go faster' : S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; G.cap = undefined; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else if (S.mats.wood >= DRIVE.log[0]) n = { label: `No coal! Burn ${DRIVE.log[0]} wood`, word: 'Burn', hold: .62, act: 'shovel', done: () => { const d = { fire: S.fire }; logs(d, S.mats); S.fire = d.fire; G.cap = undefined; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 9, { vx: -3 }); for (let q = 0; q < 4; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Jump for the sacks over the track', word: 'Empty', tap: () => { G.cap = undefined; sfx.no(); } }; } }
       if (!n && !wear(u)) n = G.spots.near(i, u, P.x - c);
       if (!n && !wear(u) && Math.abs(P.x - c) < 1.7) { if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
       if ((!n || n.soft) && wear(u)) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
@@ -176,19 +176,19 @@ function burning(e, i, d, dt) {
 function station(dt) {
   const L = G.leg, D = S.D, P = G.player, T = G.train, s = G.sEnd, first = !G.warned.st; G.crawl = false; G.stopIn = undefined; if (G.life.boss) return;
   if (L.zeds && !G.warned.zeds && D > s - 70) { G.warned.zeds = 1; G.life.lurk(L.zeds, s); tip('zeds', TIPS.zeds, 6); }
-  // it brakes into the station, stands there for a while and leaves again. In a Haven it stands until you pull the whistle
-  const at = L.haven ? s + 62 : standAt(s, T.len); if (D < at - 8 - G.v * G.v / (2 * DRIVE.halt)) return;
-  if (!G.leaving) { G.crawl = true; G.stopIn = Math.max(0, at - D); }
+  // it rolls through the station up to the end mark and then goes fast again. In a Haven it stands until you pull the whistle
+  const at = L.haven ? s + 62 : s + MARK; if (D < (L.haven ? at - 8 - G.v * G.v / (2 * DRIVE.halt) : s + ROLL - slowing(G.v))) return;
+  if (!G.leaving) { G.crawl = true; if (L.haven) G.stopIn = Math.max(0, at - D); }
   if (first) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 7) || hud.say(G.crew.guest ? TIPS.guest : L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); }
   if (L.haven) { if (!G.halt && G.v < .1 && G.stopIn < .5) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } return; }
-  if (!G.leaving && !G.stand && G.v < .1 && G.stopIn < .5) { G.stand = DRIVE.wait; sfx.douse(); for (let i = 0; i < 16; i++) G.fx.steam(3 + Math.random() * 2, .8, 1.4, { vz: 2, vy: 1, s: .5, l: 1 }); }
-  if (G.stand) {
-    const old = G.stand; G.stand -= dt; if (old > 7 && G.stand <= 7) { sfx.whistle(1); hud.say(P.on === 'ground' ? 'All aboard! The train leaves soon.' : 'All aboard!', 4); }
-    if (G.stand <= 0) { G.stand = 0; G.leaving = G.t; G.crawl = false; G.stopIn = undefined; sfx.whistle(1); sfx.bell(); if (P.on === 'ground') { hud.say('The train is leaving! Get on!', 4); sfx.warn(); } }
+  if (!G.leaving) {
+    const old = G.stand || 99; G.stand = D < s + ROLL - 3 ? 0 : Math.max(.01, (at - D) / DRIVE.crawl); if (old === 99 && G.stand) { sfx.douse(); for (let i = 0; i < 16; i++) G.fx.steam(3 + Math.random() * 2, .8, 1.4, { vz: 2, vy: 1, s: .5, l: 1 }); }
+    if (old > 7 && old < 99 && G.stand <= 7) { sfx.whistle(1); hud.say(P.on === 'ground' ? 'All aboard! At the end mark the train goes fast again.' : 'All aboard!', 4); }
+    if (D >= at || G.now) { G.now = 0; G.stand = 0; G.leaving = G.t; G.crawl = false; G.stopIn = undefined; sfx.whistle(1); sfx.bell(); if (P.on === 'ground') { hud.say('Full steam! Get on!', 4); sfx.warn(); } }
   }
-  G.world.signal(at + 8.5, !!G.leaving);
+  G.world.signal(!!G.leaving);
   if (P.on === 'ground' && P.x < T.tail - 34) { fail('missed'); return; }
-  if (G.leaving && P.on !== 'ground' && (P.on !== 'climb' || G.t - G.leaving > 5) && G.t - G.leaving > 1.6 && G.v > 1) endLeg();
+  if (G.leaving && P.on !== 'ground' && (P.on !== 'climb' || G.t - G.leaving > 5) && G.t - G.leaving > 2.6 && G.v > 1 && S.fire > 0) endLeg();
 }
 // the Dusk eats whoever stands in it, on the train and beside it
 const duskAt = () => Math.min(front(S.gap, G.train.tail), G.leg?.haven ? G.sEnd - 34 - (G.hold ?? S.D) : 99);
@@ -214,10 +214,13 @@ let saveT = 0, autoT = 0;
 function play(dt) {
   const P = G.player; S.stats.time += dt; if (hit('pause')) { G.state = 'menu'; hud.pause(); return; } if (hit('train')) { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); return; } if (hit('mute')) hud.say(toggleMute() ? 'Sound off' : 'Sound on', 1.5);
   const e = has('engine'), d = { fire: S.fire, coal: S.coal, v: G.v, gap: S.gap, D: S.D, cap: G.cap }; if (G.vent && !inp.brake && G.held) tip('held'); G.vent = inp.brake; if (G.jobs.boost > 0 && !inp.brake) d.cap = undefined;
-  drive(d, { n: S.train.length, engine: e.lv, boiler: S.boiler, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, stop: G.stopIn, halt: G.halt, out: S.D < 70, slow: S.D < 40, boost: G.jobs.boost > 0, dusk: stat.dusk(), surge: G.storm.on, slack: G.life.boss ? .75 : DRIVE.slack[+S.hard], engineHp: e.hp / maxHp(e), vines: G.vines.sum }, dt); Object.assign(S, { fire: G.halt || G.stand ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v; G.cap = d.cap; G.held = G.cap !== undefined && S.fire > 12;
-  if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
+  drive(d, { n: S.train.length, engine: e.lv, boiler: S.boiler, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, stop: G.stopIn, roll: G.crawl && !G.leg.haven, go: G.leaving && P.on !== 'ground', cold: S.fire <= 0 && !G.halt, halt: G.halt, out: S.D < 70, slow: S.D < 40, boost: G.jobs.boost > 0, dusk: stat.dusk(), surge: G.storm.on, hunger: DRIVE.hunger[+S.hard], slack: G.life.boss ? .75 : DRIVE.slack[+S.hard], engineHp: e.hp / maxHp(e), vines: G.vines.sum }, dt); Object.assign(S, { fire: G.halt ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v; G.cap = d.cap; G.held = G.cap !== undefined && S.fire > 12;
+  if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && S.fire > 0 && !G.halt) { warn('low', S.coal < 1 ? S.mats.wood >= DRIVE.log[0] ? 'No coal left! Burn wood, or jump for the sacks!' : 'No coal and no wood left! Jump for the sacks!' : TIPS.low, 3); if (S.fire < 12 && (G.dieT = (G.dieT || 0) - dt) < 0) { G.dieT = 1.6; sfx.warn(); } }
+  if (S.fire <= 0 && !G.halt) {     // the end: the train runs out, and the Dusk takes it
+    if (!G.coldT) { sfx.douse(); sfx.whistle(1); hud.say('The fire is out. The train rolls to a stop...', 6); for (let i = 0; i < 40; i++) G.fx.steam(-3 + Math.random() * 7, 1.4 + Math.random() * 3, .8, { vz: 1, vy: 2, s: .7, l: 2 }); } if ((G.coldT += dt) > 5) return fail('fire');
+  } if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
   if (hit('hit') && !G.spots.throwKeg()) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); G.vines.step(dt); G.spots.step(dt); G.odd.step(dt); events(dt); G.storm.step(dt); if (G.state !== 'play') return; G.job.step(dt); station(dt); if (G.state !== 'play') return; G.tut?.step(dt);
-  if (!G.tut && !G.halt && !G.stand && S.D > 90 && S.D < 260 && G.v > 4) { const n = count(G.leg); for (const [k, at] of [['n2', 2], ['n4', 4], ['n6', 6], ['n12', 12]]) if (n >= at && n < at + 2) tip(k, TIPS[k], 6); }
+  if (!G.tut && !G.halt && !G.stand && S.fire > 0 && S.D > 90 && S.D < 260 && G.v > 4) { const n = count(G.leg); for (const [k, at] of [['n2', 2], ['n4', 4], ['n6', 6], ['n12', 12]]) if (n >= at && n < at + 2) tip(k, TIPS[k], 6); }
   worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   // the cannon looks for a target twice a second as soon as it is loaded; level 3 fires a second ball right after the first

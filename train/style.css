@@ -15,6 +15,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #fire u { position: absolute; left: 80%; top: 0; bottom: 0; right: 0; background: #7a2358; border-left: 2px solid #181425; }
 #fire span { position: absolute; z-index: 2; inset: 0; padding: 2px 9px; text-shadow: 0 1px 3px #000; }
 #fire.hot, #fire.low, #hp.low, #coal.low { animation: blink .5s infinite alternate; }
+#fire.dying { outline: 3px solid #ff0044; animation-duration: .22s !important; }
 @keyframes blink { to { filter: brightness(1.7); } }
 .nums { display: flex; justify-content: space-between; margin: 7px 0 6px; font-variant-numeric: tabular-nums; }
 .nums b { font-size: 20px; line-height: 1.1; } #coal { display: flex; align-items: center; gap: 5px; } #coal.low b { color: #ff9a7a; }

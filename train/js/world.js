@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { pixel } from './look.js';
 import { parts, model, merge, has } from './assets.js';
 import { rng, noise3, clamp, lerp, smooth } from './noise.js';
-import { hash, LOOT, HALL } from './route.js';
+import { hash, LOOT, HALL, MARK, NOSE } from './route.js';
 import { mat, snow } from './mats.js';
 import { WORLDS } from './data.js';
 import { View } from './view.js';
@@ -148,7 +148,7 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flats = [[s - 26, s + LOOT + 38, s]]; this.st = s; this.sig = null; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' || n === 'paving' || /_(a|b|end)$/.test(n) ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); if (n === 'gate' && this.tall) m.scale.y *= TALL; g.add(m); return m; };
+    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flats = [[s - 26, s + LOOT + 38, s]]; this.st = s; this.sig = null; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' || n === 'paving' || n === 'mark' || /_(a|b|end)$/.test(n) ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); if (n === 'gate' && this.tall) m.scale.y *= TALL; g.add(m); return m; };
     if (this.leg.haven) { this.flats = [[s - 30, s + 130]]; for (let x = 0; x < 11; x++) put('paving', s + 5 + x * 10, 0); put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + ({ hills: 'farm', canyon: 'saloon', north: 'cabin', city: 'shop' })[this.id], s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else if (this.id === 'north') { put('north_cabin', s + 80, -26, -.4, .2, 1.3); put('north_snowman', s + 55, -5.4); put('north_logs', s + 24, -6.4); } else if (this.id === 'city') { put('city_glasshouse', s + 80, -25, -.4, 0, 1.25); put('city_statue', s + 24, -7.4); put('city_bush', s + 50, -6); } else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
     else {
       const n = this.n + 1; this.hall(put, s, n); put('sign', s - 14, -6.4); put('watertower', s + 94, -8.6); put('coalshed', s + 104, -9.4);
@@ -164,10 +164,10 @@ export class World {
     if (!this.leg.haven && this.id === 'canyon') this.n < 5 && this.fix.add(board('SALOON', 4.9, 1, s - 21.5, 5.1, -12.7, [s - 22, -16], .15));
   }
   // the hall that the train drives through: nine pieces and an arch at both ends
-  hall(put, s, n) { const id = this.id, r = rng(hash(this.leg.seed >>> 3, 'layers', n)); for (let i = 0; i < HALL / 10; i++) { const q = layer(n, r()); if (q) put(`x_${q}_${i % 4 === 2 ? 'b' : 'a'}`, s - 1 + i * 10, 0); } for (let i = 0; i < HALL / 10; i++) { put(`${id}_${i % 4 === 2 ? 'b' : 'a'}`, s - 1 + i * 10, 0); put('paving', s - 1 + i * 10, 0); } put(id + '_end', s - 6.4, 0); put(id + '_end', s + HALL - 5.6, 0); }
+  hall(put, s, n) { const id = this.id, r = rng(hash(this.leg.seed >>> 3, 'layers', n)); for (let i = 0; i < HALL / 10; i++) { const q = layer(n, r()); if (q) put(`x_${q}_${i % 4 === 2 ? 'b' : 'a'}`, s - 1 + i * 10, 0); } for (let i = 0; i < HALL / 10; i++) { put(`${id}_${i % 4 === 2 ? 'b' : 'a'}`, s - 1 + i * 10, 0); put('paving', s - 1 + i * 10, 0); } put(id + '_end', s - 6.4, 0); put(id + '_end', s + HALL - 5.6, 0); put('mark', s + MARK + NOSE, 0); }
   names(N, s) { for (const x of [19, 59]) this.fix.add(board(N, 5, 1.1, s + x, 6.0, -6.7, [s + x, -6.7])); this.fix.add(board(N, 3.5, .8, s - 14, 1.9, -6.25, [s - 14, -6.4])); }
-  // the signal in front of the engine: red while the train stands, green when it goes
-  signal(s, go) { if (!this.sig) { this.sig = ['sigred', 'siggreen'].map((n) => { const m = merge(model(n, 'prop')); m.position.set(s, -.3, -2.3); this.fix.add(m); return m; }); } this.sig[0].visible = !go; this.sig[1].visible = go; }
+  // the signal at the end mark: red while the train rolls through, green when it goes fast
+  signal(go) { if (!this.sig) { const s = this.st + MARK + NOSE; this.sig = ['sigred', 'siggreen'].map((n) => { const m = merge(model(n, 'prop')); m.position.set(s, -.3, -2.3); this.fix.add(m); return m; }); } this.sig[0].visible = !go; this.sig[1].visible = go; }
   // moves the station further away (while a boss fight lasts)
   push(d) { this.shift += d; this.fix.position.x = this.shift; }
   settle() { if (!this.shift) return; const s = this.st + this.shift; this.shift = 0; this.fix.position.x = 0; this.station(s); this.drop(); }
