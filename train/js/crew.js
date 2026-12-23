@@ -1,7 +1,7 @@
 // The people you take aboard. Everybody has one job and does it alone, always inside the train.
 import { rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
-import { S, lvl, maxHp, stat } from './state.js';
+import { S, lvl, maxHp, stat, wear } from './state.js';
 import { CREW } from './data.js';
 import { FLOOR, centre } from './train.js';
 import { shovel } from './sim.js';
@@ -42,21 +42,21 @@ export class Crew {
   }
   // where somebody waits who has nothing to do
   home(c) { const T = this.G.train, i = clamp({ mia: 1, finn: 2, otto: 0, rosa: S.train.findIndex((u) => u.k === 'kitchen') }[c.k], c.k === 'otto' ? 0 : 1, T.n - 1); return i ? centre(i) + { mia: -1.8, finn: 1.6, rosa: 1.1 }[c.k] : -4.4; }
-  // fires first, then the wagon in the worst state
+  // fires first, then the wagon in the worst state, until everything is whole
   mia(c, dt) {
     const L = S.train.map((u, i) => i), at = (i) => (i ? centre(i) + .8 : -4.8), f = L.filter((i) => S.train[i].fire > 0).sort((a, b) => Math.abs(at(a) - c.x) - Math.abs(at(b) - c.x))[0], G = this.G;
     if (f !== undefined) { if (c.there && c.on === 'f' + f) { c.job += dt / 2.2; if (c.job > 1) { S.train[f].fire = 0; c.job = 0; sfx.douse(); for (let q = 0; q < 10; q++) G.fx.steam(at(f) + (Math.random() - .5) * 6, 1.8, .5, { vy: 2 }); } } else c.job = 0; c.on = 'f' + f; return { x: at(f), how: 'work' }; }
-    const part = (i) => S.train[i].hp / maxHp(S.train[i]); let w = c.fix; if (w === undefined || !S.train[w] || part(w) > .97) { w = L.filter((i) => part(i) < .8).sort((a, b) => part(a) - part(b))[0]; c.fix = w; } c.on = ''; if (w === undefined) return null;
+    const part = (i) => S.train[i].hp / maxHp(S.train[i]); let w = c.fix; if (w === undefined || !S.train[w] || part(w) >= 1) { w = L.filter((i) => part(i) < 1).sort((a, b) => wear(S.train[b]) - wear(S.train[a]) || part(a) - part(b))[0]; c.fix = w; } c.on = ''; if (w === undefined) return null;
     if (c.there && Math.abs(c.x - at(w)) < .5) { const u = S.train[w]; u.hp = Math.min(maxHp(u), u.hp + 3.4 * dt * (S.fed > 0 ? 1.4 : 1)); if (c.cd < 0) { c.cd = .7; sfx.repair(); G.fx.sparks(c.x + c.face * .5, 2.1, .3, 3); } } return { x: at(w), how: 'work' };
   }
   // stands on the platform nearest to the danger and shoots
   finn(c, dt) {
     const G = this.G, T = G.train, L = [...G.life.foes.filter((f) => !f.car && f.st === 'walk').map((f) => ({ x: f.x, y: f.y + 1.1, z: f.z, foe: f })), ...G.life.targets(false)]; if (!L.length) return null; const t = L[0].foe ? L.filter((q) => q.foe).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0] : L.sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0];
-    const x = T.gate(clamp(t.x + Math.sign(c.x - t.x) * 4, T.tail, -6)).x, d = t.x - c.x; if (c.there && Math.abs(c.x - x) < .5 && Math.abs(d) < 20 && c.cd < 0) { c.cd = S.fed > 0 ? 1.3 : 1.9; c.aim = .4; c.face = Math.sign(d) || 1; G.life.shoot(c.x + c.face * .5, FLOOR + 1.3, .3, t, 0, 8 + G.leg.lvl * .7); sfx.bow(); } return { x, how: 'idle', face: Math.sign(d) || 1 };
+    const x = T.gate(clamp(t.x + Math.sign(c.x - t.x) * 4, T.tail, -6)).x, d = t.x - c.x; if (c.there && Math.abs(c.x - x) < .5 && Math.abs(d) < 20 && c.cd < 0) { c.cd = S.fed > 0 ? 1.3 : 1.9; c.aim = .9; c.face = Math.sign(d) || 1; G.life.shoot(c.x + c.face * .9, FLOOR + 1.35, .3, t, 0, 8 + G.leg.lvl * .7); sfx.bow(); } return { x, how: 'idle', face: Math.sign(d) || 1 };
   }
-  // keeps the fire alive, but does not make the train fast: that is your job
+  // only keeps the fire from going out: how fast the train is, is your job. Never where you have to be slow
   otto(c, dt) {
-    const G = this.G, slow = G.leg.world === 1 && G.leg.events.some((e) => e.t === 'bridge' && e.s - S.D < 170 && e.s + e.len > S.D + G.train.tail), low = S.fire < (slow ? 26 : c.busy ? 60 : 48); c.busy = low; if (!low || S.coal < 1 || G.vent || G.halt) { c.job = 0; return null; }
+    const G = this.G, slow = G.block || G.leg.world === 1 && G.leg.events.some((e) => e.t === 'bridge' && e.s - S.D < 260 && e.s + e.len > S.D + G.train.tail), low = !slow && S.fire < (c.busy ? 22 : 9); c.busy = low; if (!low || S.coal < 1 || G.vent || G.halt) { c.job = 0; return null; }
     if (c.there) { c.job += dt / (S.fed > 0 ? 1.5 : 2.1); if (c.job > 1) { c.job = 0; const d = { coal: S.coal, fire: S.fire }; if (shovel(d, S.gear.shovel)) { S.coal = d.coal; S.fire = d.fire; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 5, { vx: -3 }); } } } return { x: -4.2, how: 'shovel', face: 1, p: c.job };
   }
   // brings you something to eat when you are hurt

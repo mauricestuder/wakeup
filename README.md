@@ -298,7 +298,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second. The train is drawn flat, so that its walls never flicker when the camera
   moves (`TRAIN` in `js/look.js`). Trees, houses and things are drawn as if the camera stood right in front of them (`SPRITE`), so they keep their form while they pass.
   Dark lines: always all around the train, people, attackers and things to pick up, never around the land.
-- **Coal** is scarce: all amounts are in `COAL` in `js/data.js`, `test/sim.mjs` checks that it still lasts. Going to another tab or window pauses the game.
+- **Coal** is scarce, and most of it hangs over the track: jump for the sacks. All amounts are in `COAL` in `js/data.js`, `test/sim.mjs` checks that it still lasts. Going to another tab or window pauses the game.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
 - **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
   from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine
@@ -314,7 +314,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
-The crew (`js/crew.js`): Mia repairs, Finn shoots, Otto shovels, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
+The crew (`js/crew.js`): Mia repairs everything until it is whole, Finn shoots, Otto only keeps the fire from going out, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
 
 The pictures in the menus (`art/i-*.png`, `stop`, `forge`, `friends`, `boss-*`) are cut out of one drawn sheet: `python3 train/art/cut.py sheet.png`.
 

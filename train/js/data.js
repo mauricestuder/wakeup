@@ -4,12 +4,13 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 // speeds in m/s, distances in m
 export const DRIVE = {
   shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
-  v0: 5, v1: 14.5, load: .16, accel: .9, brake: 3.2, crawl: 2.5, slow: 85,
+  v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 2.5, slow: 85,
   gapStart: 260, gapMax: 520, gapFail: 230, duskCrawl: 4.1,
 };
 
-// coal is precious. sacks: how many lie at a station, sack: coal in each, hook: coal in a sack over the track, haven: what a Haven gives you
-export const COAL = { sacks: 5, sack: 3, hook: 3, haven: 22 };
+// coal is precious, and most of it hangs over the track. places: how often sacks hang there on a leg, row: how many in a row, hook: coal in each.
+// sacks: how many lie at a station, sack: coal in each, haven: what a Haven gives you
+export const COAL = { places: 2, row: 4, hook: 4, sacks: 2, sack: 3, haven: 22 };
 
 // cost[i] is the price of level i + 1. pull: how many units (with engine and tender) this engine can move
 export const UNITS = {
@@ -26,14 +27,14 @@ export const UNITS = {
   generator: { name: 'Generator', hp: 110, broken: 'No power, and it slows the train.', text: ['Full power: very fast for 7 seconds. Then it has to charge.', 'Lasts 9 seconds and charges faster.', 'Lasts 11 seconds. Attackers aboard get a shock.'], cost: [{ iron: 20, gears: 6 }, { iron: 30, gears: 11 }, { iron: 42, gears: 16, gold: 5 }], last: [7, 9, 11], load: [55, 42, 32] },
 };
 export const WAGONS = ['sleeper', 'storage', 'workshop', 'cannon', 'lookout', 'crane', 'greenhouse', 'kitchen', 'generator'];
-// below this part of its health a wagon looks (and is called) badly damaged
-export const WORN = .4;
+// below this part of its health a wagon is damaged: it looks like it, has a yellow sign and can be repaired. It stays so until it is whole again
+export const WORN = .75;
 export const BASECAP = 35;
 // the crew. at: from which leg on they can wait at a station (world * 6 + leg)
 export const CREW = {
   mia: { name: 'Mia', job: 'Mechanic', text: 'Repairs wagons and puts out fires.', hi: 'If it is broken, I can fix it!', at: 1 },
   finn: { name: 'Finn', job: 'Guard', text: 'Shoots at everybody who attacks the train.', hi: 'Nobody climbs aboard while I am here.', at: 3 },
-  otto: { name: 'Otto', job: 'Stoker', text: 'Shovels coal when the fire gets low.', hi: 'Give me a shovel and a warm place.', at: 7 },
+  otto: { name: 'Otto', job: 'Stoker', text: 'Shovels coal just before the fire goes out.', hi: 'Give me a shovel and a warm place.', at: 7 },
   rosa: { name: 'Rosa', job: 'Cook', text: 'Brings you food when you are hurt.', hi: 'You look hungry. I will take care of that.', at: 10 },
 };
 

@@ -22,7 +22,8 @@ export function pose(r, how, dt, o = {}) {
   else { const a = Math.sin(t * 1.9 + r.ph) > 0 ? 1 : -1; T.armL = .06 + a * .04; T.armR = .1 - a * .04;       // only the arms: a head that moves less than a pixel gets another face every time
     T.foreL = .15; T.foreR = .3; T.legL = .06; T.legR = -.06; k = 14; if (o.sit) { T.legL = T.legR = 1.5; T.shinL = T.shinR = -1.5; } }
   if (r.swing > 0) { r.swing = Math.max(0, r.swing - dt / .3); const q = 1 - r.swing; T.armR = q < .35 ? 2.7 : 2.7 - (q - .35) * 3.6; T.foreR = q < .35 ? 1.0 : .15; T.body -= .25 * Math.sin(q * 3.1); k = 40; }
-  if (o.aim) { T.armR = 1.45; T.armL = 1.35; T.foreR = .1; T.foreL = .2; }
+  if (o.aim) { T.armR = 1.45; T.armL = 1.35; T.foreR = .1; T.foreL = .2; k = 45; }
+  if (b.xbow) { const q = o.aim || !b.tool; b.xbow.scale.setScalar(q ? 1 : .001); b.tool?.scale.setScalar(q ? .001 : 1); }      // the crossbow comes out instead of the wrench
   for (const j of J) if (b[j]) b[j].rotation.z = to(b[j].rotation.z, T[j], k, dt);
   r.up = to(r.up || 0, y, 20, dt); r.tl = to(r.tl || 0, tilt, 8, dt); b.body.position.y = r.rest[0].y + r.up;
   // facing, turned a little towards the camera

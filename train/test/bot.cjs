@@ -36,14 +36,15 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       const bomb = G.life.bombs.filter((q) => q.st !== 'back' && Math.abs(q.x - P.x) < 9)[0];
       if (P.on === 'climb') { K.add(W.dir && !tun ? 'KeyW' : 'KeyS'); return; }
       if (foes.length) { const f = foes.sort((a, c) => Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 4 - Math.abs(c.x - P.x) - Math.abs(c.y - P.y) * 4)[0]; if (!(tun && f.y > 3) && (Math.abs(f.y - P.y) < 1.5 || level(f.y > 3))) { go(f.x, 1.2); if (Math.abs(f.x - P.x) < 2) tap('hit'); return; } if (!tun) return; }
-      const slow = K.has('KeyQ') || (L.world === 1 && L.events.some((e) => e.t === 'bridge' && e.s - S.D < 60 && e.s + e.len > S.D + t.tail)); if (S.fire < (slow ? 12 : 50) && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
+      const slow = K.has('KeyQ') || (L.world === 1 && L.events.some((e) => e.t === 'bridge' && e.s - S.D < 60 && e.s + e.len > S.D + t.tail)); 
+      const h = T.props().find((q) => q.hook && !q.got && q.s - S.D < 190 && q.s - S.D > P.x - 2); if (h && !tun && !slow && S.fire > 22 && S.coal < St.stat.coal() - 4) { if (level(true)) { go(-22, 2); if (h.s - S.D - P.x < G.v * .27 + .6) tap('jump'); } return; }
+      if (S.fire < (slow ? 12 : 50) && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
       if (G.life.boss?.alive && !tun) { if (level(true)) { if (bomb) { go(bomb.x, 1.4); if (Math.abs(bomb.x - P.x) < 2.2) tap('hit'); } else go(-22, 2); } return; }
       const fi = S.train.findIndex((u) => u.fire > 0); if (fi >= 0) { if (level(false) && t.unitAt(P.x) !== fi) go(fi ? -11 - (fi - 1) * 10 : -4.8, 1); else if (P.y < 3 && P.on === 'train') K.add('KeyE'); return; }
       if (G.canLeave() && !G.leaving && !G.halt && S.gap > 60) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); return; }
       if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); } else if (level(false) && go(-3.8)) K.add('KeyE'); return; }
       if (!slow && S.fire < 70 && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
-      const h = T.props().find((q) => q.hook && !q.got && q.s - S.D < 120 && q.s - S.D > P.x - 2); if (h && !tun && S.coal < St.stat.coal() - 4) { if (level(true)) { go(-22, 2); if (h.s - S.D - P.x < G.v * .27 + .6) tap('jump'); } return; }
-      const w = S.train.findIndex((u) => u.hp < St.maxHp(u) * .8); if (w >= 0) { if (level(false) && go(w ? -11 - (w - 1) * 10 + 3 : -4.8, .8)) K.add('KeyE'); return; } level(false);
+      const w = S.train.findIndex((u) => St.wear(u)); if (w >= 0) { if (level(false) && go(w ? -11 - (w - 1) * 10 + 3 : -4.8, .8)) K.add('KeyE'); return; } level(false);
     };
     let last = '', same = 0, hx = 0, ht = 0;
     W.run = (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { n++;

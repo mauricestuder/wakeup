@@ -1,6 +1,6 @@
 // Plays the whole line many times without graphics: does the coal last, does the Dusk stay beatable, can you afford the wagons?
 // node train/test/sim.mjs
-import { drive, shovel } from '../js/sim.js';
+import { drive, shovel, target } from '../js/sim.js';
 import { makeLeg, choices, open, LOOT } from '../js/route.js';
 import { WORLDS, UNITS, WAGONS, DRIVE, COLD, COAL } from '../js/data.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
@@ -21,7 +21,7 @@ function leg(P, r) {
       if (e.t === 'block') { if (r() > P.brake && !lvl('cannon')) { d.v *= .4; has('engine').hp -= 35; } else busy = 3; }
       if (e.t === 'bridge') { if (r() > P.brake) for (const u of S.train) u.hp -= 12; else { d.v = Math.min(d.v, 9); d.fire = Math.min(d.fire, 45); } }
       if (e.t === 'boss') busy = 0;
-      if (e.t === 'hooks' && r() < P.loot * .6) d.coal = Math.min(stat.coal(), d.coal + 2 * COAL.hook);
+      if (e.t === 'hooks') for (let q = 0; q < e.n; q++) if (r() < P.loot * .65) d.coal = Math.min(stat.coal(), d.coal + COAL.hook);
     }
     const boss = L.boss && bossHp > 0 && d.D > len - 420; if (boss) { len += d.v * dt; bossHp -= dt * P.fight; if (r() < .004) S.hp -= 12; }
     if (w.cold) { S.warm -= dt * COLD.coat[S.gear.coat - 1] * (crawl ? 2.4 : boss ? 2.6 : busy > 0 ? 2.2 : .4); if (S.warm < 40 - P.look * 3) { busy = Math.max(busy, 0) + 5; S.warm = 100; S.warmed = (S.warmed || 0) + 1; } if (S.warm < 0) { S.warm = 0; S.hp -= COLD.hurt * dt; } }
@@ -64,4 +64,8 @@ for (const [name, P] of Object.entries(KINDS)) for (const hard of [false, true])
   if (name === 'average' && !hard) { is(['storage', 'workshop', 'cannon', 'lookout', 'crane'].every((k) => Object.keys(full).filter((q) => q.endsWith(k)).length > N * .8), 'the most important wagons can be bought in time'); is(falls / N < 5, 'an average player does not lose all the time'); }
   if (name === 'careless' && !hard) { is(falls / N > .4, 'careless players do lose'); is(fin > N * .9, 'but on Calm even they get there'); }
 }
+{ // the speed follows the fire in a straight line, and every leg has its sacks over the track
+  const o = { n: 3, engine: 1 }, v = [0, 25, 50, 75, 100].map((f) => target(f, o)), d = v.slice(1).map((q, i) => q - v[i]); is(d.every((q) => Math.abs(q - d[0]) < .01) && d[0] > 2, `the speed is linear: ${v.map((q) => q.toFixed(1)).join(', ')}`);
+  let min = 99, sum = 0, n = 0, st = 0; for (let g = 0; g < 40; g++) for (let w = 0; w < WORLDS.length; w++) for (let l = 0; l < 6; l++) for (const t of choices(g, w, l)) { const L = makeLeg(g, w, l, t), k = L.events.filter((e) => e.t === 'hooks').reduce((a, e) => a + e.n, 0) * COAL.hook; if (w + l) { min = Math.min(min, k); sum += k; n++; st += L.loot.filter((q) => q.k === 'coal').reduce((a, q) => a + q.n, 0); } }
+  is(min >= 12 && sum > st * 3, `most coal hangs over the track: ${(sum / n).toFixed(0)} (at least ${min}), at a station ${(st / n).toFixed(0)}`); }
 process.exit(bad ? 1 : 0);

@@ -7,7 +7,7 @@ IRON, STEEL, BRASS = rgb('#3c4147', .6), rgb('#98a1a8', .8), rgb('#d9a13c', .9)
 WOOD, WOOD2, BLACK, WHITE = rgb('#9a6a3e'), rgb('#6f4a2b'), rgb('#24262a'), rgb('#f2eee2')
 
 
-def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, scarf=None, beard=None, tool=None, big=1.0, apron=None, mask=None, hair=HAIR):
+def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, scarf=None, beard=None, tool=None, big=1.0, apron=None, mask=None, hair=HAIR, xbow=False):
     """1.8 tall. Joints: hips .92, neck 1.5, shoulders 1.4, elbows 1.12, knees .48"""
     P, w = {}, big
     b = MB()
@@ -65,10 +65,12 @@ def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, sca
         if s < 0 and tool:
             yy = y + s * .02
             if tool == 'wrench':
+                hand, b = b, MB()
                 b.box((.62, .045, .07), (.3, yy, .83), col=STEEL)
                 for q in (-.07, .07):
                     b.box((.16, .05, .05), (.67, yy, .83 + q), (0, -q * 4, 0), STEEL)
                 b.box((.16, .055, .08), (.03, yy, .83), col=rgb('#b23a2a'))
+                wrench, b = b, hand
             elif tool == 'club':
                 b.tube((-.1, yy, .83), (.62, yy, .83), .03, .07, WOOD, 8)
                 for i in range(5):
@@ -80,6 +82,17 @@ def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, sca
                 b.tube((-.1, yy, .83), (.75, yy, .83), .035, col=WOOD, n=7)
                 b.box((.22, .2, .42), (.8, yy, .83), col=IRON)
         P['fore' + S] = b
+        if s < 0 and tool == 'wrench':
+            P['tool'] = wrench
+        if s < 0 and xbow:  # along the forearm: it points forwards when the arm is up
+            yy = y + s * .02
+            b = MB()
+            b.box((.09, .07, .66), (.02, yy, .68), col=WOOD2)
+            b.box((.05, .06, .14), (-.06, yy, .84), (0, .3, 0), WOOD)
+            b.path([(-.36, yy, .56), (-.22, yy, .45), (.02, yy, .41), (.26, yy, .45), (.4, yy, .56)], .032, STEEL, 6)
+            b.path([(-.36, yy, .56), (.02, yy, .72), (.4, yy, .56)], .012, WHITE, 4)
+            b.tube((.075, yy, .8), (.075, yy, .32), .02, col=WHITE, n=5), b.cone(.05, .004, .12, (.075, yy, .28), (math.pi, 0, 0), STEEL, 5)
+            P['xbow'] = b
         y = s * .115 * w
         b = MB()
         b.tube((0, y, .92), (0, y, .48), .115 * w, .09 * w, trousers, 10)
@@ -96,11 +109,12 @@ def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, sca
         at['fore' + S] = (0, s * .27 * w, 1.12)
         at['leg' + S] = (0, s * .115 * w, .92)
         at['shin' + S] = (0, s * .115 * w, .48)
-    par = {'head': 'body', 'armL': 'body', 'armR': 'body', 'foreL': 'armL', 'foreR': 'armR', 'shinL': 'legL', 'shinR': 'legR'}
+    at['tool'] = at['xbow'] = (.01, -.29 * w, .83)
+    par = {'head': 'body', 'armL': 'body', 'armR': 'body', 'foreL': 'armL', 'foreR': 'armR', 'shinL': 'legL', 'shinR': 'legR', 'tool': 'foreR', 'xbow': 'foreR'}
     limbs(name, {k: {'solid': v} for k, v in P.items()}, par, at, ao=.35)
 
 
-man('hero', rgb('#2f5f8a'), rgb('#24496b'), rgb('#6b5337'), rgb('#3a2a20'), hat='cap', hatc=rgb('#27425e'), scarf=rgb('#d8402c'), tool='wrench')
+man('hero', rgb('#2f5f8a'), rgb('#24496b'), rgb('#6b5337'), rgb('#3a2a20'), hat='cap', hatc=rgb('#27425e'), scarf=rgb('#d8402c'), tool='wrench', xbow=True)
 man('raider', rgb('#7a4a32'), rgb('#54321f'), rgb('#4a4a42'), rgb('#2a221c'), hat='brim', hatc=rgb('#4a3020'), scarf=rgb('#b8342a'), mask=rgb('#b8342a'), tool='club')
 man('torcher', rgb('#8a7a34'), rgb('#5e5222'), rgb('#3a3630'), rgb('#2a221c'), hat='hood', hatc=rgb('#6a5d28'), mask=rgb('#2a2a2a'), tool='torch')
 man('bruiser', rgb('#54605a'), rgb('#38423e'), rgb('#4e3a2a'), rgb('#241d18'), hat='helmet', beard=rgb('#a8562a'), tool='hammer', big=1.45)
@@ -265,7 +279,7 @@ b.ball(.16, (0, 0, 0), col=BLACK, n=12)
 add('ball', ao=0, ground=None, solid=b)
 # ---------- the crew: people that you take aboard
 man('mia', rgb('#d9742e'), rgb('#7a3c1e'), rgb('#3f5a78'), rgb('#33261e'), hat='cap', hatc=rgb('#3f5a78'), tool='wrench', hair=rgb('#a8442a'), big=.92)
-man('finn', rgb('#3f7a4a'), rgb('#2c5434'), rgb('#6b5338'), rgb('#33261e'), hat='brim', hatc=rgb('#5a4630'), scarf=rgb('#e0b040'), hair=rgb('#d8b45a'))
+man('finn', rgb('#3f7a4a'), rgb('#2c5434'), rgb('#6b5338'), rgb('#33261e'), hat='brim', hatc=rgb('#5a4630'), scarf=rgb('#e0b040'), hair=rgb('#d8b45a'), xbow=True)
 man('otto', rgb('#b8bcc4'), rgb('#3a3e46'), rgb('#3a3e46'), rgb('#24262a'), hat='cap', hatc=BLACK, beard=rgb('#c9ccd2'), scarf=rgb('#b23a2a'), big=1.16)
 man('rosa', rgb('#a8376a'), rgb('#7a2850'), rgb('#4a3a5a'), rgb('#33261e'), hat='brim', hatc=WHITE, apron=WHITE, hair=rgb('#2c1c14'), skin=rgb('#a8714c'))
 # ---------- the White North

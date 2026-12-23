@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { model, merge, parts, made } from './assets.js';
 import { mat } from './mats.js';
-import { WORN } from './data.js';
-import { S, lvl, maxHp, stat } from './state.js';
+import { S, lvl, maxHp, stat, wear } from './state.js';
 import { damp, clamp } from './noise.js';
 
 import { beat } from './pose.js';
@@ -52,7 +51,7 @@ export class Train {
     this.a -= v * dt; const o = this.o, turn = beat(this, dt), set = (L, P, r) => { P.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.set(0, z < 0 ? Math.PI : 0, 0); if (z < 0) o.rotation.z = -this.a / r; else o.rotation.z = this.a / r; o.updateMatrix(); for (const m of L) m.setMatrixAt(i, o.matrix); }); for (const m of L) m.instanceMatrix.needsUpdate = true; }; if (turn) { set(this.wm, this.wp, .45); set(this.bm, this.bp, .78); }
     const q = this.a / .78; if (turn) this.rods.forEach((r, i) => r.position.set(.1 + -Math.sin(q + i * 1.57) * .32, .79 + Math.cos(q + i * 1.57) * .32, r.position.z));
     this.open = damp(this.open, inside ? 1 : 0, 12, dt); this.u.forEach((u, i) => {
-      const s = S.train[i], p = this.open; u.f.visible = p < .97; u.f.scale.y = 1 - p; u.f.position.y = p * (FLOOR - .1); u.jolt = Math.max(0, u.jolt - dt * 4); const sh = v / 14, w = s.hp <= 0 ? 2 : s.hp < maxHp(s) * WORN ? 1 : 0; if (w !== u.w) this.wear(u, w); u.o.position.y = w > 1 ? (v > 2 && Math.sin(t * 13 + i) > .3 ? look.px : 0) : v > 5 && Math.sin(t * 7 + i * 1.9) > .97 ? look.px : 0; u.o.rotation.x = Math.sin(t * 50) * .02 * u.jolt + (w > 1 && i ? .015 : 0);
+      const s = S.train[i], p = this.open; u.f.visible = p < .97; u.f.scale.y = 1 - p; u.f.position.y = p * (FLOOR - .1); u.jolt = Math.max(0, u.jolt - dt * 4); const sh = v / 14, w = wear(s); if (w !== u.w) this.wear(u, w); u.o.position.y = w > 1 ? (v > 2 && Math.sin(t * 13 + i) > .3 ? look.px : 0) : v > 5 && Math.sin(t * 7 + i * 1.9) > .97 ? look.px : 0; u.o.rotation.x = Math.sin(t * 50) * .02 * u.jolt + (w > 1 && i ? .015 : 0);
       if (u.heap) { const k = clamp(S.coal / stat.coal()); u.heap.visible = k > .01; u.heap.scale.y = damp(u.heap.scale.y, .15 + k * 1.15, 5, dt); }
       if (u.gun) { u.gun.rotation.y = damp(u.gun.rotation.y, this.gun.yaw, 9, dt); this.gun.kick = Math.max(0, this.gun.kick - dt * 3); u.gun.position.x = -Math.cos(this.gun.yaw) * this.gun.kick * .4; u.gun.position.z = Math.sin(this.gun.yaw) * this.gun.kick * .4; }
       if (w && inside && i && s.k !== 'tender' && Math.random() < dt * (w > 1 ? 5 : 1.2)) this.fx.sparks(centre(i) + (Math.random() < .5 ? .9 : -.95), 3.3, -.3, w > 1 ? 4 : 2, { vy: 1 });      // torn cables
