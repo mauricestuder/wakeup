@@ -57,8 +57,8 @@ export const carries = (k) => { const i = S.train.findIndex((u) => u.k === k), t
 export const bases = (k) => (canStack() && WAGONS.includes(k) && !carries(k) ? S.train.filter((u) => u.k !== k && !u.up && STACK.base.includes(u.k) && (!carries(u.k) || carries(u.k).k === k)) : []);
 export function putUp(k, base) { if (!bases(k).some((u) => u.k === base)) return false; const i = S.train.findIndex((u) => u.k === k), u = i < 0 ? unit(k) : S.train.splice(i, 1)[0]; u.up = 1; S.train.splice(S.train.findIndex((q) => q.k === base) + 1, 0, u); return true; }
 export function putDown(k) { const u = has(k); if (!u?.up || columns() >= stat.pull()) return false; u.up = 0; return true; }
-// changes the places of two neighbours, with everything on them. c: the first of the two columns
-export function swap(c) { const C = []; for (const u of S.train) u.up ? C[C.length - 1].push(u) : C.push([u]); [C[c], C[c + 1]] = [C[c + 1], C[c]]; S.train = C.flat(); }
+// puts a wagon, with what stands on it, to another place in the train (1: right behind the engine). One from the top comes down for that
+export function place(k, at) { const C = []; for (const u of S.train) u.up ? C[C.length - 1].push(u) : C.push([u]); const c = C.findIndex((q) => q.some((u) => u.k === k)); if (c < 1) return false; let p; if (C[c][0].k === k) p = C.splice(c, 1)[0]; else { if (C.length >= stat.pull()) return false; p = [C[c].pop()]; p[0].up = 0; } C.splice(Math.max(1, Math.min(at, C.length)), 0, p); S.train = C.flat(); return true; }
 
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
