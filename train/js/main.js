@@ -41,6 +41,7 @@ function setup() {
   G.scene = scene = new THREE.Scene(); cam = G.cam = new THREE.PerspectiveCamera(34, 1, .5, 420);
   view = new PixelView(R, scene, cam);
 }
+addEventListener('resize', () => hud?.yard?.());
 function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; cam.updateProjectionMatrix(); G.tall = w / h < .8; const n = view.size(w, h, devicePixelRatio || 1); if (!G.fx) return; G.fx.mat.uniforms.uPx.value = G.snow.u.uPx.value = n / (2 * Math.tan(17 * Math.PI / 180)); G.fx.mat.uniforms.uMin.value = view.ss; }
 function render() { R.info.reset(); view.render(G.world, dist, !zoom); }
 
@@ -104,6 +105,7 @@ G.bossDown = () => { S.bossDead = true; const g = give({ gold: 4, gears: 6, iron
 G.settle = () => { if (!G.push) return; G.world.settle(); for (const p of props) if (p.loot) { p.s = G.sEnd + p.x; } lootG.position.x = G.push; if (G.npc) { G.npc.s += G.push; G.npc.r.o.position.x = G.npc.s; } G.push = 0; for (const p of props) if (p.loot) p.o.position.x = p.s - lootG.position.x; };
 G.breakBlock = (shot) => { const b = G.block; if (!b) return; G.fx.boom(b.x, 1.2, 0); for (let i = 0; i < 12; i++) G.fx.dust(b.x + Math.random() * 3, 1 + Math.random() * 2, 1, G.world.L.snow ? G.world.L.dust : [.5, .36, .22], { vy: 5 * Math.random(), vx: 6 * Math.random() }); b.p.o.removeFromParent(); props = props.filter((q) => q !== b.p); S.done[b.p.i] = 1; G.block = null; if (shot) G.got(give({ wood: 3 }), Math.min(b.x, 8), 3); };
 G.closeMenu = () => { hud.close(); G.state = 'play'; };
+G.photo = (px, w, h, y) => G.train.photo(px, () => view.mini(G.train.g, gapX(G.train.m - 1), y, w, h, px));
 G.setLook = (v) => { look.style = v; store('lasttrain_style', v); resize(); };
 // changes at once, wherever you are
 G.setQuality = (q) => { store('lasttrain_q', q); G.quality = q; G.world.setQuality(q); amount(); };

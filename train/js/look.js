@@ -61,9 +61,9 @@ export class PixelView {
   constructor(R, scene, cam) {
     Object.assign(this, { R, scene, cam, ss: 2, w: 0 }); R.toneMapping = THREE.NoToneMapping;
     const hex = (h) => `vec3(${[0, 2, 4].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4))})`;
-    this.u = { tC: { value: null }, tN: { value: null }, tD: { value: null }, uR: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uHz: { value: new THREE.Color() }, uS: { value: 2 }, uDot: { value: 0 } };
+    this.u = { tC: { value: null }, tN: { value: null }, tD: { value: null }, uR: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uHz: { value: new THREE.Color() }, uS: { value: 2 }, uDot: { value: 0 }, uKey: { value: 0 } };
     this.m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.u, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `
-      uniform sampler2D tC, tN, tD; uniform vec2 uR, uC; uniform vec3 uHz; uniform int uS; uniform float uDot;
+      uniform sampler2D tC, tN, tD; uniform vec2 uR, uC; uniform vec3 uHz; uniform int uS; uniform float uDot, uKey;
       vec3 srgb(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       // one of the small samples stands for the whole pixel: the one nearest to the camera, so that thin things stay whole
       ivec2 at(ivec2 p){ p = clamp(p, ivec2(0), ivec2(uR) - 1) * uS; ivec2 b = p; float m = 2.; for (int i = 0; i < uS * uS; i++) { ivec2 q = p + ivec2(i % uS, i / uS); float d = texelFetch(tD, q, 0).x; if (d < m - 1e-5) { m = d; b = q; } } return b; }
@@ -82,7 +82,7 @@ export class PixelView {
         if (who > .5) c = vec3(.094, .078, .145);
         c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.12); c += bayer(p) * .05 * uDot;
         vec3 pal[${PAL.length}] = vec3[${PAL.length}](${PAL.map(hex).join(',')}); float bd = 9.; vec3 b = c; for (int i = 0; i < ${PAL.length}; i++) { vec3 v = pal[i] - c; float s = dot(v * v, vec3(.7, 1.2, .6)) + abs(dot(v, vec3(.3, .6, .1))) * .05; if (s < bd) { bd = s; b = pal[i]; } }
-        gl_FragColor = vec4(b, n.a > .2 && n.a < 1.6 && !text ? 1. : 0.); }` }));
+        gl_FragColor = vec4(b, n.a > .2 && n.a < 1.6 && !text ? 1. : 0.); if (uKey > .5 && sky && who < .5) gl_FragColor = vec4(1., 0., 1., 0.); }` }));
     // a pixel that is alone among others takes their colour. Snow, sparks, stars and faces stay
     this.m2 = new THREE.Mesh(this.m.geometry, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.u2 = { t: { value: null }, uDot: this.u.uDot }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `
       uniform sampler2D t; uniform float uDot; bool eq(vec3 a, vec3 b){ return all(lessThan(abs(a - b), vec3(.004))); }
@@ -96,6 +96,17 @@ export class PixelView {
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();      // of the pixels, not of the window: else a step of one pixel is not quite one pixel
     this.w = w; this.h = h; U.uPix.value.set(w / 2, h / 2); U.uSs.value = this.ss; look.w = w; this.u.uDot.value = look.style === 'dots' ? 1 : 0; this.rt?.dispose(); this.r2?.dispose(); this.r2 = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.u2.t.value = this.r2.texture; const k = this.ss; this.rt = new THREE.WebGLMultipleRenderTargets(w * k, h * k, 2, { type: this.plain ? THREE.UnsignedByteType : THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w * k, h * k, THREE.UnsignedIntType) });
     this.u.tC.value = this.rt.texture[0]; this.u.tN.value = this.rt.texture[1]; this.u.tD.value = this.rt.depthTexture; this.u.uR.value.set(w, h); this.u.uS.value = k; if (this.plain === undefined) { this.R.setRenderTarget(this.rt); const g = this.R.getContext(); this.plain = g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE; this.R.setRenderTarget(null); if (this.plain) return this.size(W, H, dpr); } return h * k;      // old devices cannot draw into fine colours: then simple ones
+  }
+  // a small picture of o (the train) alone, seen from the side and in the same style. x0, y0: its lower left corner in metres, px: metres per pixel
+  mini(o, x0, y0, w, h, px) {
+    const { R, u, u2 } = this, k = this.ss, home = o.parent, D = 23, Y = 5.6, N = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, keep = [U.uFull.value, U.uNight.value, U.uPix.value.clone()], was = Object.fromEntries(Object.entries(u).map(([q, v]) => [q, v.value])), t = u2.t.value; let L = this.studio;
+    if (!L) { L = this.studio = new THREE.Scene(); const s = new THREE.DirectionalLight('#fff0d8', 3), a = new THREE.HemisphereLight('#cfe0ff', '#6a5a4a', 1.5); s.position.set(3, 8, 9); L.add(s, a); }
+    const cam = new THREE.PerspectiveCamera(2 * Math.atan(h * px / 2 / D) * 180 / Math.PI, w / h, 5, 60); cam.position.set(x0 + w * px / 2, Y, D); cam.updateMatrixWorld();
+    const rt = new THREE.WebGLMultipleRenderTargets(w * k, h * k, 2, { ...N, type: this.plain ? THREE.UnsignedByteType : THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w * k, h * k, THREE.UnsignedIntType) }), a = new THREE.WebGLRenderTarget(w, h, { ...N, depthBuffer: false }), b = a.clone();
+    U.uFull.value = (3 * .75 + 1.5 * .8) / Math.PI; U.uNight.value = 0; U.uPix.value.set(w / 2, h / 2); U.uD.value.set(0, 0, 0); U.uWd.value = D; U.uAy.value = (Y - y0) / (h * px / 2) - 1; Object.entries({ tC: rt.texture[0], tN: rt.texture[1], tD: rt.depthTexture, uR: new THREE.Vector2(w, h), uC: new THREE.Vector2(5, 60), uDot: 0, uKey: 1 }).forEach(([q, v]) => { u[q].value = v; }); u2.t.value = a.texture;
+    L.add(o); R.setRenderTarget(rt); R.clear(); R.render(L, cam); R.setRenderTarget(a); R.render(this.s, this.c); R.setRenderTarget(b); R.render(this.s2, this.c); const d = new Uint8Array(w * h * 4); R.readRenderTargetPixels(b, 0, 0, w, h, d); R.setRenderTarget(null); home.add(o);
+    for (const q in was) u[q].value = was[q]; u2.t.value = t; [U.uFull.value, U.uNight.value] = keep; U.uPix.value.copy(keep[2]); rt.dispose(); rt.depthTexture.dispose(); a.dispose(); b.dispose();
+    const v = document.createElement('canvas'), g = v.getContext('2d'), I = g.createImageData(v.width = w, v.height = h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((h - 1 - y) * w + x) * 4, j = (y * w + x) * 4; if (d[i] > 250 && d[i + 1] < 5 && d[i + 2] > 250) continue; I.data.set([d[i], d[i + 1], d[i + 2], 255], j); } g.putImageData(I, 0, 0); return v;
   }
   // the camera moves in whole pixels, so that the train does not shimmer
   render(world, dist, still = true) {
