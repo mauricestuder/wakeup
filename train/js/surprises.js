@@ -69,7 +69,7 @@ export class Odds {
     ['engine', 'sleeper', 'lookout', 'sleeper'].forEach((k, i) => { const g = new THREE.Group(); g.add(model(k), model(k + '_front')); const m = merge(g); m.position.x = centre(i); o.add(m); }); o.traverse((m) => { if (m.isMesh) { m.material = ghost(m.material); m.castShadow = m.receiveShadow = false; } }); o.rotation.y = Math.PI; G.scene.add(o); G.say('A light ahead. On YOUR track!', 4); sfx.ghost();
     q.step = (dt) => {
       if (q.x > -95) { this.want = .95; q.x -= (G.v + 13) * dt; o.position.set(q.x, 0, 1.9); if (!q.hit && q.x < 6) { q.hit = 1; sfx.ghost(); S.fire *= .65; G.say('It drives right through you! It is so cold that your fire shrinks.', 4); } } else { o.visible = false; if (!q.said) { q.said = 1; G.say('It left lights over the roofs. Jump and catch them!', 5); } }
-      if (q.hit && q.w.length < 6 && q.x < -12 - q.w.length * 6) { const c = centre(1 + (q.w.length % Math.max(1, T.n - 1))) + R(-3.5, 3.5), x = T.roof(c) === null ? centre(Math.min(2, T.n - 1)) + R(-3, 3) : c, w = made('wisp'); G.scene.add(w); q.w.push({ o: w, x, t: R(0, 6), n: q.w.length }); }
+      if (q.hit && q.w.length < 6 && q.x < -12 - q.w.length * 6) { const c = centre(1 + (q.w.length % Math.max(1, T.n - 1))) + R(-3, 3), x = T.roof(c) === null ? centre(Math.min(2, T.n - 1)) + R(-3, 3) : c, w = made('wisp'); G.scene.add(w); q.w.push({ o: w, x, t: R(0, 6), n: q.w.length }); }
       const P = G.player; for (const w of q.w) if (!w.got) { w.t += dt; const y = 6.35 + Math.round(Math.sin(w.t * 2) * 3) * .07; w.o.position.set(w.x, y, .2); if (P.on !== 'ground' && Math.abs(P.x - w.x) < 1 && P.y + 1.6 > y - .3 && P.y < y) { w.got = 1; w.o.removeFromParent(); G.got(give(w.n % 2 ? { gold: 1 } : { gears: 2 }), w.x, 6.5); sfx.wisp(); } }
       if (q.x <= -95 && (q.t > 34 || G.crawl || (q.w.length > 5 && q.w.every((w) => w.got)))) q.gone = true;
     }; return q;
@@ -89,7 +89,7 @@ export class Odds {
   crows() { const G = this.G, L = flock(G.life, 'crow', Math.min(5, 2 + G.train.n - 2)); G.say('Crows! They steal your cargo from the roofs. Chase them away!', 6); return { step() { if (L.every((f) => f.gone || f.st === 'dead')) this.gone = true; } }; }
   // a bomb is hidden on the train
   bomb() {
-    const G = this.G, T = G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), k = S.train[i].k, o = made('bomb'), q = { o, k, dx: any([-3.1, 3.1]), left: 38, tick: 0, free: () => o.removeFromParent() }; G.scene.add(o); G.say('Tick, tock... Somebody hid a bomb in one of your wagons! Find it!', 6); sfx.warn();
+    const G = this.G, T = G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), k = S.train[i].k, o = made('bomb'), q = { o, k, dx: any([-2.5, 2.5]), left: 38, tick: 0, free: () => o.removeFromParent() }; G.scene.add(o); G.say('Tick, tock... Somebody hid a bomb in one of your wagons! Find it!', 6); sfx.warn();
     q.step = (dt) => {
       const n = S.train.findIndex((u) => u.k === k), P = G.player; if (n < 0) { q.gone = true; return; } q.i = n; const x = centre(n) + q.dx;
       if (q.out) { q.fly += dt; o.position.set(q.out - q.fly * (4 + G.v), 2.2 + q.fly * 5 - q.fly * q.fly * 9, .5 + q.fly * 5); o.rotation.z = q.fly * 9; if (q.fly > .95) { G.fx.boom(o.position.x, .4, o.position.z); sfx.boom(); G.shake = Math.max(G.shake, .4); q.gone = true; } return; }

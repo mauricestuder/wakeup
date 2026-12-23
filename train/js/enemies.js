@@ -6,7 +6,7 @@ import { pose, gallop, beast } from './pose.js';
 import { flap, stepBird, flock } from './flyers.js';
 import { FOES, UNITS, GEAR } from './data.js';
 import { S, lvl, stat, give } from './state.js';
-import { FLOOR, ROOF, centre, gapX, ladderX, GUN } from './train.js';
+import { FLOOR, ROOF, centre, gapX, ladderX, GUN, HALF } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
@@ -29,7 +29,7 @@ export class Life {
     const f = this.foe(kind, c.x, 1.4, c.z); f.car = c; f.off = -.05; f.horse = true; c.foes.push(f); this.cars.push(c); return c;
   }
   wolf(kind, n) {
-    const o = new THREE.Group(), T = this.G.train, c = { o, pack: true, x: T.tail - 22 - n * 3.2, z: 3.3 + (n % 3) * .75, to: centre(clamp(1 + n % 3, 1, T.n - 1)) + rnd(-4, 4), t: 0, hp: 9, foes: [], next: rnd(.6, 2) + n * .9, i: 1 }, f = this.foe(kind, c.x, -.28, c.z); this.G.scene.add(o); f.car = c; f.off = 0; c.foes.push(f); this.cars.push(c); return c;
+    const o = new THREE.Group(), T = this.G.train, c = { o, pack: true, x: T.tail - 22 - n * 3.2, z: 3.3 + (n % 3) * .75, to: centre(clamp(1 + n % 3, 1, T.n - 1)) + rnd(-3, 3), t: 0, hp: 9, foes: [], next: rnd(.6, 2) + n * .9, i: 1 }, f = this.foe(kind, c.x, -.28, c.z); this.G.scene.add(o); f.car = c; f.off = 0; c.foes.push(f); this.cars.push(c); return c;
   }
   // from the trees and houses above the track right onto the train
   drop(kind, n) { const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), x = centre(i) + rnd(-3, 3), r = T.roof(x), f = this.foe(kind, x + 9, 17, -7); f.st = 'jump'; f.from = [x + 9, 17, -7]; f.to = r === null ? [T.gate(x).x, FLOOR, .3] : [x, r, .1]; f.t = -.5 - n * .7; f.r.o.position.set(...f.from); return f; }
@@ -50,7 +50,7 @@ export class Life {
   target(f) { const m = this.G.job?.at ?? -1; if (m > 0 && Math.random() < .4 && S.train[m].hp > 0) { f.goal = m; f.spot = centre(m) + rnd(-2, 2); return; } const L = S.train.map((u, i) => i).filter((i) => S.train[i].hp > 0 && !(f.y > 3 && S.train[i].k === 'tender')); f.goal = L.length ? L.sort((a, b) => Math.abs(centre(a) - f.x) + rnd(0, 9) - Math.abs(centre(b) - f.x) - rnd(0, 9))[0] : 1; f.spot = f.goal === 0 ? -4.4 : centre(f.goal) + rnd(-2, 2); }
   stepFoe(f, dt) {
     const G = this.G, T = G.train, P = G.player; f.t += dt; f.cd -= dt; let how = 'idle', speed = 0;
-    if (f.car) return; if (f.fly) return stepBird(this, f, dt);
+    if (f.car) return; if (f.stun > 0 && f.st === 'walk') { f.stun -= dt; f.vx = damp(f.vx, 0, 6, dt); (f.fly ? flap : act)(f.fly ? f.r : f, 'idle', dt, { face: f.face, big: f.size > 1 }); f.r.o.position.set(f.x, f.y, f.z); return; } if (f.fly) return stepBird(this, f, dt);
     if (f.st === 'jump') { const k = clamp(f.t / .7), [a, b, c] = f.from, [x, y, z] = f.to; f.x = lerp(a, x, k); f.y = lerp(b, y, k) + Math.sin(k * 3.1416) * 1.7; f.z = lerp(c, z, k); how = 'air'; if (k >= 1) { f.st = 'walk'; this.target(f); if (!f.beast) sfx.land(); } }
     else if (f.st === 'dead') { f.vy -= 20 * dt; f.x += (f.vx - (f.y < .3 ? G.v : 0)) * dt; f.y += f.vy * dt; f.z += 3.4 * dt * (f.t < 1 ? 1 : 0); if (f.y < -.2) { f.y = -.2; f.vy = 0; } how = 'down'; if (f.t > 3) f.gone = true; }
     else {
@@ -78,18 +78,18 @@ export class Life {
     const reach = (x, y) => Math.abs(y - P.y) < 1.5 && (x - P.x) * P.face > -.7 && Math.abs(x - P.x) < 2.15, near = this.foes.some((f) => free(f) && Math.abs(f.y - P.y) < 1.5 && Math.abs(f.x - P.x) < 2.6), nb = this.bombs.some((b) => b.st !== 'back' && Math.abs(b.x - P.x) < 2.6 && Math.abs(b.y - P.y) < 2.4);
     if (near) { const f = this.foes.filter((q) => free(q) && Math.abs(q.y - P.y) < 1.5).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; if (Math.abs(f.x - P.x) > .2) P.face = Math.sign(f.x - P.x); } else if (nb) { const b = this.bombs.filter((q) => q.st !== 'back').sort((a, q) => Math.abs(a.x - P.x) - Math.abs(q.x - P.x))[0]; P.face = Math.sign(b.x - P.x) || 1; }
     P.cd = .36; P.aimT = 0; P.r.swing = 1; sfx.swing(); for (const f of this.foes) if (free(f) && reach(f.x, f.y)) { this.damage(f, stat.hit(), P.face); did = true; }
-    for (const b of this.bombs) if (b.st !== 'back' && Math.abs(b.x - P.x) < 2.3 && Math.abs(b.y - P.y) < 2.4) { this.back(b); did = true; } if (this.boss?.near?.(P)) { this.boss.punch(stat.hit()); did = true; } if (!did && G.vines.hit()) return; if (did) { sfx.hit(); G.shake = Math.max(G.shake, .18); }
+    for (const b of this.bombs) if (b.st !== 'back' && Math.abs(b.x - P.x) < 2.3 && Math.abs(b.y - P.y) < 2.4) { this.back(b); did = true; } if (this.boss?.near?.(P)) { this.boss.punch(stat.hit()); did = true; } if (!did && (G.vines.hit() || G.spots.hit())) return; if (did) { sfx.hit(); G.shake = Math.max(G.shake, .18); }
   }
   // you shoot: at the nearest attacker, or straight ahead when there is nobody
   bow() {
     const P = this.G.player, T = this.G.train; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
-    let room = null; if (!t && P.inside && T.roof(P.x) !== null) { const c = centre(T.unitAt(P.x)); room = [c - 4.4, P.x > -6 ? -2.9 : c + 4.4]; }
+    let room = null; if (!t && P.inside && T.roof(P.x) !== null) { const c = centre(T.unitAt(P.x)); room = [c - HALF + .1, P.x > -6 ? -2.9 : c + HALF - .1]; }
     this.shoot(P.x + P.face * (room ? .3 : .9), P.y + 1.4, room ? .66 : P.z + .2, t, 0, 0, { v: [P.face * 34, room ? 0 : 1.2, 0], room }); sfx.bow();
   }
   // nearest thing the crossbow or the cannon can hit
   targets(far) { const L = []; if (this.boss?.alive) L.push(this.boss.mark()); for (const c of this.cars) if (!c.leave && c.x > this.G.train.tail - 22) L.push({ x: c.x, y: c.pack ? .5 : c.h ? 1.5 : 1.3, z: c.z, car: c }); if (far && this.G.block && this.G.block.x < 95 && this.G.block.x > 9) L.push({ x: this.G.block.x, y: 1, z: 0, block: this.G.block }); return L; }
   aim(R) { const P = this.G.player, in_ = P.inside && this.G.train.roof(P.x) !== null, L = in_ ? [] : this.targets(false); for (const f of this.foes) if (!f.car && f.st !== 'dead' && f.st !== 'jump' && f.st !== 'air' && Math.abs(f.y - P.y) < 1.3) L.push({ x: f.x, y: f.y + 1.1, z: f.z, foe: f }); return L.filter((t) => Math.abs(t.x - P.x) < R).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; }
-  shoot(x, y, z, t, big, n, free = {}) { const o = made(big ? 'ball' : 'bolt'); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, t, k: 0, a: [x, y, z], big, n, ...(t ? { d: Math.max(.1, Math.hypot(t.x - x, t.y - y, t.z - z)) } : free) }); }
+  shoot(x, y, z, t, big, n, free = {}, k) { const o = made(k || (big ? 'ball' : 'bolt')); if (k === 'coal') o.scale.setScalar(.45); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, t, toss: k, k: 0, a: [x, y, z], big, n, ...(t ? { d: Math.max(.1, Math.hypot(t.x - x, t.y - y, t.z - z)) } : free) }); }
   strike(t, n, big) {
     const G = this.G; if (t.foe) this.damage(t.foe, n, Math.sign(t.foe.x - G.player.x) || 1); else if (t.car) { const c = t.car; if (c.foes.length) this.damage(c.foes[c.foes.length - 1], n, -1); c.hp -= n; if (big && c.hp <= 0 && !c.leave) { for (const f of [...c.foes]) this.damage(f, 99, -1); c.leave = c.t; G.fx.boom(c.x, 1, c.z); sfx.boom(); } if (!c.foes.length) c.leave ||= c.t; }
     else if (t.boss) this.boss?.hurt(n * (big ? this.boss.K.cannon : .5)); else if (t.block && G.block) { G.breakBlock(true); } if (big) { G.fx.boom(t.x, t.y, t.z); sfx.boom(); }
@@ -130,7 +130,7 @@ export class Life {
       q.k += dt * (q.big ? 46 : 34) / q.d; const k = clamp(q.k), p = [o.position.x, o.position.y, o.position.z]; o.position.set(lerp(q.a[0], t.x, k), lerp(q.a[1], t.y, k) + Math.sin(k * 3.14) * q.d * .03, lerp(q.a[2], t.z, k)); turn(t.x - q.a[0], t.y - q.a[1], t.z - q.a[2]);
       if (dt > 0 && k < 1) q.v = [(o.position.x - p[0]) / dt, (o.position.y - p[1]) / dt, (o.position.z - p[2]) / dt];
       const lost = t.foe ? t.foe.gone || t.foe.st === 'dead' : c ? c.gone : t.boss ? !this.boss?.alive : t.block ? G.block !== t.block : false;
-      if (lost) { q.t = null; q.v ||= [t.x > q.a[0] ? 30 : -30, 0, 0]; } else if (k >= 1) { const s = Math.sign(t.x - q.a[0]) || 1, h = w || (t.boss && this.boss); this.strike(t, q.big || q.n || GEAR.bow.dmg[S.gear.bow], !!q.big); if (q.big || !h) q.gone = true; else this.stick(q, { o: h, x: t.x - h.x - s * .3, y: t.y - (h.y || 0), z: t.z - (h.z || 0) + .12 }); }
+      if (lost) { q.t = null; q.v ||= [t.x > q.a[0] ? 30 : -30, 0, 0]; } else if (k >= 1) { const s = Math.sign(t.x - q.a[0]) || 1, h = w || (t.boss && this.boss); this.strike(t, q.big || q.n || GEAR.bow.dmg[S.gear.bow], !!q.big); if (q.big || q.toss || !h) { q.gone = true; if (q.toss) { sfx.smash(); for (let i = 0; i < 9; i++) G.fx.dust(t.x, t.y, t.z + .3, q.toss === 'keg' ? [.6, .3, .2] : [.25, .25, .3], { vx: 6 * (Math.random() - .5), vy: 4 * Math.random(), s: .2 }); } } else this.stick(q, { o: h, x: t.x - h.x - s * .3, y: t.y - (h.y || 0), z: t.z - (h.z || 0) + .12 }); }
       return;
     }
     const v = q.v; v[1] -= (q.big ? 24 : 13) * dt; let x = o.position.x + v[0] * dt, y = o.position.y + v[1] * dt, z = o.position.z + v[2] * dt; turn(...v);
@@ -144,5 +144,5 @@ export class Life {
   stick(q, a) { q.in = a; const L = this.bolts.filter((b) => b.in && !b.gone); if (L.length > 8) L[0].gone = true; }
   // the cannon on the roof
   cannonAim() { const c = centre(S.train.findIndex((u) => u.k === 'cannon')); return this.targets(true).sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || Math.abs(a.x - c) - Math.abs(b.x - c))[0]; }
-  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(GUN - t.z, t.x - c); T.gun.kick = 1; const a = T.gun.yaw; this.shoot(c + Math.cos(a) * 1.8, 4.95, GUN - Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1]); this.G.fx.smoke(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, .3, { l: .9 }); this.G.fx.sparks(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
+  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(GUN - t.z, t.x - c); T.gun.kick = 1; const a = T.gun.yaw; this.shoot(c + Math.cos(a) * 1.8, 4.95, GUN - Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1] * (this.G.spots.heavy ? 2.5 : 1)); this.G.spots.heavy = false; this.G.fx.smoke(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, .3, { l: .9 }); this.G.fx.sparks(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
 }

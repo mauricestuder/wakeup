@@ -8,7 +8,7 @@ import { loadAll, model, made, rig, dropRig } from './assets.js';
 import { time, wind } from './mats.js';
 import { look, STYLES, PixelView } from './look.js';
 import { World } from './world.js';
-import { Train, FLOOR, SACK, centre, gapX } from './train.js';
+import { Train, FLOOR, SACK, centre, gapX, PITCH } from './train.js';
 import { Puffs, Dusk, Snow } from './fx.js';
 import { Player, GROUND, LANE } from './player.js';
 import { Life } from './enemies.js';
@@ -22,6 +22,7 @@ import { Crew, waiting } from './crew.js';
 import { settings } from './settings.js';
 import { Storm } from './storm.js';
 import { Jobs } from './wagons.js';
+import { Spots } from './spots.js';
 import { Vines } from './vines.js';
 import { Odds } from './surprises.js';
 import { Mission, offer } from './missions.js';
@@ -51,7 +52,7 @@ function begin(at = {}) {
   L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = made(G.world.L.block || 'barricade'); m.position.set(e.s, 0, 0); if (L.world === 3) m.rotation.y = -.75; G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') G.addHooks(e.s, e.n); });
   if (L.haven) { const h = HAVEN[WORLDS[L.world].id], r = rig(h.rig); r.o.position.set(L.len + 47, GROUND, LANE - .1); G.world.g.add(r.o); G.npc = { r, h, s: L.len + 47 }; }
   G.crew.start(at.leg || L.haven || S.tut !== null || (S.world === 0 && !S.leg) ? null : waiting()); G.jobs.start();
-  G.cold = !!WORLDS[L.world].cold; if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {}; if (G.tut) { const i = S.tut; G.tut.end(); S.tut = i; } G.tut = null; if (S.tut !== null && !side && !at.leg) { if (G.sEnd - S.D > 60) { L.events.forEach((e, i) => { S.done[i] = 1; }); for (const p of props.filter((q) => q.hook)) { p.o.removeFromParent(); p.post.removeFromParent(); } props = props.filter((q) => !q.hook); $('#msg').classList.remove('on'); G.tut = new Tutor(G); } else S.tut = null; } G.vines.start(); at.leg ? G.job.clear() : G.job.start();
+  G.cold = !!WORLDS[L.world].cold; if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {}; if (G.tut) { const i = S.tut; G.tut.end(); S.tut = i; } G.tut = null; if (S.tut !== null && !side && !at.leg) { if (G.sEnd - S.D > 60) { L.events.forEach((e, i) => { S.done[i] = 1; }); for (const p of props.filter((q) => q.hook)) { p.o.removeFromParent(); p.post.removeFromParent(); } props = props.filter((q) => !q.hook); $('#msg').classList.remove('on'); G.tut = new Tutor(G); } else S.tut = null; } G.vines.start(); G.spots.start(); at.leg ? G.job.clear() : G.job.start();
 }
 function clearProps() { for (const p of props) { p.o.removeFromParent(); p.post?.removeFromParent(); } props = []; lootG?.removeFromParent(); if (G.npc) { dropRig(G.npc.r); G.npc = null; } }
 G.addHooks = (at, n) => { for (let q = 0; q < n; q++) { const s = at + q * 30, a = made('hook'), c = made('coal'); a.position.set(s, -.1, 0); c.position.set(s, SACK, .2); a.scale.y = (SACK + .1) / 5.85; G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } };
@@ -78,7 +79,7 @@ G.rebuilt = () => { G.train.build(); hud.build(); G.jobs.start(); G.job.start();
 // a wagon was sold: everything behind it moves up
 G.sold = (i) => {
   for (const b of G.life.bolts) if (b.in && !b.in.o && !b.in.ground) b.gone = true;
-  const T = G.train, P = G.player, L = G.life, a = gapX(i - 1), b = gapX(i), up = (x) => (x > a ? x : x > b ? a : x + 10); G.useP = 0;
+  const T = G.train, P = G.player, L = G.life, a = gapX(i - 1), b = gapX(i), up = (x) => (x > a ? x : x > b ? a : x + PITCH); G.useP = 0;
   if (P.on !== 'ground') { P.x = up(P.x); P.i = T.gate(P.x).i; } for (const c of G.crew.m) { c.x = up(c.x); c.fix = undefined; if (c.to) c.to = up(c.to); }
   for (const f of L.foes) if (!f.car && f.st !== 'dead') { f.x = up(f.x); if (f.to) f.to[0] = up(f.to[0]); L.target(f); } for (const c of L.cars) { c.to = up(c.to); c.i = Math.min(c.i, T.n - 1); } for (const q of L.bombs) { q.x = up(q.x); q.to[0] = up(q.to[0]); q.ring.position.x = q.to[0]; }
 };
@@ -114,22 +115,23 @@ function interact(dt) {
   else if (P.on === 'ground') {
     const s = S.D + P.x; let best = 1.25; for (const p of props) if (p.loot && (p.k === 'crate' || p.k === 'chest') && Math.abs(p.s - s) < best) { best = Math.abs(p.s - s); n = { label: p.k === 'crate' ? 'Open the crate' : 'Open the chest', word: 'Open', hold: p.k === 'crate' ? .45 : 1, done: () => openBox(p) }; }
     if (G.npc && Math.abs(G.npc.s - s) < 1.6) n = { label: `Talk to ${G.npc.h.who}`, word: 'Talk', tap: () => { G.state = 'menu'; hud.text(G.npc.h.who, G.npc.h.lines, 'Goodbye', () => { G.state = 'play'; if (!S.seen['gift' + S.world]) { S.seen['gift' + S.world] = 1; G.got(give({ gears: 3, wood: 8 }), P.x, 2); sfx.chest(); save(); } }, 'haven'); } };
-    const gu = G.crew.guest; if (gu && Math.abs(gu.s - s) < 1.7) n = { label: `Take ${CREW[gu.k].name} aboard (${CREW[gu.k].job})`, word: 'Come!', tap: () => { G.crew.join(); save(); } };
-    const g = T.gate(P.x); if (!n && g.d < 1 && P.y < .8) n = { label: 'Get on the train', word: 'Get on', tap: () => P.board(g) };
+    n ||= G.spots.ground(); const gu = G.crew.guest; if (gu && Math.abs(gu.s - s) < 1.7) n = { label: `Take ${CREW[gu.k].name} aboard (${CREW[gu.k].job})`, word: 'Come!', tap: () => { G.crew.join(); save(); } };
+    const g = T.gate(P.x); if ((!n || P.vx > 1 && !G.useP) && g.d < 1 && P.y < .8) n = { label: 'Get on the train', word: 'Get on', tap: () => P.board(g) };
   } else if (P.on === 'train' && P.air < .15 && !foeNear) {
     const g = T.gate(P.x), i = T.unitAt(P.x), u = S.train[i], c = centre(i), low = P.y < 3;
     if (low && g.d < .75 && (G.canLeave() || G.halt)) n = { label: 'Get off', word: 'Get off', tap: () => P.leave(g) };
-    else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 7, P.y + .5, .5, { vy: 2 }); } };
+    else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 5.6, P.y + .5, .5, { vy: 2 }); } };
     else if ((n = G.vines.near()));
     else if (low) {
       if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Jump for the sacks over the track', word: 'Empty', tap: () => sfx.no() }; } }
-      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
+      if (!n && !wear(u)) n = G.spots.near(i, u, P.x - c);
+      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage' && !wear(u)) n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
       if ((!n || n.soft) && wear(u)) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
     }
   }
   G.near = n; P.act = ''; if (!n) { G.useP = 0; return; }
   if (n.tap) { G.useP = 0; if (hit('use')) { sfx.ui(); n.tap(); } return; }
-  if (inp.use && !n.soft) { P.act = n.act || ''; if (n.act === 'shovel') { P.face = 1; P.x = damp(P.x, -3.5, 8, dt); } if (n.rest) { S.hp = Math.min(stat.health(), S.hp + UNITS.sleeper.rest[lvl('sleeper') - 1] * dt); G.useP = S.hp / stat.health(); if ((G.restT = (G.restT || 0) - dt) < 0) { G.restT = .9; sfx.rest(); } return; } G.useP += dt / n.hold; if (G.useP >= 1) { G.useP = 0; n.done(); } } else { G.useP = n.wait ?? 0; if (n.wait === 1) G.useP = 0; }
+  if (inp.use && !n.soft) { P.act = n.act || ''; n.work?.(); if (n.act === 'shovel') { P.face = 1; P.x = damp(P.x, -3.5, 8, dt); } if (n.rest) { S.hp = Math.min(stat.health(), S.hp + UNITS.sleeper.rest[lvl('sleeper') - 1] * dt); G.useP = S.hp / stat.health(); if ((G.restT = (G.restT || 0) - dt) < 0) { G.restT = .9; sfx.rest(); } return; } G.useP += dt / n.hold; if (G.useP >= 1) { G.useP = 0; n.done(); } } else { G.useP = n.wait ?? 0; if (n.wait === 1) G.useP = 0; }
 }
 function openBox(p) { const o = open(p.k, p.id, G.leg.seed, G.leg.world), g = give(o); S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'crate' ? sfx.crate : sfx.chest)(); for (let i = 0; i < 9; i++) G.fx.dust(p.s - S.D, .4, p.z, [.62, .44, .27], { vy: 3 * Math.random(), vx: 4 * (Math.random() - .5) }); G.got(g, p.s - S.D, 1.3); if (!Object.keys(g).length) hud.say(TIPS.full); }
 
@@ -189,7 +191,7 @@ function play(dt) {
   drive(d, { n: S.train.length, engine: e.lv, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, crawl: G.crawl, halt: G.halt, boost: G.jobs.boost > 0, dusk: stat.dusk(w.dusk), surge: G.storm.on, slack: G.life.boss ? .75 : DRIVE.slack[+S.hard], engineHp: e.hp / maxHp(e), vines: G.vines.sum }, dt); Object.assign(S, { fire: G.halt ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v;
   if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
   if (S.gap <= 0) return fail('dusk');
-  if (hit('hit')) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); G.vines.step(dt); G.odd.step(dt); events(dt); G.storm.step(dt); if (G.state !== 'play') return; G.job.step(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
+  if (hit('hit') && !G.spots.throwKeg()) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); G.vines.step(dt); G.spots.step(dt); G.odd.step(dt); events(dt); G.storm.step(dt); if (G.state !== 'play') return; G.job.step(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
   worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   // the cannon looks for a target twice a second as soon as it is loaded; level 3 fires a second ball right after the first
@@ -205,8 +207,8 @@ function step(dt) {
   if (G.v > 8 && q && Math.random() < q * 5) { G.fx.dust(-Math.random() * T.len, -.2, 1.8, G.world.L.dust, { a: .2 }); }
   // camera
   const g = G.tall, title = G.state === 'title', want = title ? (g ? 46 : 31) : (g ? 37 : 23) + (G.life.boss ? (g ? 5 : 7) : 0), tx = title ? -12 + Math.sin(G.t * .12) * 5 : P.x + P.face * 1.4 + (G.block && P.y > 3 ? 3 : 0), ty = title ? 3.4 : (P.on === 'ground' || inside ? 2.6 : 4.6) + (G.life.boss?.K.tall ? .8 : 0); cx = Math.abs(cx - tx) > 40 ? tx : damp(cx, tx, 3.2, dt); cy = damp(cy, ty, 3.5, dt); if (Math.abs(cy - ty) < .03) cy = ty; dist = damp(dist, want, 2.2, dt); if (Math.abs(dist - want) < .06) dist = want; zoom = dist !== want; G.shake = Math.max(0, G.shake - dt * 2.2); const s = G.shake * G.shake * .22; cam.position.set(cx + (Math.random() - .5) * s, cy + (g ? 4.4 : 2.6) + (Math.random() - .5) * s, dist); cam.lookAt(cx, cy - (g ? 1.4 : 0), 0);
-  const D = G.hold ?? S.D, tun = G.world.holes?.some(([a, b]) => D + cx > a && D + cx < b) ? 1 : 0; G.storm.look(live ? dt : 0); G.odd.look(live ? dt : 0); G.vines.look(); G.world.frame(dt, G.t, D, cam, cx, S.gap, tun, Math.max(G.storm.near, G.odd.dark) * (1 - tun), G.storm.lit); G.snow.step(G.t, D, cx, G.world.L.snow ? 1 - G.world.dark : 0); G.dusk.step(dt, G.t, Math.min(T.tail + 12 - Math.min(S.gap, 120) * .22 - Math.max(0, S.gap - 120) * .05, G.leg?.haven ? G.sEnd - 34 - D : 99), clamp(1 - S.gap / 200)); if (G.dusk.flash === 1 && S.gap < 260 && live) sfx.thunder(); T.lamp.intensity = damp(T.lamp.intensity, (inside ? 6 : 0) + tun * 9, 6, dt);
-  hud.draw(dt); audioFrame(dt, { roof: P.on !== 'ground' && P.y > 3, v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1.1 - S.gap / 170), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && (G.life.danger || G.storm.on), world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
+  const D = G.hold ?? S.D, tun = G.world.holes?.some(([a, b]) => D + cx > a && D + cx < b) ? 1 : 0; G.storm.look(live ? dt : 0); G.odd.look(live ? dt : 0); G.vines.look(); G.spots.pose(); G.world.frame(dt, G.t, D, cam, cx, S.gap, tun, Math.max(G.storm.near, G.odd.dark) * (1 - tun), G.storm.lit); G.snow.step(G.t, D, cx, G.world.L.snow ? 1 - G.world.dark : 0); G.dusk.step(dt, G.t, Math.min(T.tail + 12 - Math.min(S.gap, 120) * .22 - Math.max(0, S.gap - 120) * .05, G.leg?.haven ? G.sEnd - 34 - D : 99), clamp(1 - S.gap / 200)); if (G.dusk.flash === 1 && S.gap < 260 && live) sfx.thunder(); T.lamp.intensity = damp(T.lamp.intensity, (inside ? 6 : 0) + tun * 9, 6, dt);
+  hud.draw(dt); audioFrame(dt, { roof: P.on !== 'ground' && P.y > 3, v: live ? G.v : 0, fire: S.fire / 100, inside, tunnel: tun, dusk: clamp(1.1 - S.gap / 170), cab: inside && P.x > -7 ? 1 : 0, vent: G.vent && G.state === 'play', fight: G.state === 'play' && (G.life.danger || G.storm.on), song: G.spots.radio, world: G.halt || G.state === 'menu' ? 'haven' : G.world.id, playing: live }); endInput();
 }
 
 // ---------- title
@@ -221,8 +223,8 @@ function title(had) {
 function start(then) { fade(() => { $('#screen').hidden = true; $('#ui').hidden = false; then(); if (coarse && innerWidth < innerHeight) hud.say('Turn your phone sideways to see more of your train.', 5); }); }
 
 async function boot() {
-  setup(); initInput($('#gl')); document.fonts?.load('40px "Jersey 15"').catch(() => {}); await loadAll(['engine', 'wagons', 'people', 'places', 'damage', 'hills', 'canyon', 'north', 'city'], (p) => { $('#load i').style.width = p * 100 + '%'; });
-  G.fx = new Puffs(scene, G.quality ? 520 : 260); G.snow = new Snow(scene, G.quality ? 620 : 330); G.dusk = new Dusk(scene, G.quality ? 90 : 55); G.train = new Train(scene, G.fx); G.world = new World(scene, G.quality); G.player = new Player(G); G.life = new Life(G); G.storm = new Storm(G); G.crew = new Crew(G); G.jobs = new Jobs(G); G.odd = new Odds(G); G.vines = new Vines(G); G.job = new Mission(G); G.hud = hud = new Hud(G);
+  setup(); initInput($('#gl')); document.fonts?.load('40px "Jersey 15"').catch(() => {}); await loadAll(['engine', 'wagons', 'people', 'places', 'damage', 'hills', 'canyon', 'north', 'city', 'things'], (p) => { $('#load i').style.width = p * 100 + '%'; });
+  G.fx = new Puffs(scene, G.quality ? 520 : 260); G.snow = new Snow(scene, G.quality ? 620 : 330); G.dusk = new Dusk(scene, G.quality ? 90 : 55); G.train = new Train(scene, G.fx); G.world = new World(scene, G.quality); G.player = new Player(G); G.life = new Life(G); G.storm = new Storm(G); G.crew = new Crew(G); G.jobs = new Jobs(G); G.odd = new Odds(G); G.vines = new Vines(G); G.spots = new Spots(G); G.job = new Mission(G); G.hud = hud = new Hud(G);
   const had = restore(), keepS = JSON.stringify(S); if (!had) { S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon'].map((k) => unit(k)); S.coal = 30; }
   // the title shows your own train on a quiet piece of the line
   const L = makeLeg(7, Math.min(WORLDS.length - 1, S.world), 1, 'quiet'); L.events = []; L.time = 1; L.haven = false; L.loot = []; S.D = 60; begin({ leg: L }); document.body.classList.remove('playing'); const back = () => { for (const k in S) delete S[k]; Object.assign(S, JSON.parse(keepS)); }; G.fromTitle = back;

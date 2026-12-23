@@ -202,16 +202,16 @@ def checks():
 
 # wagon: [painting, middle, height of the middle, widest, highest (metres)]. A strip (width 0) is repeated along the whole wagon
 WALLS = {
-    'sleeper': [(night, -.2, 2.93, 3.4, 1.8), (lambda: dots(8, 'y', 'w'), 0, 1.62, 0, .7)],
+    'sleeper': [(night, 0, 2.93, 3.7, 1.8), (lambda: dots(8, 'y', 'w'), 0, 1.62, 0, .7)],
     'storage': [(box, 0, 2.93, 4.5, 1.8), (lambda: zig(8, 'T', 'y'), 0, 1.62, 0, .7)],
-    'workshop': [(tools, .9, 2.93, 4.5, 1.8), (lambda: dots(8, 'y', 'k'), 0, 1.62, 0, .7)],
+    'workshop': [(tools, .75, 2.93, 4.5, 1.8), (lambda: dots(8, 'y', 'k'), 0, 1.62, 0, .7)],
     'cannon': [(comet, 0, 2.93, 4.4, 1.8), (lambda: teeth(6), 0, 1.62, 0, .7)],
-    'lookout': [(compass, -.2, 2.93, 3.4, 1.8), (lambda: zig(8, 'b', 'w'), 0, 1.62, 0, .7)],
+    'lookout': [(compass, 0, 2.93, 3.4, 1.8), (lambda: zig(8, 'b', 'w'), 0, 1.62, 0, .7)],
     'crane': [(hook, 0, 2.93, 4.2, 1.8), (lambda: stripes(8, 'k', 'y'), 0, 1.62, 0, .7)],
-    'greenhouse': [(lambda: garden(), 0, 1.6, 9, .8)],
+    'greenhouse': [(lambda: garden(), 0, 1.6, 7, .8)],
     'kitchen': [(pot, 0, 2.93, 3.7, 1.8), (lambda: checks(), 0, 1.62, 0, .7)],
-    'generator': [(bolt, .9, 2.93, 4.5, 1.8), (lambda: stripes(8, 'n', 'o'), 0, 1.62, 0, .7)],
-    'tender': [(lambda: words('LAST TRAIN', 'y', 2), 0, 1.7, 8.8, .9)],
+    'generator': [(bolt, .75, 2.93, 4.5, 1.8), (lambda: stripes(8, 'n', 'o'), 0, 1.62, 0, .7)],
+    'tender': [(lambda: words('LAST TRAIN', 'y', 2), 0, 1.7, 6.9, .9)],
 }
 
 

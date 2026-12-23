@@ -27,6 +27,6 @@ export function fit(L, c, w) {
     const { k, i, burnt } = m.userData, [, , w, h, ...R] = ART[k][i]; let q = 0, n = 1, best = 0;
     R.forEach((r, j) => { const c = Math.min(Math.floor(h / (r.length * look.px)), w ? Math.floor(w / (r[0].length * look.px)) : 99); if (c * r.length > best) { best = c * r.length; q = j; n = c; } });
     m.position.x = (Math.floor((c + ART[k][i][0]) / look.px) + (w % 2 ? 0 : .5)) * look.px - c;      // its middle is never on the edge between two pixels
-    m.material = paint(k, i, q, burnt); m.material.userData.n.value = n; m.scale.set(w ? (R[q][0].length * n + 4) * look.px : 8.9, (R[q].length * n + 4) * look.px * 1.1, 1);
+    m.material = paint(k, i, q, burnt); m.material.userData.n.value = n; m.scale.set(w ? (R[q][0].length * n + 4) * look.px : 6.9, (R[q].length * n + 4) * look.px * 1.1, 1);
   }
 }

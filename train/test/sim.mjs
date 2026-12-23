@@ -11,7 +11,7 @@ let bad = 0, seen = 0; const is = (ok, t) => { console.log(ok ? '  ok  ' : ' FAI
 
 function leg(P, r) {
   const L = makeLeg(S.seed, S.world, S.leg, S.track), w = WORLDS[S.world], d = { fire: S.fire, coal: S.coal, v: S.v, gap: S.gap, D: 0 };
-  let t = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), tail = 5.5 + S.train.length * 10;
+  let t = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), tail = 5.5 + S.train.length * 8;
   while (d.D < len + LOOT + 15 + tail) {
     const dt = .1; t += dt; busy -= dt; look -= dt; if (t > 1500) return { fail: 'time', t };
     const crawl = d.D > len - 30, e = todo[0]; let brake = false;
