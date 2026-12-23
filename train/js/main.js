@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, wear, give, checkpoint, lose, unit, practice } from './state.js';
 import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW } from './data.js';
 import { drive, shovel } from './sim.js';
-import { makeLeg, open, LOOT } from './route.js';
+import { makeLeg, open, LOOT, standAt, stationName } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
 import { time, wind } from './mats.js';
 import { look, STYLES, PixelView } from './look.js';
@@ -46,7 +46,7 @@ function render() { R.info.reset(); view.render(G.world, dist, !zoom); }
 function begin(at = {}) {
   const w = S.world >= WORLDS.length ? S.sw : S.world, side = S.world >= WORLDS.length; const L = G.leg = at.leg || (side ? makeLeg(S.seed, w, 3, S.track, S.sides + 2) : makeLeg(S.seed, w, S.leg, S.track)); if (side) L.side = true; if (S.tut !== null && !side && !S.push && S.D < 5) S.push = 640 - L.len; L.len += S.push;      // the ride with the tutorial is short
   G.sEnd = L.len; G.push = 0; G.hold = null;
-  G.train.build(); hud.build(); G.world.start(L, G.train.len); G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); G.storm.clear(); G.odd.clear(); clearProps(); L.events.forEach((e, i) => { if (e.t !== 'boss' && e.s < S.D - 60) S.done[i] = 1; }); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
+  G.train.build(); hud.build(); G.world.start(L, G.train.len, at.leg ? null : { s: -standAt(0, G.train.len), name: side || S.leg || !w ? stationName(S.seed, w, side ? 3 : S.leg) : WORLDS[w - 1].haven }); G.stand = 0; G.crawl = false; G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); G.storm.clear(); G.odd.clear(); clearProps(); L.events.forEach((e, i) => { if (e.t !== 'boss' && e.s < S.D - 60) S.done[i] = 1; }); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
   const P = G.player; P.place(-3.8); cx = P.x; lootG = new THREE.Group(); G.world.g.add(lootG);
   for (const o of L.loot) if (!S.got[o.id]) { const m = made(o.k); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
   L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = made(G.world.L.block || 'barricade'); m.position.set(e.s, 0, 0); if (L.world === 3) m.rotation.y = -.75; G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') G.addHooks(e.s, e.n); });
@@ -70,11 +70,11 @@ const fade = (then, ms = 500) => { if (TEST) { then(); return; } G.state = 'wait
 function stopMenu(tab = 'track') { G.state = 'menu'; document.body.classList.remove('playing'); const side = S.world >= WORLDS.length; hud.train(tab, side ? 'side' : S.leg === 0 && S.world > 0 ? 'haven' : 'stop'); }
 function endLeg() {
   if (practice.on) { G.tutEnd(); fade(() => { G.state = 'menu'; document.body.classList.remove('playing'); hud.text('You are ready!', ['At every station you build your train and pick the next track.'], 'To the title', () => location.reload(), 'hills'); }); return; }
-  const L = G.leg; S.stats.legs++; S.again = 0; S.at = 'stop'; S.v = 10; S.gap = Math.max(S.gap, 150); for (const u of S.train) u.fire = 0; G.life.clear(); G.odd.clear(); let letter; const job = G.job.end(); if (job) (job.ok ? sfx.chest : sfx.no)();
+  const L = G.leg; S.stats.legs++; S.again = 0; S.at = 'stop'; S.v = 0; S.gap = Math.max(S.gap, 150); for (const u of S.train) u.fire = 0; G.life.clear(); G.odd.clear(); let letter; const job = G.job.end(); if (job) (job.ok ? sfx.chest : sfx.no)();
   if (L.side) S.sides++; else if (L.haven) { S.world++; S.leg = 0; S.hp = stat.health(); S.coal = Math.max(S.coal, COAL.haven); S.gap = DRIVE.gapStart; for (const u of S.train) u.hp = Math.max(u.hp, maxHp(u) * .7); } else { letter = LETTERS[WORLDS[L.world].id]?.[S.leg]; S.leg++; }
   G.hold = S.D; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; checkpoint(); save(); fade(() => { if (letter || job) { G.state = 'menu'; hud.text(job ? job.ok ? 'Mission done!' : 'Mission failed' : 'Found at the station', [...(job ? [hud.paid(job)] : []), ...(letter ? [letter] : [])], 'Go on', () => stopMenu()); } else stopMenu(); }, 700);
 }
-G.depart = (track, w) => { S.track = track; S.sw = w; S.task = S.world >= WORLDS.length ? offer(S.seed, w, 3, track, S.sides + 2) : offer(S.seed, S.world, S.leg, track); S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 10; S.fire = Math.max(S.fire, 48); S.warm = 100; S.charge = 1; S.ripe = 1; G.cannonT = 0; checkpoint(); save(); fade(() => begin()); };
+G.depart = (track, w) => { S.track = track; S.sw = w; S.task = S.world >= WORLDS.length ? offer(S.seed, w, 3, track, S.sides + 2) : offer(S.seed, S.world, S.leg, track); S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 0; S.fire = Math.max(S.fire, 60); S.warm = 100; S.charge = 1; S.ripe = 1; G.cannonT = 0; checkpoint(); save(); fade(() => begin()); };
 G.rebuilt = () => { G.train.build(); hud.build(); G.jobs.start(); G.job.start(); };
 // a wagon was sold: everything behind it moves up
 G.sold = (i) => {
@@ -83,13 +83,14 @@ G.sold = (i) => {
   if (P.on !== 'ground') { P.x = up(P.x); P.i = T.gate(P.x).i; } for (const c of G.crew.m) { c.x = up(c.x); c.fix = undefined; if (c.to) c.to = up(c.to); }
   for (const f of L.foes) if (!f.car && f.st !== 'dead') { f.x = up(f.x); if (f.to) f.to[0] = up(f.to[0]); L.target(f); } for (const c of L.cars) { c.to = up(c.to); c.i = Math.min(c.i, T.n - 1); } for (const q of L.bombs) { q.x = up(q.x); q.to[0] = up(q.to[0]); q.ring.position.x = q.to[0]; }
 };
-G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = Math.max(3, G.v); save(); };
+G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = S.D < 5 ? 0 : Math.max(3, G.v); save(); };
 
 // ---------- things other files call
 G.test = TEST; G.say = (t, s, face) => hud.say(t, s, face);
 const tip = (k, t = TIPS[k], s = 5) => { if (S.seen[k]) return false; S.seen[k] = 1; hud.say(t, s); return true; };
 const warn = (k, t, s = 4) => { if ((G.warned[k] || -99) > G.t - 14) return; G.warned[k] = G.t; hud.say(t, s); sfx.warn(); };
-G.canLeave = () => G.v < DRIVE.crawl + 1.6 && S.D > G.sEnd - 40;
+G.canLeave = () => G.v < DRIVE.crawl + 1.6 && S.D > G.sEnd - 40 && !G.leaving;
+G.goNow = () => { G.stand = .01; };
 G.screen = (x, y, z = 1) => { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; };
 G.got = (o, x, y) => { const t = Object.entries(o).map(([k, n]) => `+${n} ${k === 'coal' ? 'Coal' : MATS[k]}`); if (t.length) hud.pop(...G.screen(x, y), t.join('<br>')); };
 G.alarm = (what, i) => { if (what === 'snowed') warn('snowed', TIPS.snowed, 3); if (what === 'fire') warn('fire' + i, `The ${UNITS[S.train[i].k].name.toLowerCase()} ${TIPS.fire}`); };
@@ -163,12 +164,21 @@ function burning(e, i, d, dt) {
   if (d < 0 && D + T.tail < e.s + e.len && (G.burnT = (G.burnT ?? .8) - dt) < 0) { G.burnT = .9; if (G.v < FAST_BRIDGE && Math.random() < .25 + (FAST_BRIDGE - G.v) / 7) { const L = S.train.map((u, q) => q).filter((q) => S.train[q].hp > 0 && S.train[q].fire <= 0 && centre(q) + D > e.s && centre(q) + D < e.s + e.len), q = L[(Math.random() * L.length) | 0]; if (q !== undefined) { S.train[q].fire = 1; sfx.ignite(); G.alarm('fire', q); } } }
   if (D + T.tail > e.s + e.len + 4 && !S.done['f' + i]) { S.done['f' + i] = 1; sfx.crash(); sfx.boom(); G.shake = Math.max(G.shake, .5); S.gap = Math.min(DRIVE.gapMax, S.gap + 45); hud.say(TIPS.burnEnd, 4); }
 }
-function station() {
-  const L = G.leg, D = S.D, P = G.player, tail = D + G.train.tail, s = G.sEnd; G.crawl = false; if (G.life.boss) return;
-  if (D > s - 14 - Math.max(0, G.v * G.v - DRIVE.crawl ** 2) / (2 * DRIVE.brake) && !G.leaving) { if (L.haven) { G.crawl = true; if (D > s + 58) { if (!G.halt) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } } } else { G.crawl = tail < s + LOOT - 6; if (!G.crawl) { G.leaving = true; sfx.whistle(1); if (P.on === 'ground') hud.say('The train is leaving! Get on!', 4); } } if (!G.warned.st) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 9) || hud.say(G.crew.guest ? TIPS.guest : L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); } }
-  if (P.on === 'ground' && !L.haven && P.x < G.train.tail - (G.leaving ? 20 : 34)) { fail('missed'); return; }
-  if (P.on === 'ground' && !L.haven && P.x < G.train.tail + 6 && (G.tailT || 0) < G.t) { G.tailT = G.t + 6; hud.say('That is the last wagon! Get on!', 3); sfx.warn(); }
-  if (G.leaving && P.on !== 'ground' && tail > s + LOOT + 22) endLeg();
+function station(dt) {
+  const L = G.leg, D = S.D, P = G.player, T = G.train, s = G.sEnd, first = !G.warned.st; G.crawl = false; G.stopIn = undefined; if (G.life.boss) return;
+  // it brakes into the station, stands there for a while and leaves again. In a Haven it stands until you pull the whistle
+  const at = L.haven ? s + 62 : standAt(s, T.len); if (D < at - 8 - G.v * G.v / (2 * DRIVE.halt)) return;
+  if (!G.leaving) { G.crawl = true; G.stopIn = Math.max(0, at - D); }
+  if (first) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 7) || hud.say(G.crew.guest ? TIPS.guest : L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); }
+  if (L.haven) { if (!G.halt && G.v < .1 && G.stopIn < .5) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } return; }
+  if (!G.leaving && !G.stand && G.v < .1 && G.stopIn < .5) { G.stand = DRIVE.wait; sfx.douse(); for (let i = 0; i < 16; i++) G.fx.steam(3 + Math.random() * 2, .8, 1.4, { vz: 2, vy: 1, s: .5, l: 1 }); }
+  if (G.stand) {
+    const old = G.stand; G.stand -= dt; if (old > 7 && G.stand <= 7) { sfx.whistle(1); hud.say(P.on === 'ground' ? 'All aboard! The train leaves soon.' : 'All aboard!', 4); }
+    if (G.stand <= 0) { G.stand = 0; G.leaving = G.t; G.crawl = false; G.stopIn = undefined; sfx.whistle(1); sfx.bell(); if (P.on === 'ground') { hud.say('The train is leaving! Get on!', 4); sfx.warn(); } }
+  }
+  G.world.signal(at + 8.5, !!G.leaving);
+  if (P.on === 'ground' && P.x < T.tail - 34) { fail('missed'); return; }
+  if (G.leaving && P.on !== 'ground' && P.on !== 'climb' && G.t - G.leaving > 1.6 && G.v > 1) endLeg();
 }
 // the cold of the White North
 function cold(dt) {
@@ -188,10 +198,10 @@ let saveT = 0, autoT = 0;
 function play(dt) {
   const P = G.player; S.stats.time += dt; if (hit('pause')) { G.state = 'menu'; hud.pause(); return; } if (hit('train')) { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); return; } if (hit('mute')) hud.say(toggleMute() ? 'Sound off' : 'Sound on', 1.5);
   const e = has('engine'), d = { fire: S.fire, coal: S.coal, v: G.v, gap: S.gap, D: S.D }, w = WORLDS[G.leg.world]; G.vent = inp.brake;
-  drive(d, { n: S.train.length, engine: e.lv, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, crawl: G.crawl, halt: G.halt, boost: G.jobs.boost > 0, dusk: stat.dusk(w.dusk), surge: G.storm.on, slack: G.life.boss ? .75 : DRIVE.slack[+S.hard], engineHp: e.hp / maxHp(e), vines: G.vines.sum }, dt); Object.assign(S, { fire: G.halt ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v;
+  drive(d, { n: S.train.length, engine: e.lv, dead: S.train.filter((u) => u.hp <= 0).length, brake: inp.brake, stop: G.stopIn, halt: G.halt, out: S.D < 70, slow: S.D < 40, boost: G.jobs.boost > 0, dusk: stat.dusk(w.dusk), surge: G.storm.on, slack: G.life.boss ? .75 : DRIVE.slack[+S.hard], engineHp: e.hp / maxHp(e), vines: G.vines.sum }, dt); Object.assign(S, { fire: G.halt || G.stand ? Math.max(d.fire, 40) : d.fire, gap: d.gap, D: d.D }); G.v = d.v;
   if (d.hot) { G.hotT = (G.hotT || 0) + dt; if (G.hotT > 1.5) G.train.hurt(0, 5 * dt); warn('hot', TIPS.hot, 3); } else G.hotT = 0; if (S.fire < 24 && !G.crawl && !G.halt) warn('low', S.coal < 1 ? 'No coal left! Jump for the sacks, or hope for the next station.' : TIPS.low, 3); if (S.gap < 90 && !G.halt) warn('dusk', TIPS.dusk, 3);
   if (S.gap <= 0) return fail('dusk');
-  if (hit('hit') && !G.spots.throwKeg()) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); G.vines.step(dt); G.spots.step(dt); G.odd.step(dt); events(dt); G.storm.step(dt); if (G.state !== 'play') return; G.job.step(dt); station(); if (G.state !== 'play') return; G.tut?.step(dt);
+  if (hit('hit') && !G.spots.throwKeg()) G.life.attack(); if (hit('bow')) G.life.bow(); if (S.gear.bow && G.life.cars.length) tip('bow', TIPS.bow, 6); interact(dt); if (G.state !== 'play') return; P.step(dt); G.life.step(dt); G.crew.step(dt); G.jobs.step(dt); G.vines.step(dt); G.spots.step(dt); G.odd.step(dt); events(dt); G.storm.step(dt); if (G.state !== 'play') return; G.job.step(dt); station(dt); if (G.state !== 'play') return; G.tut?.step(dt);
   worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   // the cannon looks for a target twice a second as soon as it is loaded; level 3 fires a second ball right after the first
@@ -223,7 +233,7 @@ function title(had) {
 function start(then) { fade(() => { $('#screen').hidden = true; $('#ui').hidden = false; then(); if (coarse && innerWidth < innerHeight) hud.say('Turn your phone sideways to see more of your train.', 5); }); }
 
 async function boot() {
-  setup(); initInput($('#gl')); document.fonts?.load('40px "Jersey 15"').catch(() => {}); await loadAll(['engine', 'wagons', 'people', 'places', 'damage', 'hills', 'canyon', 'north', 'city', 'things'], (p) => { $('#load i').style.width = p * 100 + '%'; });
+  setup(); initInput($('#gl')); document.fonts?.load('40px "Jersey 15"').catch(() => {}); await loadAll(['engine', 'wagons', 'people', 'places', 'damage', 'hills', 'canyon', 'north', 'city', 'things', 'railway'], (p) => { $('#load i').style.width = p * 100 + '%'; });
   G.fx = new Puffs(scene, G.quality ? 520 : 260); G.snow = new Snow(scene, G.quality ? 620 : 330); G.dusk = new Dusk(scene, G.quality ? 90 : 55); G.train = new Train(scene, G.fx); G.world = new World(scene, G.quality); G.player = new Player(G); G.life = new Life(G); G.storm = new Storm(G); G.crew = new Crew(G); G.jobs = new Jobs(G); G.odd = new Odds(G); G.vines = new Vines(G); G.spots = new Spots(G); G.job = new Mission(G); G.hud = hud = new Hud(G);
   const had = restore(), keepS = JSON.stringify(S); if (!had) { S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon'].map((k) => unit(k)); S.coal = 30; }
   // the title shows your own train on a quiet piece of the line

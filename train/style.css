@@ -157,3 +157,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px), (max-height: 460px) { .pixel #task { font-size: 15px; } }
 /* the giant ape stands where messages are, so they move down */
 @media (min-width: 761px) and (min-height: 461px) { .king #msg { top: auto; bottom: 118px; z-index: 6; } }
+
+/* how long the train still stands in the station */
+#depart { position: absolute; left: 50%; top: calc(104px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 4px 16px; background: #181425; color: #ffe9a0; font-size: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; clip-path: var(--cut2); }
+#depart.soon { background: #a22633; color: #fff; } .pixel #depart { font-size: 27px; }
+@media (max-width: 760px), (max-height: 460px) { #depart, .pixel #depart { font-size: 19px; top: calc(82px + env(safe-area-inset-top)); } }
+@media (max-width: 560px) { #depart, .pixel #depart { top: calc(196px + env(safe-area-inset-top)); } }
+#gap { display: table; margin: 4px auto 0; padding: 0 8px; background: #181425a8; }
