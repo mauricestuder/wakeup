@@ -7,7 +7,9 @@ export const DRIVE = {
   v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, slow: 85,
   gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 5,
   pull: 120, pullMax: .3,                                 // farther away than this the Dusk gets faster, up to 30 %, so you never lose it
-  hang: 110, slack: [.46, .32],                             // closer than this it gets slower (Calm, Hard): it hangs right behind you and only gets you if the fire dies
+  hang: 110, slack: [.18, 0], lazy: [8, 30],              // closer than this it gets slower (Calm, Hard), but only if you keep a good fire: with less than lazy[0] it does not wait for you at all
+  mercy: .06, mercyMax: 6,                                // Calm: that much slower for every time you failed this leg
+  foe: [1.5, 1.9],                                       // how hard attackers hit (Calm, Hard). Only a quarter of it goes into their health
 };
 
 // a surge: for up to time seconds the Dusk is faster by base + gap * per, and always faster than you, until it is at stop. Below near lightning strikes, below dark the light goes
