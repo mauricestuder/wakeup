@@ -44,6 +44,7 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       if (S.fire < (slow ? 12 : 50) && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
       if (G.life.boss?.alive && !tun) { if (level(true)) { if (bomb) { go(bomb.x, 1.4); if (Math.abs(bomb.x - P.x) < 2.2) tap('hit'); } else go(-22, 2); } return; }
       const fi = S.train.findIndex((u) => u.fire > 0); if (fi >= 0) { if (level(false) && t.unitAt(P.x) !== fi) go(fi ? -11 - (fi - 1) * 10 : -4.8, 1); else if (P.y < 3 && P.on === 'train') K.add('KeyE'); return; }
+      const vi = G.vines.on ? S.train.findIndex((u) => u.vine > .5) : -1; if (vi > 0 && !tun) { if (level(false) && t.unitAt(P.x) !== vi) go(-11 - (vi - 1) * 10, 2); else if (P.y < 3 && P.on === 'train') K.add('KeyE'); return; }
       if (G.canLeave() && !G.leaving && !G.halt && S.gap > 60) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); return; }
       if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); } else if (level(false) && go(-3.8)) K.add('KeyE'); return; }
       if (!slow && S.fire < 70 && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }

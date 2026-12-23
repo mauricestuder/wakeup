@@ -510,4 +510,68 @@ def bird(name, F, F2, D, BEAK, eye, k=1.0):
 
 
 bird('crow', rgb('#3a4466'), rgb('#262b44'), rgb('#181425'), rgb('#feae34'), rgb('#ffffff'))
+
+
+# ---------- the Overgrown City
+def ape(name, F, F2, D, k=1.0, moss=False):
+    """It walks on its knuckles. The same joints as a man, so it moves like one."""
+    P = {}
+    b = MB()
+    b.ball(.34, (.0, 0, .84), (1, 1.05, 1.05), F, 12), b.ball(.42, (.16, 0, 1.18), (.95, 1.12, .92), F, 14)
+    b.ball(.3, (.32, 0, 1.12), (.75, 1.05, .9), F2, 10), b.ball(.3, (-.08, 0, 1.3), (1, 1.2, .8), D, 10)
+    if moss:
+        for q in range(6):
+            b.ico(.17, (-.12 + .1 * (q % 3), -.34 + q * .13, 1.55 - .04 * (q % 2)), 1, mix(rgb('#3f7038'), rgb('#86b04c'), q / 5), False)
+    P['body'] = b
+    b = MB()
+    b.ball(.22, (.42, 0, 1.56), (1, .95, 1.1), F, 12), b.cone(.15, .03, .2, (.36, 0, 1.82), col=D, n=7), b.ball(.15, (.57, 0, 1.47), (.9, 1, .75), F2, 10), b.box((.1, .3, .06), (.58, 0, 1.63), col=D)
+    b.box((.04, .18, .025), (.7, 0, 1.43), col=rgb('#5a1c22'))
+    for s in (-1, 1):
+        b.ball(.032, (.61, s * .08, 1.585), col=rgb('#ffe060'), n=6), b.ball(.06, (.38, s * .22, 1.56), (1, .5, 1), F2, 7)
+    P['head'] = b
+    at = {'body': (0, 0, .74), 'head': (.34, 0, 1.42)}
+    for s, S in ((1, 'L'), (-1, 'R')):
+        y = s * .47
+        b = MB()
+        b.ball(.18, (.2, y, 1.3), col=F, n=10), b.tube((.2, y, 1.3), (.22, y + s * .05, .84), .16, .13, F, 9)
+        P['arm' + S] = b
+        b = MB()
+        b.tube((.22, y + s * .05, .86), (.25, y + s * .04, .34), .13, .15, D, 9), b.ball(.13, (.27, y + s * .04, .24), (1.1, .9, .9), F2, 8)
+        P['fore' + S] = b
+        q = s * .2
+        b = MB()
+        b.tube((-.05, q, .76), (.04, q, .4), .17, .13, F, 9)
+        P['leg' + S] = b
+        b = MB()
+        b.tube((.04, q, .42), (-.02, q, .1), .13, .09, D, 8), b.ball(.12, (.06, q, .07), (1.6, .9, .6), F2, 8)
+        P['shin' + S] = b
+        at['arm' + S], at['fore' + S], at['leg' + S], at['shin' + S] = (.2, y, 1.3), (.22, y + s * .05, .85), (-.05, q, .74), (.04, q, .41)
+    if k != 1:
+        for b in P.values():
+            for v in b.bm.verts:
+                v.co *= k
+        at = {n: tuple(q * k for q in p) for n, p in at.items()}
+    limbs(name, {n: {'solid': v} for n, v in P.items()}, {'head': 'body', 'armL': 'body', 'armR': 'body', 'foreL': 'armL', 'foreR': 'armR', 'shinL': 'legL', 'shinR': 'legR'}, at, ao=.3)
+
+
+ape('ape', rgb('#6a4634'), rgb('#c49a78'), rgb('#4a2f26'))
+ape('kong', rgb('#3a4466'), rgb('#8b8f9a'), rgb('#262b44'), 2.5, True)
+bird('roc', rgb('#2f7a78'), rgb('#e8b05a'), rgb('#1c4a58'), rgb('#f0a03a'), rgb('#ffffff'), 2.1)
+man('gardener', rgb('#4f8a4a'), rgb('#356434'), rgb('#7a6248'), rgb('#33261e'), hat='brim', hatc=rgb('#d8b45a'), scarf=rgb('#e88ab0'), apron=rgb('#c8a878'), hair=rgb('#dcd8cc'))
+rl = random.Random(12)
+for name, w, h in (('vinelow', 2.3, .95), ('vineroof', 2.3, .45)):     # they grow on the wagons, piece by piece
+    b = MB()
+    for q in range(3):
+        b.path([(-w / 2, -.05, .08 + q * h * .25), (-.3, -.12, h * (.3 + q * .25)), (.4, -.1, h * (.15 + q * .3)), (w / 2, -.05, h * (.3 + q * .2))], lambda t: .055, rgb('#2f5a2c'), 6)
+    for q in range(17):
+        x, z = rl.uniform(-w / 2, w / 2), rl.uniform(.05, h)
+        b.box((.34, .07, .24), (x, -.16 - rl.random() * .12, z), (rl.uniform(-.5, .5), rl.uniform(-.7, .7), rl.uniform(-.3, .3)), mix(rgb('#3f8a3a'), rgb('#9cd050'), rl.random()))
+    for q in range(4):
+        b.ball(.085, (-w * .38 + q * w * .25, -.3, h * rl.uniform(.35, .95)), col=rgb('#f07ab0'), n=6)
+    add(name, ao=.2, ground=None, solid=b)
+b = MB()                                        # what the giant ape throws
+b.box((.62, .5, .46), (0, 0, .1), (.3, .2, .4), rgb('#a39c88')), b.box((.4, .44, .4), (.2, .1, .28), (.7, .5, .1), rgb('#8b8f8a')), b.box((.36, .3, .3), (-.24, -.05, -.02), (.2, .9, .5), rgb('#b8b09a'))
+for q in range(3):
+    b.tube((-.1 + q * .12, 0, .1), (-.35 + q * .33, .1, .72), .025, col=rgb('#9a5530'), n=4)
+add('rubble', ao=.2, ground=None, solid=b)
 done('people')

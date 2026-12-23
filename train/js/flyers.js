@@ -29,7 +29,7 @@ export function stepBird(life, f, dt) {
     if (f.dive && k > .82 && P.on !== 'ground' && Math.abs(P.x - f.x) < 1.7 && Math.abs(P.y - f.to[1]) < 1.6) { f.dive = 0; f.r.swing = 1; P.hurt(f.hit, Math.sign(P.x - f.from[0]) || 1); }
     if (k >= 1) { if (f.leave) f.gone = true; else { f.st = 'walk'; f.t = 0; f.cd = .9; f.goal = T.unitAt(f.x); f.dive = 0; } }
   } else {
-    const r = T.roof(f.x); if (r === null) away(life, f); else f.y = r; const d = P.x - f.x, close = P.on !== 'ground' && Math.abs(P.y - f.y) < 1.4 && P.y > 3; f.vx = damp(f.vx, 0, 6, dt); f.x += f.vx * dt; if (close && Math.abs(d) < 6) f.face = Math.sign(d) || 1;
+    const r = T.roof(f.x); if (r === null) { if (f.steal) away(life, f); else { f.vx = 0; fly(life, f, spot(T, clamp(f.x, T.tail + 2, -7)), .7); flap(f.r, 'fly', dt, { face: f.face, big: true }); return; } } else f.y = r; const d = P.x - f.x, close = P.on !== 'ground' && Math.abs(P.y - f.y) < 1.4 && P.y > 3; f.vx = damp(f.vx, 0, 6, dt); f.x += f.vx * dt; if (close && Math.abs(d) < 6) f.face = Math.sign(d) || 1;
     if (f.steal) {        // a crow
       if (close && Math.abs(d) < 1.3 && f.t > .5) { sfx.caw(); if (f.jumps++ > 1) away(life, f); else fly(life, f, spot(T, clamp(f.x - Math.sign(d || 1) * (9 + Math.random() * 5), T.tail + 2, -7)), 1); }
       else if (f.cd < 0) { f.cd = 2.3; f.r.swing = 1; const k = Object.keys(S.mats).filter((q) => q !== 'gold' && S.mats[q] > 0), q = k[(Math.random() * k.length) | 0]; if (q) { S.mats[q]--; S.fresh[q] = Math.min(S.fresh[q] || 0, S.mats[q]); (f.loot ||= {})[q] = (f.loot[q] || 0) + 1; f.n = (f.n || 0) + 1; sfx.peck(); G.fx.dust(f.x, f.y + .2, f.z + .3, [.7, .6, .4]); } if (!q || f.n > 4) { sfx.caw(); away(life, f); } }

@@ -130,6 +130,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #signs :is(.left, .right)::before { content: ""; position: absolute; top: -10px; border: 10px solid transparent; } #signs .left::before { left: -36px; border-right-color: #fff; border-left: 0; } #signs .right::before { left: 27px; border-left-color: #fff; border-right: 0; } #signs :is(.left, .right) b { display: none; }
 @media (max-width: 760px), (max-height: 460px) { #signs svg { width: 24px !important; height: 24px !important; left: -18px; top: -18px; padding: 6px; } #signs b { top: 18px; font-size: 17px; } #signs .left::before { left: -28px; } #signs .right::before { left: 19px; } }
 #signs u { position: absolute; left: -36px; top: 52px; width: 72px; height: 12px; background: #181425; } #signs u i { position: absolute; left: 3px; top: 3px; bottom: 3px; max-width: 66px; background: #feae34; } #signs :is(.k2, .k3) u i { background: #e43b44; } #signs :is(.left, .right) u { display: none; }
+#signs .k4 svg { background: #3e8948; } #signs .k4 u i { background: #63c74d; } #signs .k4 b { color: #99e65f; }
 #signs .k0 svg { width: 24px !important; height: 24px !important; left: -16px; top: -16px; padding: 4px; background: #265c42; }
 @media (max-width: 760px), (max-height: 460px) { #signs u { left: -26px; top: 38px; width: 52px; height: 9px; } #signs u i { max-width: 46px; } #signs .k0 svg { width: 18px !important; height: 18px !important; left: -12px; top: -12px; padding: 3px; } }
 /* the wagons at the top: yellow is damaged, red and blinking is broken */
@@ -154,3 +155,5 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .job { border-top: 2px dashed currentColor; padding-top: 6px; margin-top: 2px; } .tracks .job b { font-size: inherit; color: var(--rust); margin-right: 4px; } .job .price, .text p .price { display: inline-flex; gap: 10px; vertical-align: middle; margin-left: 4px; } .good { color: #3e8948; margin-right: 8px; } .text b.miss { margin-right: 8px; }
 .deals button { grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; } .deals .price { font-size: 1.2em; } .deals button:disabled { opacity: .5; } .deals .miss { color: #a22633; }
 @media (max-width: 760px), (max-height: 460px) { .pixel #task { font-size: 15px; } }
+/* the giant ape stands where messages are, so they move down */
+@media (min-width: 761px) and (min-height: 461px) { .king #msg { top: auto; bottom: 118px; z-index: 6; } }
