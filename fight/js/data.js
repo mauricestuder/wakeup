@@ -1,5 +1,5 @@
 // All numbers of the fight. Times are steps, 60 a second. Lengths are metres.
-export const RULE = { hp: 100, round: 60, wins: 2, wall: 5.2, start: 1.15, push: .33, gravity: .0125, jump: .205, buffer: 8, meterStart: 33, special: 33, gain: 1.5, gainHurt: .8, gainBlock: .5, chip: .1, scale: .86, scaleMin: .35, juggle: 3, walkBack: .8, dash: 17, dashV: .105, backV: .1, lie: 34, rise: 24, techThrow: 9 };
+export const RULE = { hp: 100, round: 60, wins: 2, wall: 5.2, start: 1.15, push: .385, gravity: .0125, jump: .205, buffer: 8, meterStart: 33, special: 33, gain: 1.5, gainHurt: .8, gainBlock: .5, chip: .1, scale: .86, scaleMin: .35, juggle: 3, walkBack: .8, dash: 17, dashV: .105, backV: .1, lie: 34, rise: 24, techThrow: 9 };
 export const LEVEL = ['Easy', 'Normal', 'Hard'];
 
 // What a motion does. reach: how far it hits, y: from which to which height, at: where the other one feels it (head, body, legs), limb: what hits (test/moves.cjs compares it with the real pose)

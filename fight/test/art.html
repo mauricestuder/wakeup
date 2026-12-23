@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#445}</style><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// draws the crowd and the portraits from our own people. test/art.cjs calls crowd() and face(name)
+import * as THREE from 'three'; import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'; import { Rig } from '../js/rig.js'; import { stance, act } from '../js/moves.js'; import { sample, pose, put } from '../js/pose.js';
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.autoClear = false; document.body.append(r.domElement);
+const load = async (n) => { const g = await new GLTFLoader().loadAsync('../models/' + n + '.glb'); return [new Rig(g), g.scene]; };
+const lights = (s, a, b, c, k = 1) => { s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5a4c', a)); const d = new THREE.DirectionalLight(b, 2.6 * k); d.position.set(-2, 3, 4); s.add(d); const e = new THREE.DirectionalLight(c, 3 * k); e.position.set(3, 3, -3); s.add(e); const f = new THREE.DirectionalLight(c, 2 * k); f.position.set(-3, 2, -2); s.add(f); };
+const st = { hip: [0, -.01, 0], hr: [4, 0, 0], ch: [0, 2, 0], hd: [0, 2, 0], lf: [.02, 0, .13, 0, 14], rf: [-.02, 0, -.13, 0, -14], fist: [.4, .4], face: [0, 0, 0] };
+const P = [
+  [{ lh: [.21, 1.2, -.12, 60, 40], rh: [.25, 1.14, .13, 60, 40], hd: [-6, 4, 0] }, { lh: [.2, 1.2, -.12, 60, 40], rh: [.24, 1.13, .13, 60, 40], hd: [10, 2, 4], ch: [6, 4, 2] }, { lh: [.1, 1.9, .34, 0, 10], rh: [.1, 1.95, -.3, 0, 10], fist: [1, 1], face: [0, .2, 1], hd: [0, -10, 0], ch: [0, -8, 0] }, { lh: [.22, 1.6, .4, 0, 10], rh: [.22, 1.66, -.38, 0, 10], fist: [1, 1], face: [0, .2, .9], ch: [4, 4, 0], hip: [0, -.07, 0] }],
+  [{ lh: [.06, .88, .27, 0, 20], rh: [.2, 1.04, -.2, 40, 60], ch: [-6, 0, 3] }, { lh: [.06, .88, .27, 0, 20], rh: [.2, 1.04, -.2, 40, 60], hd: [-14, 4, -4], hip: [0, -.02, .02] }, { lh: [.36, 1.42, .07, 0, 60], rh: [.36, 1.42, -.07, 0, 60], fist: [0, 0], face: [0, 0, .8] }, { lh: [.34, 1.4, .2, 0, 60], rh: [.34, 1.4, -.2, 0, 60], fist: [0, 0], face: [0, 0, .9], hd: [0, -4, 4] }],
+  [{ rh: [.36, 1.42, -.24, 40, 0], lh: [.06, .88, .27, 0, 20], fist: [.4, .6] }, { rh: [.37, 1.44, -.22, 40, 0], lh: [.06, .88, .27, 0, 20], fist: [.4, .6], hd: [6, 2, 2] }, { rh: [.36, 1.48, -.24, 40, 0], lh: [.05, 1.96, .3, 0, 0], fist: [1, .6], face: [0, 0, 1] }, { rh: [.36, 1.44, -.24, 40, 0], lh: [.2, 1.6, .42, 0, 0], fist: [1, .6], face: [0, 0, .8], hip: [0, -.06, 0] }]];
+const WHO = [['dario', 0], ['w1', 1], ['w2', 2], ['lena', 1], ['w4', 0], ['w3', 2], ['otto', 0], ['jun', 1]], W = 192, H = 384;
+window.crowd = async () => {
+  r.setSize(W * 8, H * 4); r.setScissorTest(true); r.clear(); let i = 0;
+  for (const [n, k] of WHO) { const s = new THREE.Scene(); lights(s, 1.5, '#ffffff', '#ffffff', .8); const [rig, o] = await load(n); o.rotation.y = (i % 3 - 1) * .35; s.add(o); const c = new THREE.PerspectiveCamera(14, W / H, .1, 50); c.position.set(0, 1.35, 9); c.lookAt(0, 1.09, 0);
+    P[k].forEach((d, j) => { rig.apply(pose(st, d)); const v = [i * W, r.domElement.height - (j + 1) * H, W, H]; r.setViewport(...v); r.setScissor(...v); r.render(s, c); }); i++; }
+  return r.domElement.toDataURL('image/png');
+};
+window.face = async (n, sty, back) => {
+  r.setScissorTest(false); r.setSize(400, 480); r.setViewport(0, 0, 400, 480); r.clear(); const s = new THREE.Scene(); lights(s, .55, '#ffe8d0', back, 1.1); const [rig, o] = await load(n); o.rotation.y = .5; s.add(o); const p = stance(sty).slice(); put(p, { face: [0, .75, 0], hd: [-14, 6, 0] }); rig.apply(p); const h = rig.p.head, c = new THREE.PerspectiveCamera(16, 400 / 480, .1, 50); c.position.set(h.x + .1, h.y - .02, 3.6); c.lookAt(h.x + .1, h.y - .07, 0); r.render(s, c); return r.domElement.toDataURL('image/png');
+};
+document.title = 'ok';
+</script>

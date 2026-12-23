@@ -52,7 +52,7 @@ function hurt(f, a, v, b, o = {}) {
   const act = ACT[b.act], n = v.taken, k = Math.max(R.scaleMin, R.scale ** n), counter = v.st === 'attack' || v.st === 'airhit', dmg = Math.max(1, b.dmg * a.pow * k * (counter && !o.throw ? 1.15 : 1));
   v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); v.taken++; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); a.meter = Math.min(100, a.meter + (a.mv?.cost ? .4 : 1) * b.dmg * R.gain); v.meter = Math.min(100, v.meter + b.dmg * R.gainHurt);
   v.mv = null; v.block = false; v.at = act.at; v.heavy = b.w || 1; v.t = 0; v.counter = false; v.hitN = (v.hitN || 0) + 1; const back = a.face; const wall = Math.abs(v.x) > R.wall - .05 && Math.sign(v.x) === back; v.vx = back * b.push; if (wall) a.vx = -back * b.push * .9;
-  const air = !grounded(v) || v.st === 'fly'; if (b.up || b.down || air || v.hp <= 0) { v.st = 'fly'; v.vy = b.up ? b.up * (air ? .72 : 1) : air ? .09 : b.w > 2 ? .13 : .1; v.vx = back * (b.up ? .022 : .035 + b.push * .35); v.juggle++; if (v.y <= 0) v.y = .01; v.low = false; } else { v.st = 'hit'; v.stun = b.stun; }
+  const air = !grounded(v) || v.st === 'fly'; if (b.up || b.down || air || v.hp <= 0) { v.st = 'fly'; v.vy = b.up ? b.up * (air ? .56 : .76) : air ? .09 : b.w > 2 ? .13 : .1; v.vx = back * (b.up ? .022 : .035 + b.push * .35); v.juggle++; if (v.y <= 0) v.y = .01; v.low = false; } else { v.st = 'hit'; v.stun = b.stun; }
   f.stop = v.hp <= 0 ? 14 : [0, 5, 9, 13][b.w || 1]; ev(f, 'hit', { i: a.i, act: b.act, at: act.at, w: b.w || 1, dmg, combo: a.combo, counter, x: v.x - back * .12, y: v.y + (act.y[0] + act.y[1]) / 2 * (act.at === 'head' && v.low ? .7 : 1), super: !!a.mv?.super });
 }
 function strike(f, a, v) {
@@ -80,7 +80,7 @@ function motion(f, p, o) {
   else if (p.st === 'land') { if (p.t >= 4) { p.st = 'free'; p.t = 0; } }
   else if (p.st === 'attack') {
     const b = blowOf(p); fr(); if (p.t < (b.safe || 0)) p.safe = 1;
-    if (b.go && p.t < b.s + 1 && p.t > b.s * .3) { const v = b.go / (b.s * .7), gap = Math.abs(o.x - p.x); if (gap > .6 || b.go < 0) p.x += p.face * v; }
+    if (b.go && p.t < b.s + 1 && p.t > b.s * .3) { const v = b.go / (b.s * .7), gap = Math.abs(o.x - p.x); if (gap > .78 || b.go < 0) p.x += p.face * v; }
     if (b.hop) p.y = Math.max(0, Math.sin(Math.min(1, p.t / (b.s + b.a)) * Math.PI) * b.hop * 2.6);
     if (b.counter && p.t >= b.s + b.a + b.r) { p.st = 'free'; p.t = 0; p.mv = null; p.y = 0; }
     else if (p.t >= b.s + b.a + b.r) { if (p.seg < p.mv.seq.length - 1 && !b.counter) { p.seg++; p.t = 0; p.touch = 0; if (o.st !== 'fly') p.face = Math.sign(o.x - p.x) || p.face; } else { p.st = 'free'; p.t = 0; p.mv = null; p.low = false; p.y = 0; p.armed = 0; } }
