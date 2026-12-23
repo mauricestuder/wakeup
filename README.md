@@ -296,7 +296,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Things to use** (`js/spots.js`, models from `blender/things.py`): every wagon has something (whistle, coal to throw, radio, kegs, grindstone, heavy ball, look ahead, crane swing,
   watering can, crank). Every world has two things beside the track at stations (such as a pump, ore, a fishing hole or a drinks machine) and one that hangs over the track.
 - **Wagons are 7 m long** (`PITCH` and `HALF` in `js/train.js`, `L2` in `blender/trainset.py`).
-- **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
+- **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone. **If the fire goes out, nobody can light it again:** on Calm back to the last station, on Hard to the last Haven. Without coal you can burn wood (`DRIVE.log`); on Hard the fire burns down faster (`DRIVE.hunger`).
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake (the train then stays slow until you shovel), B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
@@ -325,9 +325,9 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 All models were built in Blender from code: `train/blender/*.py` (run `train/blender/build_all.sh`) export `train/models/*.glb`.
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
-Every station is a hall (`blender/railway.py`, `World.hall`): the train brakes into it, stands for 20 seconds (`DRIVE.wait`) and leaves; the next leg starts in the same hall.
+Every station is a hall (`blender/railway.py`, `World.hall`): the train rolls through it at 4.5 m/s for 20 seconds (`DRIVE.crawl`, `DRIVE.wait`) up to the end mark (`MARK` in `js/route.js`) and goes fast again; the next leg starts right there. Only in a Haven it stands still.
 The land gets worse with every station (`js/decay.js`, n = 0 to 24): living villages, then empty and burnt ones, then only the dead. The same number changes sky and ground, the layers of the station halls (`blender/decay.py`), who stands beside the line (`js/folk.js`) and how many of the dead attack the train or wait at a station (`grab` and `lurk` in `js/enemies.js`). `test/decay.cjs` checks it.
-The crew (`js/crew.js`): Mia repairs everything until it is whole, Finn shoots, Otto only keeps the fire from going out, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
+The crew (`js/crew.js`): Mia repairs everything until it is whole, Finn shoots, Otto only keeps the fire from going out (at the very last moment, also with wood), Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
 
 The pictures in the menus (`art/i-*.png`, `stop`, `forge`, `friends`, `boss-*`) are cut out of one drawn sheet: `python3 train/art/cut.py sheet.png`.
 

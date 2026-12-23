@@ -119,6 +119,17 @@ for i in range(8):
 for y in (-1.85, -3.5):
     b.box((10, .16, .22), (0, y, -.07), col=YEL)
 add('paving', ao=0, ground=None, solid=b)
+b = MB()                                        # the end mark: a red and white line over the platform, and a board with arrows behind the train
+for i in range(6):
+    for j in range(2):
+        b.box((.6, .36, .26), (-.3 + j * .6, -1.8 - i * .36, -.05), col=RED if (i + j) % 2 else CREAM)
+for i in range(6):
+    b.box((.26, .26, .9), (2.4, 2.4, .45 + i * .9), col=CREAM if i % 2 else RED)
+b.box((2.9, .2, 1.7), (2.4, 2.24, 5.6), col=RED), b.box((2.6, .1, 1.4), (2.4, 2.12, 5.6), col=CREAM)
+for x in (-.75, .05, .85):
+    for k in (1, -1):
+        b.box((.72, .08, .24), (2.4 + x, 2.04, 5.6 + k * .23), (0, k * .75, 0), RED)
+add('mark', ao=0, ground=None, solid=b)
 for n, on in (('sigred', 0), ('siggreen', 1)):  # the signal at the end of the platform
     b, g = MB(), MB()
     b.tube((0, 0, 0), (0, 0, 5.4), .1, .08, IRON, 8), b.box((.5, .3, 1.3), (0, -.05, 5.3), col=rgb('#22242a'))

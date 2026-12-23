@@ -64,7 +64,7 @@ export class Spots {
   // ---- in the wagons. u: the wagon, d: how far you are from its middle
   near(i, u, d) {
     const G = this.G, P = G.player, T = G.train, near = (x) => Math.abs(d - x) < .75;
-    if (!i && G.stand) return P.x > -4.35 ? null : { label: 'Leave now', word: 'Leave', hold: .6, done: () => G.goNow() };
+    if (!i && G.stand) return P.x > -4.35 ? null : { label: 'Full steam now', word: 'Go', hold: .6, done: () => G.goNow() };
     if (!i) return this.blown > 0 || P.x > -4.35 || G.halt ? null : { label: 'Blow the whistle', word: 'Whistle', tap: () => this.whistle() };
     if (u.hp <= 0 || this.keg) return null;
     if (u.k === 'tender') { if (S.coal < 1 || !G.life.aim(17)) return null; return { label: 'Throw a lump of coal', word: 'Throw', tap: () => { S.coal--; this.toss('coal', 16); } }; }
