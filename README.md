@@ -297,7 +297,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   watering can, crank). Every world has two things beside the track at stations (such as a pump, ore, a fishing hole or a drinks machine) and one that hangs over the track.
 - **Wagons are 7 m long** (`PITCH` and `HALF` in `js/train.js`, `L2` in `blender/trainset.py`).
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
-- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
+- **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake (the train then stays slow until you shovel), B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
 - **Look:** pixel (`js/look.js`): the 3D scene is drawn very small, lit in three steps, outlined and limited to 33 colours. No pixel is a mix
   of two things, everything moves in whole pixels, single stray pixels are cleaned away and people move with 24 pictures a second. The train is drawn flat, so that its walls never flicker when the camera

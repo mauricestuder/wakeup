@@ -3,18 +3,21 @@ import { DRIVE as K, STORM, UNITS, VINES, BOILER } from './data.js';
 import { clamp } from './noise.js';
 
 // stop: how far it is to the place where the train stops, out: it pulls out of a station
-// d: { fire, coal, v, gap, D, hot }   o: { n units, engine level, boiler level, dead: broken wagons, brake, halt, dusk, surge, engineHp 0..1 }
+// The brake stays on: when you let go of it, the train keeps the lower speed (d.cap) until somebody shovels
+// d: { fire, coal, v, gap, D, hot, cap }   o: { n units, engine level, boiler level, dead: broken wagons, brake, halt, dusk, surge, engineHp 0..1 }
 export function drive(d, o, dt) {
   const burn = K.decay + K.burnFull * (d.fire / 100);
   d.fire = clamp(d.fire - (burn + (o.brake ? (d.fire > K.vent ? K.cool : K.coolLow) : 0)) * dt, 0, K.max);
   d.hot = d.fire > K.hot;
   let want = target(d.fire, o);
-  const line = o.brake ? Math.min(want, 5) : want;
+  if (o.halt || o.stop !== undefined || o.out) d.cap = undefined;
+  const line = o.brake ? Math.min(want, K.held) : Math.min(want, d.cap ?? 99);
   if (o.stop !== undefined) want = o.stop < .06 ? 0 : Math.min(Math.max(line, K.crawl), Math.sqrt(2 * K.halt * o.stop) + .12); else want = line;
   if (o.halt) want = 0;
   if (o.boost && o.stop === undefined && !o.halt && !o.brake) { want += 6; d.v += clamp(want - d.v, 0, 3 * dt); }
   const a = want > d.v || !(o.brake || o.stop !== undefined || o.halt) ? (o.slow ? K.pullOut : K.accel) : K.brake;
   d.v += clamp(want - d.v, -a * dt, a * dt);
+  if (o.brake && !o.halt && o.stop === undefined && !o.out) d.cap = Math.max(K.held, Math.min(d.cap ?? 99, d.v));
   d.D += d.v * dt;
   if (!o.halt) d.gap = clamp(d.gap + station(d, o) * dt, K.gapMin, K.gapMax);
   return d;
@@ -35,4 +38,4 @@ export function target(fire, o) {
   v *= 1 - K.load * load - .05 * (o.dead || 0) - Math.min(.32, VINES.slow * (o.vines || 0));
   return Math.max(2, v * (.55 + .45 * clamp((o.engineHp ?? 1) * 2.5)));
 }
-export const shovel = (d, lv) => { if (d.coal < 1) return false; d.coal -= 1; d.fire = Math.min(K.max, d.fire + K.shovel[lv - 1]); return true; };
+export const shovel = (d, lv) => { if (d.coal < 1) return false; d.coal -= 1; d.cap = undefined; d.fire = Math.min(K.max, d.fire + K.shovel[lv - 1]); return true; };
