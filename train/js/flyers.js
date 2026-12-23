@@ -9,10 +9,11 @@ import { sfx } from './audio.js';
 // wings and head. how: 'fly', 'down' or sitting
 export function flap(r, how, dt, o = {}) {
   if (!(dt = beat(r, dt))) return; const b = r.b, f = o.face || 1; r.t = (r.t || 0) + dt; r.swing = Math.max(0, (r.swing || 0) - dt / .3);
-  const fly = how === 'fly', a = fly ? Math.sin(r.t * (o.big ? 9 : 17) + r.ph) * .85 : how === 'down' ? .6 : -1.15; b.wingL.rotation.x = fly ? -a : damp(b.wingL.rotation.x, -a, 14, dt); b.wingR.rotation.x = fly ? a : damp(b.wingR.rotation.x, a, 14, dt);
+  const fly = how === 'fly', a = fly ? Math.sin(r.t * (o.big ? 9 : 17) + r.ph) * .85 : how === 'down' ? .6 : 1.2; b.wingL.rotation.x = fly ? -a : damp(b.wingL.rotation.x, -a, 14, dt); b.wingR.rotation.x = fly ? a : damp(b.wingR.rotation.x, a, 14, dt);
+  const w = fly || how === 'down' ? 1 : .42; for (const j of ['wingL', 'wingR']) b[j].scale.z = damp(b[j].scale.z, w, 14, dt);      // folded when it sits
   b.head.rotation.z = r.swing > 0 ? -Math.sin(r.swing * 3.1) * 1.1 : damp(b.head.rotation.z, !fly && Math.sin(r.t * 3 + r.ph) > .6 ? -.5 : 0, 14, dt); b.body.rotation.z = damp(b.body.rotation.z, fly ? .12 : r.swing > 0 ? -.3 : 0, 12, dt);
   r.o.rotation.order = 'YXZ'; r.o.rotation.y = damp(r.o.rotation.y, f > 0 ? -.3 : Math.PI + .3, 14, dt); r.o.rotation.x = damp(r.o.rotation.x, how === 'down' ? 2.6 : 0, 7, dt);
-  if (r.m.emissive) { r.flash = Math.max(0, (r.flash || 0) - dt * 5); r.m.emissive.setRGB(r.flash * .9, r.flash * .25, r.flash * .15); }
+  if (r.m.emissive) { r.flash = Math.max(0, (r.flash || 0) - dt * 5); { const w = r.flash > .25 ? 1.6 : 0; r.m.emissive.setRGB(w, w, w); } }
 }
 // a flock comes from behind or from the front
 export function flock(life, kind, n) {

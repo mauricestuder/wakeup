@@ -100,7 +100,7 @@ export class Life {
   }
   // you shoot: at the nearest attacker, or straight ahead when there is nobody
   bow() {
-    const P = this.G.player, T = this.G.train; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
+    const P = this.G.player, T = this.G.train; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.kick = 1; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
     let room = null; if (!t && P.inside && T.roof(P.x) !== null) { const c = centre(T.unitAt(P.x, P.y)); room = [c - HALF + .1, P.x > -6 ? -2.9 : c + HALF - .1]; }
     this.shoot(P.x + P.face * (room ? .3 : .9), P.y + 1.4, room ? .66 : P.z + .2, t, 0, 0, { v: [P.face * 34, room ? 0 : 1.2, 0], room }); sfx.bow();
   }
@@ -162,5 +162,7 @@ export class Life {
   stick(q, a) { q.in = a; const L = this.bolts.filter((b) => b.in && !b.gone); if (L.length > 8) L[0].gone = true; }
   // the cannon on the roof
   cannonAim() { const c = centre(S.train.findIndex((u) => u.k === 'cannon')); return this.targets(true).sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || Math.abs(a.x - c) - Math.abs(b.x - c))[0]; }
-  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(GUN - t.z, t.x - c); T.gun.kick = 1; const a = T.gun.yaw; const H = lift(i); this.shoot(c + Math.cos(a) * 1.8, 4.95 + H, GUN - Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1] * (this.G.spots.heavy ? 2.5 : 1)); this.G.spots.heavy = false; this.G.fx.smoke(c + Math.cos(a) * 2, 5 + H, GUN - Math.sin(a) * 2, .3, { l: .9 }); this.G.fx.sparks(c + Math.cos(a) * 2, 5 + H, GUN - Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
+  // the barrel follows its target while it loads
+  track() { const t = this.cannonAim(); if (t) this.G.train.gun.yaw = Math.atan2(GUN - t.z, t.x - centre(S.train.findIndex((u) => u.k === 'cannon'))); }
+  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(GUN - t.z, t.x - c); T.gun.kick = 1; const gun = T.u[i]?.gun; if (gun) gun.rotation.y = T.gun.yaw; const a = T.gun.yaw; const H = lift(i); this.shoot(c + Math.cos(a) * 1.8, 4.95 + H, GUN - Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1] * (this.G.spots.heavy ? 2.5 : 1)); this.G.spots.heavy = false; this.G.fx.shot(c + Math.cos(a) * 2, 5 + H, GUN - Math.sin(a) * 2, Math.cos(a) * 7, .5, -Math.sin(a) * 7); this.G.fx.sparks(c + Math.cos(a) * 2, 5 + H, GUN - Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
 }
