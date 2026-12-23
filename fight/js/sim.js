@@ -21,7 +21,7 @@ export const near = (f) => Math.abs(f.p[0].x - f.p[1].x);
 function go(f, p, id) {
   // the same blow again and again gets weaker, until you use another one
   p.same = id === p.lastId ? (p.same || 0) + 1 : 0; p.lastId = id;
-  const m = p.M[id]; p.mv = m; p.st = m.air ? 'airhit' : 'attack'; p.t = 0; p.seg = 0; p.hitSeg = -1; p.touch = 0; p.low = !!m.low; p.block = false; p.buf.length = 0; p.vx *= m.air ? 1 : .3; p.safe = 0; p.counter = false; p.combo0 = p.combo;
+  const m = p.M[id]; p.mv = m; p.st = m.air ? 'airhit' : 'attack'; p.t = 0; p.seg = 0; p.hitSeg = -1; p.touch = 0; p.low = !!m.low; p.block = false; p.vx *= m.air ? 1 : .3; p.safe = 0; p.counter = false; p.combo0 = p.combo;
   if (m.cost) p.meter -= m.cost; if (m.super) { f.stop = 46; f.flash = 46; p.stats.supers++; ev(f, 'super', { i: p.i, name: m.name }); } else if (m.name) ev(f, 'special', { i: p.i, name: m.name, cost: m.cost || 0 });
   ev(f, 'move', { i: p.i, id }); return true;
 }
@@ -37,9 +37,11 @@ const RANK = { light: 1, heavy: 2, special: 3, super: 4 };
 function mayChain(p, id) { const m = p.mv, n = p.M[id]; if (!m || !p.touch || p.st !== 'attack') return false; if (!m.chain || !n.chain || n.air) return false; if (p.seg < m.seq.length - 1 && !n.super) return false; const b = blowOf(p); if (b.grab || p.t > b.s + b.a + 9) return false; return n.chain === 'light' ? m.chain === 'light' && p.chain < 3 : RANK[n.chain] > RANK[m.chain]; }
 function control(f, p, o, inp) {
   p.tap = p.tap.map((t) => Math.max(0, t - 1)); for (const b of inp.press) p.buf.push({ b, t: R.buffer, x: inp.x, y: inp.y }); p.buf = p.buf.filter((q) => q.t-- > 0); if (inp.x !== p.lastX && inp.x) { const k = inp.x + 1; if (p.tap[k] && canAct(p) && grounded(p) && p.st === 'free' && !inp.block) dash(f, p, inp.x); p.tap[k] = 13; } p.lastX = inp.x;
-  for (const q of [...p.buf].reverse()) {
+  // the oldest press first; quick fingers can be up to three presses ahead
+  if (p.buf.length > 3) p.buf.splice(0, p.buf.length - 3); const used = (q) => { p.buf.splice(0, p.buf.indexOf(q) + 1); for (const r of p.buf) r.t = R.buffer + 3; };
+  for (const q of [...p.buf]) {
     const id = meaning(p, q.b, { x: q.x || inp.x, y: q.y || inp.y }); if (!id) { if ((q.b === 'sp' || q.b === 'su') && q.t === R.buffer - 1 && grounded(p)) ev(f, 'nometer', { i: p.i }); continue; }
-    if (grounded(p) ? canAct(p) : p.st === 'air') { p.chain = 0; go(f, p, id); return; } if (grounded(p) && mayChain(p, id)) { p.chain = p.M[id].chain === 'light' ? (p.chain || 0) + 1 : 0; go(f, p, id); return; }
+    if (grounded(p) ? canAct(p) : p.st === 'air') { p.chain = 0; used(q); go(f, p, id); return; } if (grounded(p) && mayChain(p, id)) { p.chain = p.M[id].chain === 'light' ? (p.chain || 0) + 1 : 0; used(q); go(f, p, id); return; }
   }
   if (!canAct(p)) { if (p.st === 'blocked') { p.low = inp.y < 0; p.block = inp.block; } return; }
   if (p.st === 'dash') return;
