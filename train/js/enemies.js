@@ -62,8 +62,8 @@ export class Life {
       else { const x = f.spot - f.x; if (Math.abs(x) > .3) { f.face = Math.sign(x); how = 'run'; speed = f.speed; f.x += f.face * speed * dt; } else if (u && f.cd < 0) {
         f.cd = f.every; f.r.swing = 1; G.train.hurt(f.goal, f.wreck); sfx.smash(); G.fx.sparks(f.x + f.face * .7, f.y + 1, .8, 4); f.n = (f.n || 0) + 1; if (f.fire && f.n >= 2 && u.fire <= 0) { u.fire = 1; sfx.ignite(); G.alarm('fire', f.goal); } } }
       // feet: roof, platform or floor
-      const r = T.roof(f.x); if (f.y > 3) { if (r === null) { f.y = Math.max(FLOOR, f.y - 7 * dt); if (Math.abs(f.x - T.gate(f.x).x) < .8 && S.train[f.goal] && T.roof(f.spot) !== null) f.y = Math.max(f.y, 3.9); } else f.y = damp(f.y, r, 14, dt); } else f.y = Math.max(FLOOR, f.y - 8 * dt);
-      f.x = clamp(f.x, T.tail - .3, f.y > 3 ? 4 : -3.5); f.z = damp(f.z, f.y > 3 ? T.lane(f.x) : .38, 8, dt);
+      const r = f.y > 3 ? T.over(f.x) : null; if (f.y > 3) { if (r === null) { f.y = Math.max(FLOOR, f.y - 7 * dt); if (Math.abs(f.x - T.gate(f.x).x) < .8 && S.train[f.goal] && T.roof(f.spot) !== null) f.y = Math.max(f.y, 3.9); } else f.y = damp(f.y, r, 14, dt); } else f.y = Math.max(FLOOR, f.y - 8 * dt);
+      f.x = clamp(f.x, T.tail - .3, f.y > 3 ? 3.1 : -3.5); f.z = damp(f.z, f.y > 3 ? T.lane(f.x) : .38, 8, dt);
     }
     act(f, how, dt, { speed: speed * 1.25, face: f.face, low: f.wind > 0 }); f.r.o.position.set(f.x, f.y, f.z); if (f.wind > 0 && (!f.beast || f.ape)) f.r.b.armR.rotation.z = 2.7;
     if (f.kind === 'torcher' && f.st !== 'dead' && Math.random() < dt * 22) { G.fx.fire(f.x + f.face * .5, f.y + .95, f.z + .3, { s: .28, l: .3 }); }

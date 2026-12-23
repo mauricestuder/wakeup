@@ -15,6 +15,9 @@ export const GUN = -.9;                                              // the cann
 export const gapX = (i) => -6 - PITCH * i;                              // the platform behind unit i
 export const ladderX = (i) => gapX(i) + .22;
 
+// what stands on the boiler: [from x, to x, how high, only from this engine level on]. You bump into it and can jump on top; nobody gets past the chimney
+const SOLID = [[-.7, .1, 4.04, 1], [.8, 1.7, 4.2, 1], [2.3, 2.7, 4.1, 1], [2.7, 3.15, 4.56, 3], [3.35, 9, 99, 1]], WIDE = .24;
+
 // what is put on a damaged (1) and on a broken (2) wagon: [from which state on, model, on the front wall that folds away?, x, y, z, size]
 // They must never cover a window: next to the windows they may be high, under them they stay below 1.9
 const MESS = [[1, 'mess', 0, 2, FLOOR, 1, 1], [2, 'mess', 0, -2.1, FLOOR, 1, 1.15], [2, 'beams', 0, 2.6, FLOOR, -.3, .42]], IN = [[1, 'gap', 0, .9, 3.05, -.75, .8], [2, 'gap', 0, -.95, 3.05, -.75, .8], ...MESS];
@@ -46,6 +49,13 @@ export class Train {
   // ---- where things can stand
   // the roof under x, or null
   roof(x) { for (let i = 0; i < this.n; i++) { const c = centre(i), k = S.train[i].k; if (i === 0) { if (x > -5.95 && x < -1.9) return CAB; if (x >= -1.9 && x < 4.7) return BOILER; } else if (k !== 'tender' && x > c - HALF - .12 && x < c + HALF + .12) return ROOF; } return null; }
+  solids() { return SOLID.filter((q) => S.train[0].lv >= q[3]); }
+  // the roof or the thing on it that carries you at x when your feet are at y
+  top(x, y) { let r = this.roof(x); if (x > -1.5) for (const [a, b, h] of this.solids()) if (x > a - WIDE * .5 && x < b + WIDE * .5 && y > h - .12) r = Math.max(r ?? h, h); return r; }
+  // stops you at the side of it. from: where you were before
+  bump(x, y, from) { if (x > -1.5) for (const [a, b, h] of this.solids()) if (y < h - .12 && x > a - WIDE && x < b + WIDE) return from <= (a + b) / 2 || h > 9 ? a - WIDE : b + WIDE; return x; }
+  // for those who climb over everything
+  over(x) { let r = this.roof(x); if (r !== null && x > -1.5) for (const [a, b, h] of this.solids()) if (h < 9 && x > a - WIDE && x < b + WIDE) r = Math.max(r, h); return r; }
   // how near to the camera you walk on the roof: in front of the cannon, else in the middle
   lane(x) { const i = this.gunAt ?? -1; return i > 0 && Math.abs(x - centre(i)) < 2.4 ? 1.2 : .1; }
   unitAt(x) { return clamp(x > -6 ? 0 : Math.floor((-6 - x) / PITCH) + 1, 0, this.n - 1); }
