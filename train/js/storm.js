@@ -1,7 +1,7 @@
 // The Dusk as an attacker: now and then it races up to the train, and when it is close, lightning strikes the last wagons.
 import * as THREE from 'three';
 import { pixel } from './look.js';
-import { STORM as K } from './data.js';
+import { STORM as K, DRIVE } from './data.js';
 import { S, maxHp, stat } from './state.js';
 import { centre } from './train.js';
 import { clamp, damp } from './noise.js';
@@ -21,9 +21,10 @@ export class Storm {
     const slow = G.crawl || G.leaving || G.block || G.life.boss || G.odd.dark > .4 || (L.world === 1 && L.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 260 && e.s + e.len > S.D + T.tail));
     if (!this.on && !slow) (L.surge || []).forEach((s, i) => { if (S.D > s && !S.done['q' + i] && !this.on) { S.done['q' + i] = 1; if (G.sEnd - S.D < 200) return; this.left = K.time; sfx.thunder(); sfx.horn(); G.say(TIPS.surge, 6); } });
     if (this.on) { this.left -= dt; if (S.gap <= K.stop || this.left <= 0 || G.crawl) { this.left = 0; G.say(S.gap < 100 ? TIPS.surgeEnd : 'The Dusk falls back.', 4); } }
+    // a bright fire keeps the lightning away
     // lightning: first sparks on the roof, then the strike
     if (this.hit) { const h = this.hit; h.t -= dt; if (Math.random() < dt * 40) G.fx.sparks(h.x + (Math.random() - .5) * 1.6, h.y + .1, .6, 1, { r: 1.6, g: 1.3, b: 3 }); if (h.t <= 0) { this.hit = null; this.strike(h); } }
-    else if (S.gap < K.near && !G.crawl && !G.life.boss && (this.next -= dt) < 0) { this.next = K.every[0] + Math.random() * (K.every[1] - K.every[0]); const n = S.train.length, i = Math.max(1, n - 1 - (Math.random() < .35 ? 1 : 0)), x = centre(i) + (Math.random() - .5) * 6; this.hit = { i: T.unitAt(x, 9), x, y: T.sky(x) ?? 2.9, t: K.warn }; }
+    else if (S.gap < K.near && !G.crawl && !G.life.boss && S.fire < DRIVE.bright && (this.next -= dt) < 0) { this.next = K.every[0] + Math.random() * (K.every[1] - K.every[0]); const n = S.train.length, i = Math.max(1, n - 1 - (Math.random() < .35 ? 1 : 0)), x = centre(i) + (Math.random() - .5) * 6; this.hit = { i: T.unitAt(x, 9), x, y: T.sky(x) ?? 2.9, t: K.warn }; }
   }
   strike({ i, x, y }) {
     const G = this.G, u = S.train[i], P = G.player; this.lit = 1; this.o.position.set(x, 0, .3); let a = 0, h = y; const n = this.parts.length;

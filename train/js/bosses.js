@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
-import { BOSS, UNITS, LANES } from './data.js';
+import { BOSS, DRIVE, UNITS, LANES } from './data.js';
 import { S, give } from './state.js';
-import { centre, BOILER } from './train.js';
+import { centre, colX, BOILER } from './train.js';
+import { pixel } from './look.js';
+import { TIPS } from './story.js';
 import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
@@ -81,4 +83,45 @@ export class King extends Boss {
   }
   free() { this.o.removeFromParent(); dropRig(this.r); }
 }
-export const makeBoss = (G, id) => new { chief: Chief, iron: Iron, plough: Plough, ape: King }[id](G);
+// The Dusk itself. A bright fire burns it. It holds the wagons with its hands and blows into your fire
+export class Night extends Boss {
+  constructor(G) { super(G, 'dusk'); this.face = new THREE.Group(); this.eyes = made('ash_duskeyes'); this.jaw = made('ash_duskjaw'); this.jaw.position.y = -2.2; this.face.add(made('ash_duskface'), this.eyes, this.jaw); this.face.traverse((m) => { m.castShadow = m.receiveShadow = false; }); this.o.add(this.face); this.hands = []; this.w = 20; this.h = 12; this.x = G.player.x - 30; this.y = 7; this.z = -25; this.n = 0; this.open = this.dark = 0; this.cd = 3; sfx.roar(); }
+  mark() { return { x: this.x, y: this.y + 1.5, z: this.z + 6, boss: true }; }
+  near(P) { return this.alive && P.on === 'train' && this.hands.some((q) => q.st === 'hold' && Math.abs(q.x - P.x) < 2.5 && Math.abs(q.y - P.y) < 1.4); }
+  punch(n) { const P = this.G.player, q = this.hands.filter((k) => k.st === 'hold').sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; if (!q) return; q.hp -= n; q.flash = .15; this.G.fx.sparks(q.x, q.y + 1, .5, 8, { r: 1.8, g: 1, b: 2.8 }); if (q.hp <= 0) { q.st = 'off'; q.t = 0; this.hurt(this.K.back); sfx.screech(); } }
+  // how much the hands hold the train back
+  get drag() { return this.alive ? this.hands.filter((q) => q.st === 'hold').length * this.K.drag : 0; }
+  grab() {
+    const G = this.G, T = G.train, L = T.cols.map((c, i) => i).filter((i) => i > 0 && !this.hands.some((q) => q.i === i) && T.roof(colX(i)) !== null); if (!L.length) return; const i = L[(Math.random() * L.length) | 0], x = colX(i) + (Math.random() - .5) * 3, y = T.sky(x) ?? 4.12, o = made('ash_duskhand'), ring = new THREE.Mesh(G.life.ringG, pixel(new THREE.MeshBasicMaterial({ color: '#b55088', transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }), 'ring'));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, .1); G.scene.add(o, ring); this.hands.push({ i, x, y, o, ring, st: 'come', t: 0, hp: this.K.grip * (S.hard ? 1.3 : 1) }); sfx.ghost();
+  }
+  step(dt) {
+    this.t += dt; const G = this.G, T = G.train, P = G.player, p = this.hp / this.max, bright = S.fire >= DRIVE.bright && S.fire <= DRIVE.hot; let mouth = 0;
+    if (!this.alive) { this.dark = damp(this.dark, 0, 1.4, dt); this.z -= dt * 9; this.y += dt * 2; this.x -= dt * 7; this.face.scale.setScalar(Math.max(.05, 1 - this.t / 5)); mouth = 1; if (Math.random() < dt * 12) G.fx.sparks(this.x + (Math.random() - .5) * 14, this.y + Math.random() * 6, this.z + 5, 6, { s: .5 }); if (this.t > 5) { this.free(); G.life.boss = null; return; } }
+    else {
+      this.dark = damp(this.dark, .8 - (bright ? .3 : 0), 1.2, dt); this.x += clamp((P.x - 1 + Math.sin(this.t * .4) * 5 - this.x) * .8, -9, 9) * dt; this.y = 7 + Math.sin(this.t * .9) * .6; S.gap = Math.max(S.gap, 120);
+      if (bright && this.t > 2) { this.hp -= this.K.light * dt * (S.fire - 55) / 25; if (Math.random() < dt * 9) G.fx.fire(this.x + (Math.random() - .5) * 13, this.y + Math.random() * 6 - 1, this.z + 5.5, { s: 1.3, l: .7 }); if (this.hp <= 0) { this.hp = .01; this.hurt(1); return; } }
+      if (this.blow > 0) {        // first it breathes in, then it blows
+        const a = this.blow; this.blow -= dt; mouth = 1; const fx = 1.5;
+        if (this.blow > 1.1) { if (Math.random() < dt * 30) G.fx.dust(fx + Math.random() * 6 - 3, 6 + Math.random() * 3, -4, [.4, .35, .5], { vx: (this.x - fx) * .5, vy: 2, vz: -9, l: .8 }); }
+        else { if (a > 1.1) { sfx.blow(); G.shake = Math.max(G.shake, .5); } S.fire = Math.max(Math.min(S.fire, 8), S.fire - this.K.breath * (S.hard ? 1.2 : 1) * dt / 1.1); for (let q = 0; q < 2; q++) G.fx.dust(lerp(this.x, fx, Math.random()), lerp(this.y - 1, 4, Math.random()), lerp(this.z + 6, 0, Math.random()), [.3, .24, .42], { vx: (fx - this.x) * .8, vy: -4, vz: 12, s: .7, l: .7 }); }
+      } else if ((this.cd -= dt) < 0) {
+        const most = p < .35 ? 3 : p < .7 ? 2 : 1, held = this.hands.filter((q) => q.st !== 'off').length; this.cd = this.K.every * (p < .4 ? .75 : 1) * (S.hard ? .88 : 1) * (S.fire < DRIVE.steam ? .7 : 1); this.n++;
+        if (this.n % 3 === 0 || held >= most) { this.blow = 2.8; sfx.breathe(); if (!((G.warned.blow || -99) > G.t - 25)) { G.warned.blow = G.t; G.say(TIPS.blow, 4); } } else this.grab();
+      }
+      if ((p < .66 && this.calls < 1) || (p < .33 && this.calls < 2)) { this.calls++; G.life.raid({ by: 'dead', foes: this.calls > 1 ? ['burner', 'zombie', 'burner'] : ['zombie', 'burner'] }); }
+    }
+    for (const q of this.hands) {
+      q.t += dt; q.flash = Math.max(0, (q.flash || 0) - dt); if (!this.alive && q.st !== 'off') { q.st = 'off'; q.t = 0; } let k = 1;
+      if (q.st === 'come') { k = clamp(q.t / 1.2); if (k >= 1) { q.st = 'hold'; q.ring.visible = false; sfx.slam(); G.shake = Math.max(G.shake, .5); if (P.on !== 'ground' && Math.abs(P.x - q.x) < 2 && Math.abs(P.y - q.y) < 1.5) P.hurt(17, Math.sign(P.x - q.x) || 1); } }
+      else if (q.st === 'hold') { const u = T.unitAt(q.x, q.y); G.train.hurt(u, this.K.squeeze * dt * (S.hard ? 1.25 : 1), true); if (Math.random() < dt * 5) G.fx.dust(q.x + (Math.random() - .5) * 3, q.y + .2, .3, [.3, .22, .42], { vy: 1.5, s: .3 }); }
+      else { k = 1 - clamp(q.t / .7); if (k <= 0) q.gone = true; }
+      const e = k * k; q.o.position.set(q.x - (1 - e) * 5, q.y + (1 - e) * 13 + (q.st === 'hold' ? Math.sin(q.t * 7) * .03 : 0), LANES.giant - (1 - e) * 8); q.o.scale.setScalar(q.flash > 0 ? 1.12 : 1);
+    }
+    for (const q of this.hands) if (q.gone) this.drop(q); this.hands = this.hands.filter((q) => !q.gone);
+    this.open = damp(this.open, mouth, 5, dt); this.jaw.position.y = -2.2 - this.open * 1.9; this.eyes.scale.y = Math.sin(this.t * 1.3) > .985 ? .15 : bright ? .72 : 1 + this.open * .15; this.o.position.set(this.x, this.y, this.z); this.face.rotation.z = Math.sin(this.t * .6) * .04;
+  }
+  drop(q) { q.o.removeFromParent(); q.ring.removeFromParent(); q.ring.material.dispose(); }
+  free() { this.o.removeFromParent(); for (const q of this.hands) this.drop(q); this.hands = []; }
+}
+export const makeBoss = (G, id) => new { chief: Chief, iron: Iron, plough: Plough, ape: King, dusk: Night }[id](G);

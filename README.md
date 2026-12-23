@@ -285,13 +285,16 @@ A train survival game in `train/` (Three.js, no build step), seen from the side 
 Play it at https://mauricestuder.github.io/wakeup/train/
 
 - **Goal:** a black storm, the Dusk, swallows the land behind you. Keep the last train running, build it longer and reach the end of the
-  line. Four worlds are playable: Green Hills, Red Canyon, White North and Overgrown City, each with a boss and a Haven (a safe station) at the end.
+  line. Five worlds: Green Hills, Red Canyon, White North, Overgrown City and Ash Coast, each with a boss and a Haven (a safe station) at the end. The story ends at the lighthouse; after that there are endless side lines.
 - **A leg:** shovel coal for speed, fight raiders, put out fires, get off the roof before a tunnel, brake for shaky bridges. At a station
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
 - **White North:** it is freezing. Roofs and stations cost warmth; the firebox, the sleeper and fire baskets at stations give it back. Wolves
   jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
 - **Overgrown City:** vines grow on the wagons (`js/vines.js`, numbers in `VINES`), slow the train and crush a wagon: cut or hit them, fire burns them. Apes run beside the train or jump
   down from the houses, giant birds dive at you, and the King of the Zoo, a giant ape, stands on your own roof.
+- **Ash Coast:** ash fills the firebox (`js/ash.js`, numbers in `ASH`), and coal gives little heat until you rake it out. Embers rain on the roofs and burn wagons unless you kick them away, and some of the dead are on fire. The last boss is the Dusk itself (`Night` in `js/bosses.js`): a bright fire burns it, it blows into your fire and holds the wagons with its hands.
+- **The end** (`js/ending.js`): the lamp of the lighthouse is out. You carry a piece of your fire to it, the sun rises, and you see how your fire did.
+- **The fire runs the train** (`steam`, `bright` in `DRIVE`): with a red fire the cannon, crane, generator, greenhouse and the self-repair of the workshop stand still. With a bright (yellow) fire no lightning strikes and the dead are slow.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold. The cannon shoots by itself. Each wagon has a pixel painting outside (`blender/art.py` writes `js/art.js`).
 - **Things to use** (`js/spots.js`, models from `blender/things.py`): every wagon has something (whistle, coal to throw, radio, kegs, grindstone, heavy ball, look ahead, crane swing,
   watering can, crank). Every world has two things beside the track at stations (such as a pump, ore, a fishing hole or a drinks machine) and one that hangs over the track.

@@ -4,7 +4,7 @@ import { pixel } from './look.js';
 import { rig, dropRig, made } from './assets.js';
 import { pose, gallop, beast } from './pose.js';
 import { flap, stepBird, flock } from './flyers.js';
-import { FOES, UNITS, GEAR, LANES } from './data.js';
+import { DRIVE, FOES, UNITS, GEAR, LANES } from './data.js';
 import { S, lvl, stat, give } from './state.js';
 import { FLOOR, centre, lift, gapX, GUN, HALF } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
@@ -19,7 +19,7 @@ export class Life {
   get danger() { return this.foes.some((f) => f.st !== 'dead') || this.cars.some((c) => !c.leave) || !!this.boss; }
   // ---- a raid
   raid(e) { if (e.by === 'dead') { e.foes.forEach((k, i) => this.grab(k, i)); sfx.groan(); return; } if (e.by === 'horse') e.foes.forEach((k, i) => this.horse(k, i)); else if (e.by === 'wolves') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.howl(); return; } else if (e.by === 'apes') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.hoot(); return; } else if (e.by === 'drop') { e.foes.forEach((k, i) => this.drop(k, i)); sfx.hoot(); return; } else if (e.by === 'birds') { flock(this, 'roc', e.foes.length); sfx.screech(); return; } else if (e.by === 'sled') for (let i = 0; i < e.foes.length; i += 2) this.sled(e.foes.slice(i, i + 2), i / 2); else for (let i = 0; i < e.foes.length; i += 3) this.car(e.foes.slice(i, i + 3), i / 3); sfx.horn(); }
-  foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0, back: LANES.foe + (this.no = ((this.no || 0) + 1) % 4) * .05 }; { const l = this.G.leg?.lvl || 0, k = stat.foe(); f.hp *= (1 + (k - 1) * .25) * (1 + .045 * l); f.hit *= k * (1 + .03 * l); f.wreck *= k * (1 + .035 * l); } if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
+  foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind === 'burner' ? 'zombie' : kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0, back: LANES.foe + (this.no = ((this.no || 0) + 1) % 4) * .05 }; { const l = this.G.leg?.lvl || 0, k = stat.foe(); f.hp *= (1 + (k - 1) * .25) * (1 + .045 * l); f.hit *= k * (1 + .03 * l); f.wreck *= k * (1 + .035 * l); } if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
   car(kinds, n) {
     const o = new THREE.Group(); o.add(made('handcar')); const p = made('pump'); p.position.y = 1.5; o.add(p); this.G.scene.add(o); const T = this.G.train, i = 1 + ((Math.random() * (T.m - 1)) | 0), c = { o, p, x: T.tail - 34 - n * 7, z: 4.6, to: gapX(i) + rnd(-1, 1) + n * -5, t: 0, hp: 40, foes: [], next: 1.4, i };
     kinds.forEach((k, q) => { const f = this.foe(k, c.x, .8, 4.6); f.car = c; f.off = q === 0 ? -1.15 : q === 1 ? 1.15 : 0; f.r.o.rotation.y = q === 1 ? Math.PI : 0; c.foes.push(f); }); this.cars.push(c); return c;
@@ -65,6 +65,7 @@ export class Life {
   // which unit is worth attacking
   target(f) { const m = this.G.job?.at ?? -1; if (m > 0 && Math.random() < .4 && S.train[m].hp > 0 && f.y < 6 && this.reach(m, f.x, f.y)) { f.goal = m; f.spot = centre(m) + rnd(-2, 2); return; } const all = S.train.map((u, i) => i).filter((i) => S.train[i].hp > 0); let L = all.filter((i) => this.reach(i, f.x, f.y)); if (!L.length && f.y > 6) L = all.filter((i) => this.reach(i, f.x, 5)); f.goal = L.length ? L.sort((a, b) => Math.abs(centre(a) - f.x) + rnd(0, 9) - Math.abs(centre(b) - f.x) - rnd(0, 9))[0] : 1; f.spot = f.goal === 0 ? -4.4 : centre(f.goal) + rnd(-2, 2); }
   stepFoe(f, dt) {
+    if (f.dead && f.st === 'walk' && S.fire >= DRIVE.bright) dt *= .6;      // the dead do not like a bright fire
     const G = this.G, T = G.train, P = G.player; f.t += dt; f.cd -= dt; let how = 'idle', speed = 0;
     if (f.car) return; if (f.st === 'ground' || f.st === 'grab') { this.stepGround(f, dt); return; } if (f.stun > 0 && f.st === 'walk') { f.stun -= dt; f.vx = damp(f.vx, 0, 6, dt); (f.fly ? flap : act)(f.fly ? f.r : f, 'idle', dt, { face: f.face, big: f.size > 1 }); f.r.o.position.set(f.x, f.y, f.z); return; } if (f.fly) return stepBird(this, f, dt);
     if (f.st === 'jump') { const k = clamp(f.t / .7), [a, b, c] = f.from, [x, y, z] = f.to; f.x = lerp(a, x, k); f.y = lerp(b, y, k) + Math.sin(k * 3.1416) * 1.7; f.z = lerp(c, z, k); how = 'air'; if (k >= 1) { f.st = 'walk'; this.target(f); if (!f.beast) sfx.land(); } }
@@ -82,6 +83,7 @@ export class Life {
       f.x = clamp(f.x, T.tail - .3, f.y > 3 ? 3.1 : -3.5); f.z = damp(f.z, (f.y > 3 ? T.lane(f.x, f.y) : LANES.in) - f.back, 8, dt);
     }
     act(f, how, dt, { speed: speed * 1.25, face: f.face, low: f.wind > 0 }); f.r.o.position.set(f.x, f.y, f.z); if (f.wind > 0 && (!f.beast || f.ape)) f.r.b.armR.rotation.z = 2.7;
+    if (f.kind === 'burner' && f.st !== 'dead' && Math.random() < dt * 34) G.fx.fire(f.x + (Math.random() - .5) * .5, f.y + .5 + Math.random() * 1.3, f.z + .2, { s: .34, l: .35 });
     if (f.kind === 'torcher' && f.st !== 'dead' && Math.random() < dt * 22) { G.fx.fire(f.x + f.face * .5, f.y + .95, f.z + .3, { s: .28, l: .3 }); }
   }
   damage(f, n, dir) {

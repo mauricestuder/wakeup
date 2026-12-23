@@ -3,9 +3,9 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 
 // speeds in m/s, distances in m
 // crawl, wait: how fast it rolls through a station and for how many seconds. away: how it speeds up at the end mark. stone: how it runs out when the fire is dead
-// decay, burnFull: how fast the fire burns down, hunger: how much faster on Calm and Hard. keep: the brake never cools the fire below this. log: without coal you can burn this much wood for this much fire
+// decay, burnFull: how fast the fire burns down, hunger: how much faster on Calm and Hard. Below steam (red) the cannon, crane, generator and greenhouse stand still. From bright (yellow) on the dead are slow and no lightning strikes. keep: the brake never cools the fire below this. log: without coal you can burn this much wood for this much fire
 export const DRIVE = {
-  shovel: [13, 17, 22], decay: .9, burnFull: .5, hunger: [1, 1.25], max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
+  shovel: [13, 17, 22], decay: .9, burnFull: .5, hunger: [1, 1.25], steam: 37, bright: 67, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
   v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, held: 5, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, away: 4, stone: 1.6, keep: 15, log: [2, 9], slow: 85,
   gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 5,
   gapMin: -35, eat: 16,                                   // below 0 the Dusk creeps over the whole train, up to gapMin. Whoever stands in it loses this much health every second
@@ -70,6 +70,7 @@ export const FOES = {
   zombie: { hp: 34, speed: 1.7, hit: 15, wreck: 6, every: 1.6, size: 1, dead: 1 },
   zombiew: { hp: 24, speed: 2.5, hit: 11, wreck: 4, every: 1.4, size: 1, dead: 1 },
   hulk: { hp: 95, speed: 1.2, hit: 26, wreck: 15, every: 2.1, size: 1.12, dead: 1 },
+  burner: { hp: 36, speed: 2.1, hit: 11, wreck: 5, every: 1.6, size: 1, dead: 1, fire: 3.2 },
   bruiser: { hp: 85, speed: 1.7, hit: 26, wreck: 17, every: 2, size: 1.16 },
 };
 export const BOSS = {
@@ -77,6 +78,8 @@ export const BOSS = {
   iron: { name: 'Ironhead', hp: 300, back: 24, cannon: .8, every: 2.5, fuse: 3.2, tall: 1 },
   plough: { name: 'The Snowbreaker', hp: 400, back: 28, cannon: .8, every: 1.9, fuse: 3.2, tall: 1 },
   ape: { name: 'The King of the Zoo', hp: 520, back: 32, cannon: .7, every: 2.3, fuse: 3.3, tall: 1 },
+  // light: what a bright fire takes from it every second. grip: health of a hand, squeeze: what it takes from a wagon every second, breath: how much fire it blows out
+  dusk: { name: 'The Dusk', hp: 460, back: 30, cannon: .5, every: 4.6, light: 4.6, grip: 40, squeeze: 2.2, drag: 1.6, breath: 17, tall: 1 },
 };
 
 export const WORLDS = [
@@ -84,11 +87,13 @@ export const WORLDS = [
   { id: 'canyon', name: 'Red Canyon', legs: 6, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
   { id: 'north', name: 'White North', legs: 6, rule: 'It is freezing. On a roof you freeze in a quarter of a minute. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
   { id: 'city', name: 'Overgrown City', legs: 6, rule: 'Vines grow on your wagons, hold the train back and crush it. Cut them off.', haven: 'The Glasshouse', boss: 'ape', gold: .8, vines: 1 },
+  { id: 'ash', name: 'Ash Coast', legs: 6, rule: 'Ash falls into the firebox. Rake it out, or your coal gives little heat.', haven: 'World\'s End', boss: 'dusk', gold: 1, ash: 1 },
 ];
 export const NAMES = {
   hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],
   canyon: ['Dry Creek', 'Redwater', 'Vulture Point', 'Last Chance', 'Nine Cactus', 'Coppertown', 'Sundown', 'Rattle Gulch', 'Bonefield', 'High Noon'],
   north: ['Icefall', 'Wolfwood', 'Lantern Lake', 'Frostmoor', 'Long Night', 'Silverpine', 'Whitewater', 'Bear Rock', 'Sledgate', 'Stillwind'],
+  ash: ['Black Beach', 'Whalebone', 'Cinder Cove', 'Smoke Harbour', 'Saltburn', 'Driftwood', 'Lost Anchor', 'Ember Point', 'Grey Tide', 'The Last Pier'],
   city: ['Moss Street', 'Broken Tower', 'Ivy Square', 'Old Zoo', 'Tramway End', 'Market Roots', 'Fern Bridge', 'Glass Arcade', 'Library Stop', 'Clock Corner'],
 };
 // what a track is like. loot, coal: how much lies at the station. foes: size of the raids. len: length of the leg
@@ -105,6 +110,8 @@ export const ODDS = ['trader', 'ghost', 'bridge', 'runaway', 'crows', 'stranger'
 export const SAFE_BRIDGE = 9, FAST_BRIDGE = 12.5;
 // vines: seconds until the first one, between two, until a wagon is covered, and what a covered wagon loses per second. slow: how much of the speed one covered wagon costs
 export const VINES = { first: 7, every: [10, 17], grow: 36, crush: 2, slow: .055 };
+// ash in the firebox: seconds until it is full, how much heat is lost then, and from when on you can rake it
+export const ASH = { time: 75, dull: .6, show: .4 };
 export const HEALTH = 100;
 // warmth 0..100, per second. Colder: outside, on a roof, at night. coat: how much of it gets through
 export const COLD = { roof: 6.5, ground: 5, open: 3.4, inside: 1.2, night: 1.25, coat: [1, .72, .5], firebox: 20, sleeper: 11, basket: 18, hurt: 7, slow: 30 };

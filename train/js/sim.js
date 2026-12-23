@@ -40,7 +40,7 @@ export function target(fire, o) {
   v *= 1 - K.load * load - .05 * (o.dead || 0) - Math.min(.32, VINES.slow * (o.vines || 0));
   return Math.max(2, v * (.55 + .45 * clamp((o.engineHp ?? 1) * 2.5)));
 }
-export const shovel = (d, lv) => { if (d.coal < 1 || d.fire <= 0) return false; d.coal -= 1; d.cap = undefined; d.fire = Math.min(K.max, d.fire + K.shovel[lv - 1]); return true; };
+export const shovel = (d, lv, heat = 1) => { if (d.coal < 1 || d.fire <= 0) return false; d.coal -= 1; d.cap = undefined; d.fire = Math.min(K.max, d.fire + K.shovel[lv - 1] * heat); return true; };
 // without coal: wood from the cargo (m) keeps the fire alive
 export const logs = (d, m) => { if (d.fire <= 0 || m.wood < K.log[0]) return false; m.wood -= K.log[0]; d.cap = undefined; d.fire = Math.min(K.max, d.fire + K.log[1]); return true; };
 // how far before its first metre the train has to brake for a station

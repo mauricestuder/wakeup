@@ -11,6 +11,7 @@ let bad = 0, seen = 0, wood = 0; const is = (ok, t) => { console.log(ok ? '  ok 
 
 function leg(P, r) {
   const L = makeLeg(S.seed, S.world, S.leg, S.track), w = WORLDS[S.world], d = { fire: S.fire, coal: S.coal, v: S.v, gap: S.gap, D: 0 };
+  const heat = w.ash ? 1 - .5 * .6 * (1 - P.look * .3) : 1;      // ash in the firebox, raked out now and then
   let t = 0, run = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), long = 5.5 + 6 + (S.train.length - 1) * 8;
   while (d.D < len + MARK) {
     const dt = .1; t += dt; busy -= dt; look -= dt; if (t > 1500) return { fail: 'time', t };
@@ -30,8 +31,8 @@ function leg(P, r) {
     if (look < 0) { look = P.look; danger = surge > 0 || d.gap < 110; stoke = d.fire < P.low + (danger ? 28 * P.fight : 0); }
     // in a long fight you run back to the fire when it gets low, throw in a few loads and go on fighting
     if (busy > 0 && !boss && d.fire < P.low * .6 && run <= 0 && d.coal >= 1 && look === P.look) run = 3 + 5 * .75;
-    if (run > 0) { run -= dt; busy += dt; if (run < 3.75 && Math.floor(run / .75) !== Math.floor((run + dt) / .75) && d.coal >= 1) { shovel(d, S.gear.shovel); S.stats.coal++; } }
-    if (busy < 0 && stoke) { if (d.fire > (danger ? 86 : P.high) - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel); busy = .75; S.stats.coal++; } else { dry += dt; if (d.fire < 24 && logs(d, S.mats)) { busy = .75; wood++; } } }
+    if (run > 0) { run -= dt; busy += dt; if (run < 3.75 && Math.floor(run / .75) !== Math.floor((run + dt) / .75) && d.coal >= 1) { shovel(d, S.gear.shovel, heat); S.stats.coal++; } }
+    if (busy < 0 && stoke) { if (d.fire > (danger ? 86 : P.high) - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel, heat); busy = .75; S.stats.coal++; } else { dry += dt; if (d.fire < 24 && logs(d, S.mats)) { busy = .75; wood++; } } }
     // repairs in quiet moments, slower without wood
     if (busy < 0 && !stoke && r() < .3 + P.loot * .5) { const u = S.train.filter((q) => q.hp < maxHp(q) * .75).sort((a, b) => (a.k !== 'engine') - (b.k !== 'engine') || a.hp - b.hp)[0]; if (u) { u.hp = Math.max(0, u.hp) + 16 * dt / .7; if (r() < dt / 2.5 && S.mats.wood > 0) S.mats.wood--; } }
     S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, roll: crawl, halt: false, out: d.D < 70, slow: d.D < 40, boiler: S.boiler, dusk: stat.dusk(), surge: surge > 0, vines: w.vines ? (1 - P.fight) * 3 : 0, slack: DRIVE.slack[+S.hard], hunger: DRIVE.hunger[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal; if (d.fire <= 0) return { fail: 'fire', t, min };

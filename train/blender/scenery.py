@@ -1,4 +1,4 @@
-"""Scenery of the worlds, one file each: python scenery.py hills | canyon | north | city"""
+"""Scenery of the worlds, one file each: python scenery.py hills | canyon | north | city | ash"""
 from lib import *
 
 WORLD = sys.argv[1]
@@ -501,4 +501,176 @@ if WORLD == 'city':                             # grey houses, and green over ev
         b.box((12.2, .18, .14), (0, -3.32, z), col=FR)
     b.box((1.7, .2, 2.7), (0, -3.42, 1.9), col=rgb('#4c6a5c')), b.box((.1, .24, .3), (.5, -3.46, 1.9), col=CREAM)
     add('glasshouse', ao=1.4, ground=0, solid=b, glow=g)
+if WORLD == 'ash':                              # a burnt coast: black trees, black rock, and what the sea has left
+    pole()
+    COAL, COAL2, EMB, BONE, RUST, ROPE = rgb('#2c2733'), rgb('#423a48'), rgb('#ff8a2a'), rgb('#cfc4b4'), rgb('#8a4a34'), rgb('#b8976a')
+    LAVA = rgb('#ffb030')
+    for i in range(3):                          # burnt trees, embers are still in them
+        b, g = MB(), MB()
+        h = (6.4, 4.8, 7.6)[i]
+        P = [(0, 0, -.3), (.12 * (i - 1), 0, h * .4), (.35 * (1 - i), .1, h * .75), (.2, 0, h)]
+        b.path(P, lambda t: .34 * (1 - t) + .05, grain('#241f2a', '#4a4250', 3, (1, 1, .4), i), 9)
+        for k in range(8):
+            t = .3 + k * .085
+            x, y, z = spline(P, t)
+            a = k * 2.4 + i
+            L = (1.9 - k * .16)
+            q = (x + math.cos(a) * L, y + math.sin(a) * L * .7, z + L * .55)
+            b.path([(x, y, z), ((x + q[0]) / 2, (y + q[1]) / 2, z + L * .16), q], lambda t: .1 * (1 - t) + .025, COAL, 5)
+        for k in range(5):
+            x, y, z = spline(P, .12 + k * .13)
+            g.box((.12, .1, .3), (x + .1 * (-1) ** k, y - .3 * (1 - k * .14), z), (0, .3 * (-1) ** k, 0), EMB)
+        add(f'burnt{i}', ao=.4, ground=0, solid=b, glow=g)
+    rocks('rock', 3, '#2e2a38', '#5a5366', .8, 40)
+    for i in range(2):                          # columns of black stone
+        b = MB()
+        for k in range(13 if i else 9):
+            a, r = k * 2.4, .52 * math.sqrt(k) * 1.15
+            h = (3.6 if i else 2.2) * (1 - r / 4) * rnd.uniform(.7, 1.15)
+            b.cone(.62, .6, h + .5, (math.cos(a) * r, math.sin(a) * r * .8, h / 2 - .25), (0, 0, .2), tint(rgb('#3d3848'), .16), 6, smooth=False)
+            b.cone(.6, .6, .06, (math.cos(a) * r, math.sin(a) * r * .8, h + .02), (0, 0, .2), tint(rgb('#5f586c'), .1), 6, smooth=False)
+        add(f'basalt{i}', ao=.8, ground=0, solid=b)
+    b, g = MB(), MB()                           # a crack in the ground with fire in it
+    for k in range(12):
+        a = k / 12 * 6.283
+        b.ico(rnd.uniform(.34, .6), (math.cos(a) * 1.5, math.sin(a) * .85, .05), 1, tint(COAL, .2), False, rock_fn(k + 60))
+    g.cone(1.35, 1.35, .1, (0, 0, .1), (0, 0, 0), LAVA, 9), b.box((1.4, .24, .16), (.1, -.1, .14), (0, 0, .5), COAL), b.box((.9, .2, .16), (-.4, .3, .14), (0, 0, -.7), COAL)
+    add('vent', ao=0, ground=None, solid=b, glow=g)
+    b = MB()                                    # the bones of a whale
+    b.path([(-4.4, 0, .5), (-1.5, 0, 1.05), (1.8, 0, 1.0), (3.6, 0, .6)], lambda t: .2, BONE, 7)
+    for k in range(8):
+        x, r = -3.1 + k * .78, 1.35 + math.sin((k + 1) / 9 * 3.14) * 1.1
+        for s in (-1, 1):
+            b.path([(x, 0, .95), (x + .1, s * r * .8, r * .95), (x + .2, s * r * .95, r * .4 + .2), (x + .25, s * r * .7, -.1)], lambda t: .1 * (1 - t * .4), tint(BONE, .06), 6)
+    b.ico(1, (4.5, 0, .7), 2, BONE, True, lambda p: V((p.x * 1.4, p.y * .75, p.z * .7))), b.ball(.2, (4.7, -.68, .8), col=COAL, n=8)
+    b.path([(5.0, -.3, .3), (6.2, -.15, .2), (6.9, 0, .35)], lambda t: .16 * (1 - t) + .05, BONE, 6)
+    add('whale', ao=.5, ground=0, solid=b)
+    b, g = MB(), MB()                           # a ship that has run aground, on its side
+    def hull(u, v):
+        x = -7 + 14 * u
+        w = 2.5 * math.sin(min(1, .25 + u * 1.6) * 1.57) * (1 - max(0, u - .55) ** 2 * 4.6)
+        a = (v - .5) * 3.0
+        return V((x, math.sin(a) * w, 2.6 - math.cos(a) * 2.6 + max(0, u - .6) * 2.2))
+    b.sheet(hull, 16, 10, lambda u, v, p: tint(rgb('#6a2f30') if p.z < 1.2 else rgb('#39404f') if int(p.z * 2.2) % 3 else rgb('#8a4a34'), .12))
+    b.box((11.5, 3.6, .2), (-.8, 0, 2.6), col=rgb('#54443c'))
+    b.box((3.4, 2.6, 2.4), (-3.6, 0, 3.8), col=rgb('#8d8578')), b.box((3.8, 3.0, .24), (-3.6, 0, 5.05), col=RED), b.box((2.2, 2.0, 1.4), (-3.8, 0, 5.8), col=rgb('#b4ab98')), b.box((2.6, 2.4, .2), (-3.8, 0, 6.55), col=COAL2)
+    for x in (-4.7, -3.6, -2.5):
+        b.cone(.3, .3, .1, (x, -1.32, 3.9), (1.57, 0, 0), COAL, 10)
+    b.cone(.62, .55, 2.4, (-.9, 0, 4.0), (0, .2, 0), RUST, 12), b.cone(.6, .6, .5, (-.72, 0, 4.9), (0, .2, 0), COAL, 12)
+    b.tube((2.6, 0, 2.6), (3.4, 0, 8.2), .13, .08, WOOD2, 7), b.tube((1.9, -.9, 6.2), (4.3, .9, 6.8), .07, col=WOOD2, n=5)
+    for k in range(4):
+        b.tube((3.2, 0, 7.6), (.4 + k * 1.9, -1.5, 2.7), .02, col=ROPE, n=4)
+    b.box((2.2, .1, 1.5), (1.2, -2.45, 1.2), (.3, .1, 0), COAL)
+    add('ship', ao=1.6, ground=0, solid=b)
+    b, g = MB(), MB()                           # a fisher's hut on short legs, half burnt
+    house(b, g, 4.6, 3.6, 2.5, rgb('#5a4a48'), rgb('#3a343f'), 1.5, [(-1.3, 1.6)], .9)
+    for x, z, a in ((1.9, 3.5, .5), (.8, 3.9, -.4), (-.4, 3.8, .2)):
+        b.box((1.3, .3, .3), (x, -1.3, z), (.5, a, .2), COAL)
+    for k in range(6):
+        b.box((.05, .05, 1.2), (-3.6 + k * .26, -1.9, .8), (0, .1 * (-1) ** k, 0), ROPE)
+    b.box((1.8, .1, .1), (-3, -1.9, 1.45), col=WOOD2), b.box((.1, .1, 1.7), (-3.85, -1.9, .7), col=WOOD2), b.box((.1, .1, 1.7), (-2.1, -1.9, .7), col=WOOD2)
+    add('hut', ao=1.2, ground=0, solid=b, glow=g)
+    b = MB()                                    # an anchor in the sand
+    b.tube((0, 0, .1), (.5, 0, 2.5), .11, col=RUST, n=8), b.path([(-1.1, 0, .9), (-.5, 0, .1), (.4, 0, .05), (1.1, 0, .75)], lambda t: .13, RUST, 7), b.box((1.3, .14, .16), (.42, 0, 2.05), (0, -.2, 0), WOOD2)
+    b.path([(.55 + .25 * math.cos(k / 8 * 6.283), 0, 2.78 + .25 * math.sin(k / 8 * 6.283)) for k in range(9)], lambda t: .05, RUST, 5)
+    add('anchor', ao=.3, ground=0, solid=b)
+    b = MB()                                    # wood from the sea
+    b.path([(-1.8, 0, .2), (-.4, .1, .3), (1.0, 0, .22), (1.9, -.1, .5)], lambda t: .2 * (1 - t * .5), grain('#7a7078', '#a89c98', 3, (.4, 1, 1)), 8), b.path([(-.2, 0, .3), (.2, -.2, .9), (.1, -.2, 1.3)], lambda t: .09 * (1 - t * .6), rgb('#8f858a'), 6), b.path([(-1.5, .4, .1), (.6, .7, .15)], lambda t: .11, rgb('#6a6068'), 6)
+    add('driftwood', ao=.3, ground=0, solid=b)
+    b, g = MB(), MB()                           # a buoy
+    b.cone(.85, .7, .8, (0, 0, .4), col=RED, n=12), b.cone(.45, .3, 1.7, (0, 0, 1.6), col=CREAM, n=8), b.box((1, .1, .1), (0, 0, 2.4), col=IRON), g.ball(.2, (0, 0, 2.65), col=EMB, n=8)
+    add('buoy', ao=.2, ground=0, solid=b, glow=g)
+    grass('grass', ['#8a7468', '#b09880', '#6a5a5c'], 12, .55, .03, .35)
+    b = MB()
+    for x in (0, 1.6):
+        b.box((.16, .16, 1.2), (x, 0, .5), (0, .06 * (1 if x else -1), 0), COAL2)
+    b.box((1.7, .08, .14), (.8, 0, .85), (0, .1, 0), COAL), b.box((1.1, .08, .14), (.5, 0, .45), (0, -.2, 0), COAL)
+    add('fence', ao=.3, ground=0, solid=b)
+    b, g = MB(), MB()                           # what lies on the rails: half cold lava
+    for k in range(11):
+        b.ico(rnd.uniform(.55, .95), (rnd.uniform(-.8, .8), -1.7 + k * .34, rnd.uniform(.4, 1.1)), 2, tint(COAL, .25), False, rock_fn(k + 90))
+    for k in range(9):
+        g.box((.16, .7, .12), (-.98 + (k % 3) * .06, -1.5 + k * .37, .5 + (k % 4) * .27), (.6 * (-1) ** k, 0, 0), LAVA)
+        g.box((.7, .12, .1), (rnd.uniform(-.5, .5), -1.95, .35 + (k % 5) * .24), (0, .5 * (-1) ** k, 0), LAVA)
+    add('slag', ao=.3, ground=0, solid=b, glow=g)
+    # ---- the end of the line
+    b, g = MB(), MB()
+    b.cone(4.6, 3.6, 1.6, (0, 0, .5), col=rgb('#4a4454'), n=14, smooth=False)
+    for k in range(7):                          # white, with red rings
+        r0, r1 = 2.5 - k * .16, 2.34 - k * .16
+        b.cone(r0, r1, 2.1, (0, 0, 2.3 + k * 2.1), col=rgb('#b83a3a') if k % 2 else rgb('#e6dccb'), n=16)
+    b.box((1.7, .5, 2.6), (0, -2.35, 2.5), col=rgb('#4a4454')), b.box((1.2, .55, 2.2), (0, -2.42, 2.3), col=WOOD2)
+    for z in (6.6, 10.8):
+        b.box((.9, .3, 1.3), (0, -2.12 + (z - 4) * .075, z), col=COAL)
+    b.cone(2.1, 2.1, .3, (0, 0, 17), col=IRON, n=16)
+    for k in range(14):
+        a = k / 14 * 6.283
+        b.tube((math.cos(a) * 1.95, math.sin(a) * 1.95, 17.1), (math.cos(a) * 1.95, math.sin(a) * 1.95, 18), .04, col=IRON, n=4)
+    b.path([(math.cos(k / 16 * 6.283) * 1.95, math.sin(k / 16 * 6.283) * 1.95, 18) for k in range(17)], lambda t: .05, IRON, 4)
+    for k in range(8):
+        a = k / 8 * 6.283
+        b.tube((math.cos(a) * 1.15, math.sin(a) * 1.15, 17), (math.cos(a) * 1.15, math.sin(a) * 1.15, 19.2), .07, col=IRON, n=5)
+    b.cone(1.6, .15, 1.5, (0, 0, 19.9), col=rgb('#b83a3a'), n=12), b.ball(.25, (0, 0, 20.8), col=IRON, n=8)
+    add('lighthouse', ao=1.2, ground=0, solid=b)
+    g = MB()
+    g.cone(.95, .95, 2, (0, 0, 18.1), col=rgb('#fff0b0'), n=10)
+    add('lamp', ao=0, ground=None, glow=g)
+    b = MB()                                    # the bowl that carries the fire up
+    b.box((1.5, .5, .5), (0, 0, .25), col=rgb('#4a4454')), b.box((.4, .36, .8), (0, 0, .8), col=IRON), b.cone(.35, .8, .5, (0, 0, 1.35), col=IRON, n=10), b.cone(.8, .84, .12, (0, 0, 1.62), col=rgb('#c98a3a'), n=10), b.cone(.6, .6, .06, (0, 0, 1.62), col=COAL, n=10)
+    add('bowl', ao=.3, ground=0, solid=b)
+    # ---- to use
+    b = MB()                                    # a lifeboat, small and near
+    b.sheet(lambda u, v: V((-1.25 + 2.5 * u, math.sin((v - .5) * 3) * .34 * math.sin(.2 + u * 2.7), .62 - math.cos((v - .5) * 3) * .6)), 10, 8, lambda u, v, p: CREAM if p.z > .42 else rgb('#c8552e'))
+    b.box((2.1, .5, .06), (0, 0, .5), col=WOOD), b.box((.2, .5, .1), (-.4, 0, .62), col=WOOD2), b.box((.2, .5, .1), (.5, 0, .62), col=WOOD2), b.box((.6, .3, .34), (.05, 0, .72), (0, 0, .1), rgb('#35688f'))
+    add('lifeboat', ao=.2, ground=0, solid=b)
+    b, g = MB(), MB()                           # a stove that still burns
+    b.box((.95, .5, .9), (0, 0, .55), col=COAL2), b.box((1.05, .56, .1), (0, 0, 1.03), col=IRON), b.box((.14, .14, 1), (.3, .05, 1.5), col=IRON), b.box((.2, .2, .2), (-.35, 0, .05), col=IRON), b.box((.2, .2, .2), (.35, 0, .05), col=IRON), b.cone(.2, .24, .3, (-.2, 0, 1.22), col=rgb('#35688f'), n=9)
+    g.box((.5, .1, .4), (0, -.25, .55), col=EMB)
+    for x in (-.14, .04, .2):
+        b.box((.05, .1, .42), (x, -.28, .55), col=IRON)
+    add('stove', ao=.2, ground=0, solid=b, glow=g)
+    b, g = MB(), MB()                           # an ember as big as a head
+    b.ico(.34, (0, 0, .2), 1, tint(COAL, .2), False, rock_fn(77))
+    for k in range(9):
+        a = k * 2.4
+        g.ball(.12, (math.cos(a) * .27, math.sin(a) * .27, .06 + (k % 4) * .13), col=LAVA if k % 2 else EMB, n=6)
+    add('ember', ao=0, ground=None, solid=b, glow=g)
+    b = MB()                                    # a can of oil on a hook
+    b.box((.62, .34, .74), (0, 0, -.1), col=RED), b.box((.64, .36, .2), (0, 0, -.1), col=rgb('#feae34')), b.box((.16, .16, .14), (.18, 0, .33), col=IRON), b.path([(-.2, 0, .27), (-.12, 0, .5), (.05, 0, .5), (.08, 0, .27)], lambda t: .035, IRON, 5), b.tube((0, 0, .45), (0, 0, .95), .025, col=IRON, n=4)
+    add('oil', ao=0, ground=None, solid=b)
+    # ---- the Dusk itself. The game moves the parts
+    D0, D1, D2 = rgb('#141020'), rgb('#2b2140'), rgb('#4b3570')
+    def cloud(b, c, r, seed, fl=(1, .5, 1)):
+        o = V((seed * 2.1, seed, 5.3))
+        b.ico(1, c, 3, lambda *q: mix(D0, D2, max(0, min(1, .32 + q[-1].z * .035 + .6 * noise.noise(q[-1] * .35 + o)))), False, lambda p: V((p.x * r * fl[0], p.y * r * fl[1], p.z * r * fl[2])) * (1 + .34 * noise.noise(p * 1.7 + o)))
+    b = MB()
+    for k, (x, z, r) in enumerate(((0, 1.5, 6), (-5.4, 2.4, 4.2), (5.4, 2.2, 4.2), (-9, .2, 3), (9.2, .4, 3), (-3.6, 5.4, 3.4), (3.8, 5.2, 3.4), (0, 6.4, 3.2), (-12, 2, 2.2), (12, 1.6, 2.2))):
+        cloud(b, (x, 1.5 if abs(x) > 1 else 0, z), r, k + 3)
+    for s in (-1, 1):                           # horns
+        b.path([(s * 4.6, 0, 6.2), (s * 7.6, .3, 8.4), (s * 8.6, .4, 11.4)], lambda t: 1.1 * (1 - t) + .08, lambda *q: mix(D1, D2, .5), 8)
+    b.box((6.6, 1.2, 1.3), (0, -3.3, -1.7), col=D0)                                     # the open mouth is only darker
+    for k in range(7):
+        b.cone(.42, .04, 1.1, (-2.7 + k * .9, -4.0, -1.5), (math.pi, 0, 0), rgb('#8b7ab8'), 5, smooth=False)
+    add('duskface', ao=0, ground=None, solid=b)
+    b = MB()
+    cloud(b, (0, -.6, -1.6), 3.7, 40, (1.15, .7, .5))
+    for k in range(6):
+        b.cone(.38, .04, .95, (-2.2 + k * .9, -3.4, .15), (0, 0, 0), rgb('#8b7ab8'), 5, smooth=False)
+    add('duskjaw', ao=0, ground=None, solid=b)
+    g = MB()
+    for s in (-1, 1):                           # slanted eyes
+        P = [(s * 1.0, -7, 1.5), (s * 2.3, -7, .7), (s * 4.6, -7, 1.7), (s * 6.2, -7, 4.2), (s * 3.4, -7, 3.0)]
+        P = P if s < 0 else P[::-1]
+        g.quad(P, rgb('#b03a8a'), False), g.quad([(x, y + .15, z) for x, y, z in P[::-1]], rgb('#b03a8a'), False)
+    add('duskeyes', ao=0, ground=None, glow=g)
+    b, g = MB(), MB()                           # a hand that holds on to a roof. The arm goes away into the dark
+    b.path([(0, .9, .9), (-.3, 2.6, 3.0), (-1.2, 6, 5.6), (-2.6, 11, 7)], lambda t: .62 + .9 * t, lambda *q: mix(rgb('#7a4488'), D1, max(0, min(1, (q[-1].z - 1.6) * .3 + noise.noise(q[-1])))), 10)
+    b.ico(1, (0, .2, .85), 2, grain('#6a3a7a', '#8a5098', 2), False, lambda p: V((p.x * 1.05, p.y * .8, p.z * .62)))
+    for k in range(4):
+        x = -1.05 + k * .7
+        b.path([(x * .8, 0, 1.0), (x * 1.25, -.5, 1.55), (x * 1.5, -.95, .9), (x * 1.55, -1.05, .1)], lambda t: .27 * (1 - t * .5), rgb('#7f4a90'), 7), b.cone(.15, .02, .6, (x * 1.56, -1.08, -.1), (math.pi, 0, 0), rgb('#b8a4e8'), 6)
+    b.path([(-.9, .1, .8), (-1.7, -.2, .9), (-2.0, -.6, .2)], lambda t: .27 * (1 - t * .5), rgb('#7f4a90'), 7)
+    for x in (-.4, .3):
+        g.box((.5, .06, .1), (x, -.62, 1.02), (0, .3, 0), rgb('#b03a8a'))
+    add('duskhand', ao=.2, ground=None, solid=b, glow=g)
 done(WORLD)

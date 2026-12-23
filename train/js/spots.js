@@ -19,11 +19,13 @@ export const SPOTS = {
   icebox: { label: 'Break the ice', word: 'Break', hold: 1.3, hit: 1, small: .45, loot: (r) => ({ gears: R(r, 1, 2), ...(r() < .4 ? { gold: 1 } : { iron: 3 }) }), fx: [.75, .9, 1] },
   fishing: { label: 'Catch a fish', word: 'Fish', hold: 2, eat: 35, warm: 20, fx: [.5, .75, .95] },
   drinks: { label: 'Kick the machine', word: 'Kick', hold: .9, hit: 1, eat: 25, fx: [.9, .3, .25] },
+  ash_lifeboat: { label: 'Search the lifeboat', word: 'Search', hold: 1, loot: (r) => ({ wood: R(r, 3, 5), gears: R(r, 1, 2), ...(r() < .4 ? { gold: 1 } : {}) }), fx: [.7, .5, .4] },
+  ash_stove: { label: 'Take the coal out of the stove', word: 'Take', hold: 1.1, loot: () => ({ coal: 5 }), fx: [.3, .3, .35] },
   cart: { label: 'Search the shopping cart', word: 'Search', hold: 1, loot: (r) => ({ iron: R(r, 2, 4), gears: R(r, 0, 2) }), fx: [.6, .6, .65] },
 };
-const HERE = { hills: ['pump', 'hay'], canyon: ['ore', 'fruitcactus'], north: ['fishing', 'icebox'], city: ['drinks', 'cart'] };
+const HERE = { hills: ['pump', 'hay'], canyon: ['ore', 'fruitcactus'], north: ['fishing', 'icebox'], city: ['drinks', 'cart'], ash: ['ash_lifeboat', 'ash_stove'] };
 // over the track: jump for it from a roof
-const OVER = { hills: ['apples', { eat: 20 }], canyon: ['bucket', { loot: () => ({ iron: 4 }) }], north: ['warmlamp', { warm: 45 }], city: ['bananas', { eat: 20 }] };
+const OVER = { hills: ['apples', { eat: 20 }], canyon: ['bucket', { loot: () => ({ iron: 4 }) }], north: ['warmlamp', { warm: 45 }], city: ['bananas', { eat: 20 }], ash: ['ash_oil', { heat: 24 }] };
 
 // where they are on this leg. They follow from the seed, but are not part of the leg itself, so an old save still fits
 export function places(L) {
@@ -51,6 +53,7 @@ export class Spots {
   take(q, x, y) {
     const G = this.G, K = q.K, r = rng(hash(G.leg.seed, q.id, 'get')); q.used = true; S.got[q.id] = 1;
     if (K.loot) { const o = K.loot(r), g = give(o); for (const k in g) if (!g[k]) delete g[k]; if (Object.keys(g).length) G.got(g, x, y); else G.say(TIPS.full); (q.over ? sfx.take : sfx.chest)(); }
+    if (K.heat && S.fire > 0) { S.fire = Math.min(Math.max(S.fire, 90), S.fire + K.heat); G.cap = undefined; G.hud.pop(...G.screen(x, y), 'Oil for the fire!'); sfx.ignite(); }
     if (K.eat) { const n = Math.min(K.eat, stat.health() - S.hp); if (n >= 3) { S.hp += n; G.hud.pop(...G.screen(x, y), '+' + Math.round(n)); } else { S.fed = Math.max(S.fed, 20); G.hud.pop(...G.screen(x, y), 'Strong!'); } sfx.rest(); }
     if (K.warm) { if (G.cold) { S.warm = Math.min(100, S.warm + K.warm); if (!K.eat) G.hud.pop(...G.screen(x, y), 'Warm!'); } if (!K.eat) sfx.rest(); }
     if (q.over) { q.o.visible = false; } else { this.low(q); this.chips(q, 14); }

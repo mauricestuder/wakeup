@@ -1,11 +1,11 @@
-// How bad the land is. n counts the stations from the start (0) to the end of the city (24): it begins beautiful and gets worse with every one.
+// How bad the land is. n counts the stations from the start (0) to the end of the city (24), and stays bad on the Ash Coast: it begins beautiful and gets worse with every one.
 import { clamp } from './noise.js';
 export const LAST = 24, count = (leg) => (leg.side ? LAST - 1 : leg.world * 6 + leg.leg);
 const up = (n, a, b) => clamp((n - a) / (b - a));
 export const stage = (n) => ({ live: 1 - up(n, .5, 4.5), old: up(n, 1, 4) * (1 - .65 * up(n, 9, 18)), raid: up(n, 3, 9), dead: up(n, 6, 18) });
 // scenery that shows it: [name, how many on 48 m, z from, z to, size from, size more]
 export function signs(n, id) {
-  const { live, old, raid, dead } = stage(n), city = id === 'city' ? .35 : 1, L = [
+  const { live, old, raid, dead } = stage(n), city = id === 'city' ? .35 : id === 'ash' ? .25 : 1, L = [
     ['x_cottage_new', 1.4 * live * city, -17, -27, 1, .1], ['x_laundry', .6 * live, -9, -13, 1, .1], ['x_cow', 1.5 * live * (id === 'hills' || id === 'canyon' ? 1 : 0), -10, -26, 1, .1], ['x_stall', .3 * live, -8.8, -11, 1, .1],
     ['x_cottage_old', 1.2 * old * city, -16, -26, 1, .1], ['x_cart', .6 * old, -8.8, -13, 1, .1], ['x_fence', 1.3 * old, -8.6, -13, 1, .1],
     ['x_cottage_burnt', 1.2 * raid * city, -16, -26, 1, .1], ['x_camp', .4 * raid * (1 - .6 * dead), -10, -15, 1, .1], ['x_graves', .2 * raid + .7 * dead, -8.8, -14, 1, .1], ['x_wreck', .12 * raid + .3 * dead, -10.5, -14, 1, .1],

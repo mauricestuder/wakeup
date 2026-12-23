@@ -18,6 +18,7 @@ LOOK = {   # wall, foot of the wall, iron of the roof, glass
     'hills': (rgb('#a8503a'), rgb('#7a3a2c'), rgb('#2f5d46', .4), rgb('#bfe0ee')),
     'canyon': (rgb('#c98a55'), rgb('#9a6038'), rgb('#6f3a28', .4), rgb('#f0dcb0')),
     'north': (rgb('#5f7088'), rgb('#434f63'), rgb('#2e3a52', .4), rgb('#cfe6f5')),
+    'ash': (rgb('#5a4a50'), rgb('#3a343f'), rgb('#6a3a30', .4), rgb('#d89a78')),
     'city': (rgb('#8f9a8c'), rgb('#6a7468'), rgb('#3f5a52', .4), rgb('#a9cfc4')),
 }
 BACK, TOP = 7.2, 9.3

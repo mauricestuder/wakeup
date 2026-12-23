@@ -89,7 +89,7 @@ export class Train {
   unitAt(x, y = 0) { const c = this.cols[clamp(this.col(x), 0, this.cols.length - 1)]; return c[y > 3 ? c.length - 1 : 0]; }
   // nearest platform between wagons
   gate(x) { const i = clamp(Math.round((-6 - x) / PITCH), 0, this.m - 1); return { i, x: gapX(i), d: Math.abs(x - gapX(i)) }; }
-  hurt(i, n) { const u = S.train[i]; if (!u || u.hp <= 0) return false; u.hp = Math.max(0, u.hp - n); if (this.u[i]) this.u[i].jolt = 1; return u.hp <= 0; }
+  hurt(i, n, still) { const u = S.train[i]; if (!u || u.hp <= 0) return false; u.hp = Math.max(0, u.hp - n); if (this.u[i] && !still) this.u[i].jolt = 1; return u.hp <= 0; }
   // open: which floors you can look into. py: how high you are
   step(dt, t, v, open, px, py = 0) {
     const inside = open[0] || open[1];

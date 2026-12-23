@@ -33,7 +33,7 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       const P = G.player, t = G.train, L = G.leg, ev = L.events.filter((e, i) => !S.done[i]).map((e) => ({ ...e, d: e.s - S.D })); 
       const foes = G.life.foes.filter((f) => !f.car && f.st === 'walk'), tun = L.events.some((e) => e.t === 'tunnel' && e.s - S.D < 170 && e.s + e.len > S.D + t.tail - 5);
       if (L.world === 1 && L.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 45 && e.s + e.len > S.D + t.tail) && G.v > 8.5) K.add('KeyQ'); if (G.block && G.block.x < 50 && G.v > 6) K.add('KeyQ'); if (S.fire > 97) K.add('KeyQ');
-      if (P.on === 'ground') { const s = S.D + P.x; if (G.stand && G.stand < 6 || G.leaving) { if (go(gate(P.x + 2).x, .8)) K.add('KeyW'); return; } if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (go(G.npc.s - S.D, 1)) tap('use'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
+      if (P.on === 'ground') { const s = S.D + P.x; if (G.stand && G.stand < 6 || G.leaving) { if (go(gate(P.x + 2).x, .8)) K.add('KeyW'); return; } if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (go(G.npc.s - S.D, 1)) tap('use'); } else if (G.end.torch) { if (go(G.end.bowl, .8)) K.add('KeyE'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
         if (G.cold && S.warm < 42 || W.fireT) { W.fireT = S.warm < 85; const f = G.world.fires.map((q) => q + G.world.shift - S.D).sort((a, c) => Math.abs(a - P.x) - Math.abs(c - P.x))[0]; if (f !== undefined && f - P.x > -12 && f - P.x < 25) go(f, 1); else { W.fireT = 0; if (go(gate(P.x + 1).x, .8)) K.add('KeyW'); } return; }
         const gu = G.crew.guest; if (gu && gu.s > s - 4 && gu.s - s < 14) { if (go(gu.s - S.D, 1)) tap('use'); return; }
         const sp = G.spots.here(5); if (sp) { if (go(G.spots.at(sp) - S.D, .7)) K.add('KeyE'); return; }
@@ -50,7 +50,7 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       const fi = S.train.findIndex((u) => u.fire > 0); if (fi >= 0) { if (S.train[fi].up ? rise(fi) : level(false) && t.unitAt(P.x) !== fi && !go(cx(fi), 1)); if (t.unitAt(P.x, P.y) === fi && (P.y < 3 || P.inside) && P.on === 'train') K.add('KeyE'); return; }
       const vi = G.vines.on ? S.train.findIndex((u) => u.vine > .5) : -1; if (vi > 0 && !tun) { if (S.train[vi].up ? rise(vi) : level(false) && t.unitAt(P.x) !== vi && !go(cx(vi), 2)); if (t.unitAt(P.x, P.y) === vi && (P.y < 3 || P.inside) && P.on === 'train') K.add('KeyE'); return; }
       if (G.canLeave() && !G.halt && (!G.stand || G.stand > 8)) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); return; }
-      if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); } else if (level(false) && go(-3.8)) K.add('KeyE'); return; }
+      if (G.halt) { if (G.npc && !S.seen['gift' + S.world] || G.end.torch) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); } else if (level(false) && go(-3.8)) K.add('KeyE'); return; }
       if (!slow && S.fire < 70 && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
       const w = S.train.findIndex((u) => St.wear(u)); if (w >= 0) { if ((S.train[w].up ? rise(w) : level(false)) && go(w ? cx(w) + 2 : -4.8, .8)) K.add('KeyE'); return; } level(false);
     };
@@ -65,7 +65,7 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       for (const f of G.life.foes) { if (!Number.isFinite(f.x + f.y)) strange('foe position'); if (f.st === 'walk') { const q = W.foeT.get(f) || 0; W.foeT.set(f, q + 1); if (q === 30 * 120) strange(`foe ${f.kind} alive for 2 min at x${f.x.toFixed(1)} y${f.y.toFixed(1)}, you x${P.x.toFixed(1)} y${P.y.toFixed(1)} ${P.on}`); } }
       if (G.life.cars.some((c) => c.t > 90)) strange('attackers beside the train for 90 s');
       if (G.state === 'play' && S.D > G.sEnd + 230) { strange(`far past the station (${(S.D - G.sEnd) | 0} m), boss ${!!G.life.boss}`); return 'stop'; }
-      const key = `${S.world},${S.leg},${S.sides},${S.stats.falls}`; if (key !== last) { last = key; same = 0; } else if (++same > 30 * 700) { strange(`no progress for 700 s: ${G.state} ${G.hud.menu} halt${G.halt} P ${P.on} ${P.x.toFixed(1)},${P.y.toFixed(1)} fire${S.fire | 0} coal${S.coal | 0} v${G.v.toFixed(1)}`); return 'stop'; }
+      const key = `${S.world},${S.leg},${S.sides},${S.stats.falls}`; if (key !== last) { last = key; same = 0; } else if (++same > 30 * 700) { strange(`no progress for 700 s: ${G.state} ${G.hud.menu} halt${G.halt} P ${P.on} ${P.x.toFixed(1)},${P.y.toFixed(1)} dir${W.dir} goal${JSON.stringify(W.goal)} torch${G.end.torch} foes${JSON.stringify(G.life.foes.map((f) => [f.kind, f.st, f.x | 0, +f.y.toFixed(1)]))} fire${S.fire | 0} coal${S.coal | 0} v${G.v.toFixed(1)}`); return 'stop'; }
       if (S.world >= T.WORLDS.length && S.sides >= 3) return 'done'; } return 'more'; };
   });
   await install(); const t0 = Date.now(), all = {}; let r = 'more', log = [], prev = '', reloads = 0, geo = [];
