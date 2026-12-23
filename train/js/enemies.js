@@ -11,14 +11,14 @@ import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
-const act = (f, how, dt, o) => (f.fly ? flap : f.beast && !f.ape ? beast : pose)(f.r, how, dt, o), free = (f) => f.st !== 'dead' && f.st !== 'air' && (!f.car || f.car.pack);     // free: somebody you can hit with the wrench
+const act = (f, how, dt, o) => (f.fly ? flap : f.beast && !f.ape ? beast : pose)(f.r, how, dt, f.dead ? { ...o, dead: 1 } : o), free = (f) => f.st !== 'dead' && f.st !== 'air' && (!f.car || f.car.pack);     // free: somebody you can hit with the wrench
 const voice = (f, k) => (f.ape ? sfx.hoot(k === 'growl' ? .5 : 1) : sfx[k]());
 export class Life {
   constructor(G) { this.G = G; this.foes = []; this.cars = []; this.bombs = []; this.bolts = []; this.boss = null; this.ringG = new THREE.RingGeometry(1.9, 2.15, 32); }
   clear() { for (const f of this.foes) dropRig(f.r); for (const c of this.cars) { c.o.removeFromParent(); if (c.h) dropRig(c.h); } for (const b of [...this.bombs, ...this.bolts]) { b.o.removeFromParent(); b.ring?.removeFromParent(); } this.boss?.free(); this.foes = []; this.cars = []; this.bombs = []; this.bolts = []; this.boss = null; }
   get danger() { return this.foes.some((f) => f.st !== 'dead') || this.cars.some((c) => !c.leave) || !!this.boss; }
   // ---- a raid
-  raid(e) { if (e.by === 'horse') e.foes.forEach((k, i) => this.horse(k, i)); else if (e.by === 'wolves') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.howl(); return; } else if (e.by === 'apes') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.hoot(); return; } else if (e.by === 'drop') { e.foes.forEach((k, i) => this.drop(k, i)); sfx.hoot(); return; } else if (e.by === 'birds') { flock(this, 'roc', e.foes.length); sfx.screech(); return; } else if (e.by === 'sled') for (let i = 0; i < e.foes.length; i += 2) this.sled(e.foes.slice(i, i + 2), i / 2); else for (let i = 0; i < e.foes.length; i += 3) this.car(e.foes.slice(i, i + 3), i / 3); sfx.horn(); }
+  raid(e) { if (e.by === 'dead') { e.foes.forEach((k, i) => this.grab(k, i)); sfx.groan(); return; } if (e.by === 'horse') e.foes.forEach((k, i) => this.horse(k, i)); else if (e.by === 'wolves') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.howl(); return; } else if (e.by === 'apes') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.hoot(); return; } else if (e.by === 'drop') { e.foes.forEach((k, i) => this.drop(k, i)); sfx.hoot(); return; } else if (e.by === 'birds') { flock(this, 'roc', e.foes.length); sfx.screech(); return; } else if (e.by === 'sled') for (let i = 0; i < e.foes.length; i += 2) this.sled(e.foes.slice(i, i + 2), i / 2); else for (let i = 0; i < e.foes.length; i += 3) this.car(e.foes.slice(i, i + 3), i / 3); sfx.horn(); }
   foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0 }; { const l = this.G.leg?.lvl || 0, k = stat.foe(); f.hp *= (1 + (k - 1) * .25) * (1 + .045 * l); f.hit *= k * (1 + .03 * l); f.wreck *= k * (1 + .035 * l); } if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
   car(kinds, n) {
     const o = new THREE.Group(); o.add(made('handcar')); const p = made('pump'); p.position.y = 1.5; o.add(p); this.G.scene.add(o); const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), c = { o, p, x: T.tail - 34 - n * 7, z: 4.6, to: gapX(i) + rnd(-1, 1) + n * -5, t: 0, hp: 40, foes: [], next: 1.4, i };
@@ -30,6 +30,20 @@ export class Life {
   }
   wolf(kind, n) {
     const o = new THREE.Group(), T = this.G.train, c = { o, pack: true, x: T.tail - 22 - n * 3.2, z: 3.3 + (n % 3) * .75, to: centre(clamp(1 + n % 3, 1, T.n - 1)) + rnd(-3, 3), t: 0, hp: 9, foes: [], next: rnd(.6, 2) + n * .9, i: 1 }, f = this.foe(kind, c.x, -.28, c.z); this.G.scene.add(o); f.car = c; f.off = 0; c.foes.push(f); this.cars.push(c); return c;
+  }
+  // the dead stand beside the track, hold on to the train when it comes past and climb onto a platform
+  grab(kind, n) { const T = this.G.train, f = this.foe(kind, 24 + n * 4.5 + rnd(0, 2), -.28, 3 + (n % 2) * .5); f.st = 'grab'; f.gate = 1 + (n * 2 + ((Math.random() * 2) | 0)) % Math.max(1, T.n - 1); return f; }
+  // and they wait at the stations. They wake up when you come near, or after a while
+  lurk(n, s) { for (let i = 0; i < n; i++) { const k = Math.random() < .12 && n > 2 ? 'hulk' : i % 2 ? 'zombiew' : 'zombie', f = this.foe(k, s - S.D + 9 + (i + .5) * 66 / n + rnd(-4, 4), -.28, 2.95); f.st = 'ground'; f.face = Math.random() < .5 ? 1 : -1; } }
+  stepGround(f, dt) {
+    const G = this.G, P = G.player, T = G.train; let how = 'idle', speed = 0; f.x -= G.v * dt; f.vx = damp(f.vx, 0, 6, dt); f.x += f.vx * dt; if (f.x < T.tail - 42) { f.gone = true; return; }
+    if (f.st === 'grab') { const g = gapX(Math.min(f.gate, T.n - 1)); f.face = -1; if (f.x < g + 1.2) { f.st = 'jump'; f.t = 0; f.from = [f.x, f.y, f.z]; f.to = [g, FLOOR, .3]; sfx.groan(); } }
+    else {
+      const on = P.on === 'ground', d = P.x - f.x; if (!f.up && (on && Math.abs(d) < 13 || G.stand && G.stand < 13)) { f.up = 1; sfx.groan(); }
+      if (f.up && f.wind > 0) { f.wind -= dt; if (f.wind <= 0) { f.r.swing = 1; sfx.swing(); if (on && Math.abs(d) < 1.75 * f.size && P.y < 1) P.hurt(f.hit, Math.sign(d)); f.cd = 1.2; } }
+      else if (f.up) { const g = T.gate(f.x), to = on ? P.x : g.x, q = to - f.x; f.face = Math.sign(q) || 1; if (Math.abs(q) > (on ? 1.2 * f.size : .4)) { how = 'run'; speed = f.speed; f.x += f.face * speed * dt; } else if (on) { if (f.cd < 0) f.wind = .5; } else if (G.v < 6) { f.st = 'jump'; f.t = 0; f.from = [f.x, f.y, f.z]; f.to = [g.x, FLOOR, .3]; } }
+    }
+    act(f, how, dt, { speed: speed * 1.25, face: f.face }); f.r.o.position.set(f.x, f.y, f.z); if (f.wind > 0) f.r.b.armR.rotation.z = 2.7;
   }
   // from the trees and houses above the track right onto the train
   drop(kind, n) { const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), x = centre(i) + rnd(-3, 3), r = T.roof(x), f = this.foe(kind, x + 9, 17, -7); f.st = 'jump'; f.from = [x + 9, 17, -7]; f.to = r === null ? [T.gate(x).x, FLOOR, .3] : [x, r, .1]; f.t = -.5 - n * .7; f.r.o.position.set(...f.from); return f; }
@@ -50,7 +64,7 @@ export class Life {
   target(f) { const m = this.G.job?.at ?? -1; if (m > 0 && Math.random() < .4 && S.train[m].hp > 0) { f.goal = m; f.spot = centre(m) + rnd(-2, 2); return; } const L = S.train.map((u, i) => i).filter((i) => S.train[i].hp > 0 && !(f.y > 3 && S.train[i].k === 'tender')); f.goal = L.length ? L.sort((a, b) => Math.abs(centre(a) - f.x) + rnd(0, 9) - Math.abs(centre(b) - f.x) - rnd(0, 9))[0] : 1; f.spot = f.goal === 0 ? -4.4 : centre(f.goal) + rnd(-2, 2); }
   stepFoe(f, dt) {
     const G = this.G, T = G.train, P = G.player; f.t += dt; f.cd -= dt; let how = 'idle', speed = 0;
-    if (f.car) return; if (f.stun > 0 && f.st === 'walk') { f.stun -= dt; f.vx = damp(f.vx, 0, 6, dt); (f.fly ? flap : act)(f.fly ? f.r : f, 'idle', dt, { face: f.face, big: f.size > 1 }); f.r.o.position.set(f.x, f.y, f.z); return; } if (f.fly) return stepBird(this, f, dt);
+    if (f.car) return; if (f.st === 'ground' || f.st === 'grab') { this.stepGround(f, dt); return; } if (f.stun > 0 && f.st === 'walk') { f.stun -= dt; f.vx = damp(f.vx, 0, 6, dt); (f.fly ? flap : act)(f.fly ? f.r : f, 'idle', dt, { face: f.face, big: f.size > 1 }); f.r.o.position.set(f.x, f.y, f.z); return; } if (f.fly) return stepBird(this, f, dt);
     if (f.st === 'jump') { const k = clamp(f.t / .7), [a, b, c] = f.from, [x, y, z] = f.to; f.x = lerp(a, x, k); f.y = lerp(b, y, k) + Math.sin(k * 3.1416) * 1.7; f.z = lerp(c, z, k); how = 'air'; if (k >= 1) { f.st = 'walk'; this.target(f); if (!f.beast) sfx.land(); } }
     else if (f.st === 'dead') { f.vy -= 20 * dt; f.x += (f.vx - (f.y < .3 ? G.v : 0)) * dt; f.y += f.vy * dt; f.z += 3.4 * dt * (f.t < 1 ? 1 : 0); if (f.y < -.2) { f.y = -.2; f.vy = 0; } how = 'down'; if (f.t > 3) f.gone = true; }
     else {
@@ -70,7 +84,7 @@ export class Life {
   }
   damage(f, n, dir) {
     if (f.st === 'dead') return; f.hp -= n; f.r.flash = 1; f.vx = dir * (f.kind === 'bruiser' ? 1.4 : S.gear.wrench > 2 ? 9 : 5); if (f.kind !== 'bruiser' || S.gear.wrench > 2) f.wind = 0; f.cd = Math.max(f.cd, .35); this.G.fx.sparks(f.x, f.y + 1.2, f.z + .4, 5);
-    if (f.hp <= 0) { if (f.car) { f.car.foes = f.car.foes.filter((q) => q !== f); f.car = null; } f.st = 'dead'; f.t = 0; f.vy = 5; f.vx = dir * 3; S.stats.foes++; if (f.loot) { this.G.got(give(f.loot), f.x, f.y + 1.8); f.loot = null; } if (f.fly) { sfx.caw(); return; } if (f.beast) { voice(f, 'yelp'); return; } sfx.foeDown(); const o = {}; if (Math.random() < .55) o.iron = f.kind === 'bruiser' ? 3 : 1; else o.wood = f.kind === 'bruiser' ? 3 : 1; if (f.kind === 'bruiser') o.gears = 1; this.G.got(give(o), f.x, f.y + 1.6); }
+    if (f.hp <= 0) { if (f.car) { f.car.foes = f.car.foes.filter((q) => q !== f); f.car = null; } f.st = 'dead'; f.t = 0; f.vy = 5; f.vx = dir * 3; S.stats.foes++; if (f.loot) { this.G.got(give(f.loot), f.x, f.y + 1.8); f.loot = null; } if (f.fly) { sfx.caw(); return; } if (f.beast) { voice(f, 'yelp'); return; } if (f.dead) sfx.groan(); sfx.foeDown(); if (f.dead && Math.random() < .5) return; const o = {}; if (Math.random() < .55) o.iron = f.kind === 'bruiser' ? 3 : 1; else o.wood = f.kind === 'bruiser' ? 3 : 1; if (f.kind === 'bruiser') o.gears = 1; this.G.got(give(o), f.x, f.y + 1.6); }
   }
   // ---- you hit
   attack() {

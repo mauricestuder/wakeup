@@ -1,6 +1,7 @@
 // The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
 import { COAL, WORLDS, TRACKS, NAMES, ODDS } from './data.js';
 import { rng, clamp } from './noise.js';
+import { waiting } from './decay.js';
 
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const LOOT = 76;                              // length of a station
@@ -47,6 +48,8 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
     const free = slots.map((s, i) => i).filter((i) => kinds[i] !== 'hooks' && kinds[i + 1] !== 'tunnel' && kinds[i + 1] !== 'hooks' && !(boss && i === slots.length - 1));
     for (let n = Math.round(COAL.places * (T.coal > 1.3 ? 1.5 : 1)) - kinds.filter((k) => k === 'hooks').length; n > 0 && free.length; n--) add('hooks', slots[free.splice((r() * free.length) | 0, 1)[0]] + 150, { n: row });
   }
+  // later more and more of the attackers are the dead
+  const n = world * 6 + leg, q = rng(hash(seed, 'dead', world, leg, track, hard)); if (n > 6) for (const e of ev) if (e.t === 'raid' && q() < Math.min(.7, .3 + (n - 7) * .03)) { e.by = 'dead'; e.foes = Array.from({ length: Math.min(6, e.foes.length + 1) }, () => { const x = q(); return n > 10 && x < .15 ? 'hulk' : x < .5 ? 'zombiew' : 'zombie'; }); }
   if (boss) add('boss', len - 420, { boss: w.boss });
   // when the Dusk races up to the train
   const surge = first ? [] : boss ? [len * .3] : [len * (.24 + r() * .08), len * (.58 + r() * .08)];
@@ -61,7 +64,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   if (T.gold || r() < w.gold) put('chest', 0);
   // spread things out, so that nothing lies inside something else
   loot.sort((a, b) => a.x - b.x); loot.forEach((o, i) => { o.x = 3 + (L - 6) * (i + .5) / loot.length + (r() - .5) * 1.2; o.id = i; });
-  return { world, leg, track, len, events: ev.sort((a, b) => a.s - b.s), loot, surge, haven: leg === w.legs - 1, boss, name: stationName(seed, world, leg + 1), seed: hash(seed, world, leg, track, hard), lvl, time: first ? 0 : w.id === 'north' ? [1, 3, 4, 3, 2, 3][leg] : (leg + world * 2) % 5 };
+  return { zeds: boss ? 0 : waiting(n + 1), world, leg, track, len, events: ev.sort((a, b) => a.s - b.s), loot, surge, haven: leg === w.legs - 1, boss, name: stationName(seed, world, leg + 1), seed: hash(seed, world, leg, track, hard), lvl, time: first ? 0 : w.id === 'north' ? [1, 3, 4, 3, 2, 3][leg] : (leg + world * 2) % 5 };
 }
 // what is in crates and chests
 export function open(kind, id, seed, world) { const r = rng(hash(seed, kind, id)), o = {}; if (kind === 'crate') { o.wood = 1 + ((r() * 3) | 0); o.iron = 1 + ((r() * 3) | 0); if (r() < .5) o.gears = 1 + ((r() * 2) | 0); } else { o.gears = 2 + ((r() * 2) | 0); o.gold = 1 + world + ((r() * 2) | 0); } return o; }

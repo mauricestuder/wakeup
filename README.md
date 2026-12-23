@@ -324,6 +324,7 @@ All models were built in Blender from code: `train/blender/*.py` (run `train/ble
 Game code: `js/data.js` (all numbers), `js/sim.js` (steam, speed, Dusk), `js/route.js` (legs and track choices), `js/state.js` (saving, losing),
 `js/world.js`, `js/train.js`, `js/player.js`, `js/enemies.js`, `js/bosses.js`, `js/hud.js`, `js/main.js`.
 Every station is a hall (`blender/railway.py`, `World.hall`): the train brakes into it, stands for 20 seconds (`DRIVE.wait`) and leaves; the next leg starts in the same hall.
+The land gets worse with every station (`js/decay.js`, n = 0 to 24): living villages, then empty and burnt ones, then only the dead. The same number changes sky and ground, the layers of the station halls (`blender/decay.py`), who stands beside the line (`js/folk.js`) and how many of the dead attack the train or wait at a station (`grab` and `lurk` in `js/enemies.js`). `test/decay.cjs` checks it.
 The crew (`js/crew.js`): Mia repairs everything until it is whole, Finn shoots, Otto only keeps the fire from going out, Rosa cooks. They wait at stations, one after the other. The greenhouse, kitchen, crane and generator are in `js/wagons.js`. `node train/test/crew.cjs` checks that everybody does their job.
 
 The pictures in the menus (`art/i-*.png`, `stop`, `forge`, `friends`, `boss-*`) are cut out of one drawn sheet: `python3 train/art/cut.py sheet.png`.

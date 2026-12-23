@@ -60,6 +60,9 @@ export const FOES = {
   crow: { hp: 9, speed: 3, hit: 5, wreck: 0, every: 2.3, size: .95, fly: 1, steal: 1 },
   ape: { hp: 36, speed: 4.3, hit: 15, wreck: 9, every: 1.5, size: .95, beast: 1, ape: 1 },
   roc: { hp: 44, speed: 6, hit: 17, wreck: 8, every: 1.9, size: 1.05, fly: 1 },
+  zombie: { hp: 34, speed: 1.7, hit: 15, wreck: 6, every: 1.6, size: 1, dead: 1 },
+  zombiew: { hp: 24, speed: 2.5, hit: 11, wreck: 4, every: 1.4, size: 1, dead: 1 },
+  hulk: { hp: 95, speed: 1.2, hit: 26, wreck: 15, every: 2.1, size: 1.12, dead: 1 },
   bruiser: { hp: 85, speed: 1.7, hit: 26, wreck: 17, every: 2, size: 1.16 },
 };
 export const BOSS = {

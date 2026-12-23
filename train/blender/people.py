@@ -7,7 +7,7 @@ IRON, STEEL, BRASS = rgb('#3c4147', .6), rgb('#98a1a8', .8), rgb('#d9a13c', .9)
 WOOD, WOOD2, BLACK, WHITE = rgb('#9a6a3e'), rgb('#6f4a2b'), rgb('#24262a'), rgb('#f2eee2')
 
 
-def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, scarf=None, beard=None, tool=None, big=1.0, apron=None, mask=None, hair=HAIR, xbow=False):
+def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, scarf=None, beard=None, tool=None, big=1.0, apron=None, mask=None, hair=HAIR, xbow=False, dead=None):
     """1.8 tall. Joints: hips .92, neck 1.5, shoulders 1.4, elbows 1.12, knees .48"""
     P, w = {}, big
     b = MB()
@@ -17,6 +17,11 @@ def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, sca
     b.box((.04, .11, .08), (.225 * w, 0, 1.0), col=BRASS)
     for i in range(3):
         b.ball(.022, (.215 * w + .01 * i, .05, 1.14 + i * .1), col=BRASS, n=6)
+    if dead:                                    # torn clothes, ribs, dirt
+        for x, y, z, w_, h_ in ((.235, -.09, 1.24, .16, .2), (.24, .1, .92, .12, .16), (-.225, .06, 1.2, .2, .24)):
+            b.box((.05, w_, h_), (x * w, y, z), (.2, 0, 0), dead)
+        for k in range(3):
+            b.box((.03, .15, .022), (.262 * w, -.09, 1.18 + k * .06), col=rgb('#e6dcc4'))
     if apron:
         b.box((.03, .34, .62), (.23 * w, 0, 1.02), col=apron)
     if scarf:
@@ -30,6 +35,10 @@ def man(name, coat, coat2, trousers, boots, skin=SKIN, hat=None, hatc=BLACK, sca
         b.ball(.028, (.165, s * .068, 1.71), (.5, .9, 1.25), rgb('#14161a'), 8)
         b.box((.02, .07, .018), (.178, s * .068, 1.765), (s * .15, 0, 0), hair)
         b.ball(.04, (0, s * .18, 1.68), (1, .5, 1.2), skin, 8)
+    if dead:                                    # empty yellow eyes and an open mouth
+        for s in (-1, 1):
+            b.ball(.05, (.158, s * .075, 1.71), (.6, 1, 1.1), rgb('#fee761'), 8), b.box((.03, .022, .03), (.19, s * .07, 1.71), col=rgb('#a22633'))
+        b.box((.06, .15, .1), (.165, 0, 1.575), col=rgb('#2a1220')), b.box((.03, .1, .025), (.196, 0, 1.615), col=rgb('#e6dcc4'))
     if mask:
         b.lathe([(.12, 1.5), (.196, 1.56), (.2, 1.66), (.17, 1.67)], None, mask, 14)
     if beard:
@@ -119,6 +128,10 @@ man('raider', rgb('#7a4a32'), rgb('#54321f'), rgb('#4a4a42'), rgb('#2a221c'), ha
 man('torcher', rgb('#8a7a34'), rgb('#5e5222'), rgb('#3a3630'), rgb('#2a221c'), hat='hood', hatc=rgb('#6a5d28'), mask=rgb('#2a2a2a'), tool='torch')
 man('bruiser', rgb('#54605a'), rgb('#38423e'), rgb('#4e3a2a'), rgb('#241d18'), hat='helmet', beard=rgb('#a8562a'), tool='hammer', big=1.45)
 man('chief', rgb('#8a2430'), rgb('#54121c'), rgb('#2c2c34'), rgb('#1c1a1a'), hat='brim', hatc=rgb('#1e1c22'), scarf=rgb('#e0b040'), beard=rgb('#2a2220'), tool='hammer', big=1.3)
+ROT, ROT2 = rgb('#a3c864'), rgb('#86b088')
+man('zombie', rgb('#8794ae'), rgb('#5a6988'), rgb('#4a4038'), rgb('#2a221c'), skin=ROT, hair=rgb('#2e2a28'), dead=rgb('#6d8a50'))
+man('zombiew', rgb('#8a4a5a'), rgb('#6a3444'), rgb('#54484c'), ROT2, skin=ROT2, hair=rgb('#7a6a5a'), dead=rgb('#54705e'), big=.9)
+man('hulk', rgb('#6a5a3a'), rgb('#4a3e28'), rgb('#3a3a46'), rgb('#241d18'), skin=rgb('#7a9a5a'), hat='none', dead=rgb('#5c7a42'), big=1.5)
 man('keeper', rgb('#355a48'), rgb('#24402f'), rgb('#4a4238'), rgb('#2a221c'), hat='cap', hatc=rgb('#2c4a3a'), beard=rgb('#dcd8cc'), hair=rgb('#dcd8cc'))
 man('woman', rgb('#c98a3a'), rgb('#96622a'), rgb('#5a4436'), rgb('#33261e'), scarf=rgb('#3a7a78'), apron=rgb('#e8dcc0'), hair=rgb('#7a2e1a'))
 
