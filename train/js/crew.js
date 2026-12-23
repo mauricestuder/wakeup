@@ -55,7 +55,7 @@ export class Crew {
   // stands on the platform nearest to the danger and shoots
   finn(c, dt) {
     const G = this.G, T = G.train, L = [...G.life.foes.filter((f) => !f.car && f.st === 'walk').map((f) => ({ x: f.x, y: f.y + 1.1, z: f.z, foe: f })), ...G.life.targets(false)]; if (!L.length) return null; const t = L[0].foe ? L.filter((q) => q.foe).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0] : L.sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0];
-    const x = T.gate(clamp(t.x + Math.sign(c.x - t.x) * 4, T.tail, -6)).x, d = t.x - c.x; if (c.there && Math.abs(c.x - x) < .5 && Math.abs(d) < 20 && c.cd < 0) { c.cd = S.fed > 0 ? 1.3 : 1.9; c.aim = .9; c.face = Math.sign(d) || 1; G.life.shoot(c.x + c.face * .9, FLOOR + 1.35, .3, t, 0, 8 + G.leg.lvl * .7); sfx.bow(); } return { x, how: 'idle', face: Math.sign(d) || 1 };
+    const x = T.gate(clamp(t.x + Math.sign(c.x - t.x) * 4, T.tail, -6)).x, d = t.x - c.x; if (c.there && Math.abs(c.x - x) < .5 && Math.abs(d) < 20 && c.cd < 0) { c.cd = S.fed > 0 ? 1.3 : 1.9; c.aim = .9; c.r.kick = 1; c.face = Math.sign(d) || 1; G.life.shoot(c.x + c.face * .9, FLOOR + 1.35, .3, t, 0, 8 + G.leg.lvl * .7); sfx.bow(); } return { x, how: 'idle', face: Math.sign(d) || 1 };
   }
   // only keeps the fire from going out: how fast the train is, is your job. Where you have to be slow, only at the very last moment
   otto(c, dt) {

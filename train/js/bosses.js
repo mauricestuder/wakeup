@@ -23,7 +23,7 @@ export class Chief extends Boss {
   step(dt) {
     this.t += dt; const G = this.G, T = G.train; if (!this.alive) { this.dying(dt, this.z); pose(this.r, 'down', dt); } else {
       const mid = (T.tail - 4) / 2; this.sx = mid + Math.sin(this.t * .33) * (-mid - 5); this.x += clamp((this.sx - this.x) * .9, -6, 10) * dt; this.cd -= dt; const p = this.hp / this.max;
-      if (this.cd < 0 && this.t > 3) { this.cd = this.K.every * (p < .5 ? .78 : 1) * (S.hard ? .9 : 1); this.r.swing = 1; G.life.bomb(this.x + 2, 2.7, this.z, this.spot(), this, 'bomb', this.K.fuse); G.fx.smoke(this.x + 2.2, 2.8, this.z, .5, { l: .8 }); sfx.mortar(); }
+      if (this.cd < 0 && this.t > 3) { this.cd = this.K.every * (p < .5 ? .78 : 1) * (S.hard ? .9 : 1); this.r.swing = 1; G.life.bomb(this.x + 2, 2.7, this.z, this.spot(), this, 'bomb', this.K.fuse); G.fx.shot(this.x + 2.2, 2.8, this.z, 2, 7, 0); sfx.mortar(); }
       if ((p < .66 && this.calls < 1) || (p < .33 && this.calls < 2)) { this.calls++; G.life.raid({ foes: this.calls > 1 ? ['raider', 'torcher'] : ['raider'], by: 'car' }); const c = G.life.cars[G.life.cars.length - 1]; c.x = T.tail - 20; G.say(this.calls > 1 ? '"Get them! All of you!"' : '"Boys! Get on that train!"', 3); } pose(this.r, 'idle', dt, { face: -1 }); }
     if (Math.random() < dt * 14) G.fx.smoke(this.x - 2.2, 3.3, this.z, .7, { s: .5, l: 1.2 }); this.o.position.set(this.x, .02 + Math.sin(this.t * 13) * .015, this.z);
   }
@@ -35,7 +35,7 @@ export class Iron extends Boss {
   step(dt) {
     this.t += dt; const G = this.G, T = G.train; if (!this.alive) this.dying(dt, this.z + 1.6); else {
       const mid = T.tail / 2 + 4; this.sx = mid + Math.sin(this.t * .27) * 9; this.x += clamp((this.sx - this.x) * .7, -5, 12) * dt; this.cd -= dt; const p = this.hp / this.max;
-      if (this.cd < 0 && this.t > 5) { this.cd = this.K.every * (p < .4 ? .72 : 1) * (S.hard ? .9 : 1); this.n++; const g = this.guns[this.n % 2], q = p < .5 && this.n % 3 === 0 ? 2 : 1; for (let i = 0; i < q; i++) G.life.bomb(this.x + g.position.x, 6.4, this.z + 3, this.spot(i ? 7 : 2.4), this, 'bomb', this.K.fuse); g.userData.k = 1; G.fx.smoke(this.x + g.position.x, 6.6, this.z + 3.4, .4, { l: 1 }); G.fx.sparks(this.x + g.position.x, 6.5, this.z + 3.3, 8); sfx.mortar(); }
+      if (this.cd < 0 && this.t > 5) { this.cd = this.K.every * (p < .4 ? .72 : 1) * (S.hard ? .9 : 1); this.n++; const g = this.guns[this.n % 2], u = g.localToWorld(new THREE.Vector3(2.5, .1, 0)), q = p < .5 && this.n % 3 === 0 ? 2 : 1; for (let i = 0; i < q; i++) G.life.bomb(u.x, u.y, u.z, this.spot(i ? 7 : 2.4), this, 'bomb', this.K.fuse); g.userData.k = 1; G.fx.shot(u.x, u.y, u.z, 1, 2.5, 6); G.fx.sparks(u.x, u.y, u.z, 8); sfx.mortar(); }
       if ((p < .7 && this.calls < 1) || (p < .4 && this.calls < 2)) { this.calls++; G.life.raid({ foes: this.calls > 1 ? ['bruiser', 'raider'] : ['raider', 'torcher'], by: this.calls > 1 ? 'car' : 'horse' }); } }
     for (const g of this.guns) { g.userData.k = Math.max(0, (g.userData.k || 0) - dt * 2); g.rotation.y = damp(g.rotation.y, -Math.PI / 2 + clamp((G.player.x - this.x - g.position.x) * .06, -.7, .7), 4, dt); g.rotation.z = .3; g.position.z = 1 - g.userData.k * .7; }
     if (Math.random() < dt * 16) G.fx.smoke(this.x + 15.2, 7.1, this.z, .85, { s: 1.1 }); this.o.position.set(this.x, 0, this.z); this.o.position.y = Math.sin(this.t * 11) * .02;

@@ -230,7 +230,7 @@ function play(dt) {
   worn();
   S.train.forEach((u, i) => { if (u.fire > 0) { u.hp = Math.max(0, u.hp - 3 * dt); if (u.hp <= 0) u.fire = 0; } else if (lvl('workshop') > 2 && u.hp > 0 && G.jobs.steam) u.hp = Math.min(maxHp(u), u.hp + .9 * dt); });
   // the cannon looks for a target twice a second as soon as it is loaded; level 3 fires a second ball right after the first
-  const gl = lvl('cannon'); G.cannonT = Math.max(0, (G.cannonT || 0) - dt); if (gl && !G.cannonT && G.jobs.steam && (autoT -= dt) < 0) { autoT = .5; if (G.life.cannon()) { G.second = gl > 2 && !G.second; G.cannonT = G.second ? .45 : UNITS.cannon.load[gl - 1]; } else G.second = false; }
+  const gl = lvl('cannon'); if (gl && G.jobs.steam) G.life.track(); G.cannonT = Math.max(0, (G.cannonT || 0) - dt); if (gl && !G.cannonT && G.jobs.steam && (autoT -= dt) < 0) { autoT = .5; if (G.life.cannon()) { G.second = gl > 2 && !G.second; G.cannonT = G.second ? .45 : UNITS.cannon.load[gl - 1]; } else G.second = false; }
   G.sinceHit += dt; if (G.sinceHit > 9) S.hp = Math.min(stat.health(), S.hp + .8 * dt); cold(dt); dusk(dt); if (S.hp <= 0 && S.food > 0) { S.food--; S.hp = 40; S.warm = Math.max(S.warm, 40); P.inv = 1.6; sfx.chest(); hud.pop(...G.screen(P.x, P.y + 2), '+40'); hud.say(TIPS.saved, 3); } if (S.hp <= 0) return fail(G.dark > 0 ? 'dusk' : G.cold && S.warm <= 0 ? 'cold' : 'health'); if ((saveT += dt) > 5) { saveT = 0; G.keep(); }
 }
 function step(dt) {
