@@ -14,7 +14,7 @@ function leg(P, r) {
   let t = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), tail = 5.5 + S.train.length * 8;
   while (d.D < len + LOOT + 15 + tail) {
     const dt = .1; t += dt; busy -= dt; look -= dt; if (t > 1500) return { fail: 'time', t };
-    const crawl = d.D > len - 30, e = todo[0]; let brake = false;
+    const crawl = d.D > len - 14 - Math.max(0, d.v * d.v - DRIVE.crawl ** 2) / (2 * DRIVE.brake), e = todo[0]; let brake = false;
     if (e && d.D > e.s) {
       todo.shift();
       if (e.t === 'raid') { busy = 5 + e.foes.length * 6 / P.fight; if (r() > P.fight) { const u = S.train[(r() * S.train.length) | 0]; u.hp = Math.max(0, u.hp - 24 * stat.foe() * e.foes.length); S.hp -= 13 * stat.foe() * e.foes.length; } S.stats.foes += e.foes.length; }

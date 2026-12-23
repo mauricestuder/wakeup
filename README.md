@@ -310,7 +310,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Settings** (title and pause menu, `js/settings.js`): loudness of everything, music, sounds, train and wind; pixels; graphics.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
 - **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
-  from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine
+  from `blender/damage.py`). A damaged wagon (below 75 %) stops working until it is whole again, a broken one also makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine
   loses 5 health a second. Upgrades only at stations.
 - Font: Jersey 15 (`fonts/`, Open Font License).
 - **Logo:** `art/logo.png`, made by the user with ChatGPT.

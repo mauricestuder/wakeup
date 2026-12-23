@@ -17,9 +17,9 @@ export const practice = { on: false };          // the tutorial from the title: 
 export const save = () => practice.on || store(KEY, S);
 export function reset(hard) { for (const k in S) delete S[k]; Object.assign(S, fresh(), { hard: !!hard }); save(); }
 
-// the level of a wagon. Broken wagons do not work
+// the level of a wagon that works. A damaged wagon does nothing until it is whole again
 export const has = (k) => S.train.find((u) => u.k === k);
-export const lvl = (k) => { const u = has(k); return u && u.hp > 0 ? u.lv : 0; };
+export const lvl = (k) => { const u = has(k); return u && !wear(u) ? u.lv : 0; };
 export const maxHp = (u) => Math.round(UNITS[u.k].hp * (1 + (u.lv - 1) * .4));
 // 0 works fully, 1 damaged, 2 broken. u.w is what it was before: damaged ends only when it is whole again
 export const wear = (u) => { const p = u.hp / maxHp(u); return p <= 0 ? 2 : p < WORN || (u.w && p < .995) ? 1 : 0; };

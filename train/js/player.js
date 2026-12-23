@@ -19,7 +19,7 @@ export class Player {
     if (Math.sign(my) !== this.lock) this.lock = 0; if (this.lock && this.on === 'train') my = 0;     // hold a key at the end of a ladder: nothing more happens until you let go
     if (Math.abs(mx) > .1) this.face = Math.sign(mx);
     if (this.on === 'ground') {
-      this.vx = damp(this.vx, mx * run * 1.12, 14, dt); this.x += (this.vx - G.v) * dt; this.z = damp(this.z, LANE, 10, dt); this.x = Math.min(this.x, G.leg.haven ? G.sEnd + 112 - S.D : 32); if (G.leg.haven) this.x = Math.max(this.x, Math.min(G.sEnd - 6 - S.D, T.tail - 1));
+      this.vx = damp(this.vx, mx * run * 1.4, 14, dt); this.x += (this.vx - G.v) * dt; this.z = damp(this.z, LANE, 10, dt); this.x = Math.min(this.x, G.leg.haven ? G.sEnd + 112 - S.D : 32); if (G.leg.haven) this.x = Math.max(this.x, Math.min(G.sEnd - 6 - S.D, T.tail - 1));
       this.vy -= 24 * dt; this.y += this.vy * dt; if (this.y <= GROUND) { this.y = GROUND; this.vy = 0; if (hit('jump')) { this.vy = 7.6; sfx.jump(); } }
       const g = T.gate(this.x); if (this.y < 1 && (my > 0) && g.d < .9) this.board(g);
       how = this.y > GROUND + .05 ? 'air' : Math.abs(this.vx) > .4 ? 'run' : 'idle'; o.speed = Math.abs(this.vx);
@@ -31,7 +31,8 @@ export class Player {
       if (this.on === 'climb' && Math.abs(mx) > .4 && !my) { if (this.y > 3.4 && T.roof(lx + Math.sign(mx) * 1.25) !== null) this.off(Math.sign(mx), lx); else { this.on = 'train'; this.vy = 0; } } if (this.on === 'climb' && hit('jump')) { this.on = 'train'; this.vy = 4; }
     } else {
       this.vx = damp(this.vx, mx * run, this.air ? 6 : 15, dt); this.x += this.vx * dt; this.z = damp(this.z, this.y > 3 ? T.lane(this.x) : .42, 8, dt);
-      const y0 = this.y; this.vy -= 24 * dt; this.y += this.vy * dt; const rf = T.roof(this.x); this.air += dt;
+      if (this.y > 3) { const x = T.bump(this.x, this.y, this.x - this.vx * dt); if (x !== this.x) { this.x = x; this.vx = 0; } }
+      const y0 = this.y; this.vy -= 24 * dt; this.y += this.vy * dt; const rf = this.y > 3 ? T.top(this.x, y0) : T.roof(this.x); this.air += dt;
       if (rf !== null && y0 >= rf - .72 && this.y <= rf && this.vy <= 0) { this.y = this.y < rf ? Math.min(rf, damp(y0, rf, 25, dt) + .02) : rf; if (rf - this.y < .05) this.y = rf; this.land(); } else if (this.y <= FLOOR) { this.y = FLOOR; this.land(); }
       if (rf !== null && this.y + 1.86 > rf - .25 && this.y < rf - .72) { this.y = Math.min(this.y, rf - 2.11); if (this.vy > 0) this.vy = 0; }        // head under the ceiling
       if (this.y < 2.9 && this.x > -3) { this.x = -3; this.vx = 0; } this.x = clamp(this.x, T.tail - .5, 4.4);

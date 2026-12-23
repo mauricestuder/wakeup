@@ -18,6 +18,7 @@ export class Jobs {
   step(dt) {
     const G = this.G, g = lvl('greenhouse'), n = lvl('generator'), go = this.driving; S.fed = Math.max(0, S.fed - dt);
     if (go && g && S.food < UNITS.greenhouse.room[g - 1]) { S.ripe += dt / UNITS.greenhouse.grow[g - 1]; if (S.ripe >= 1) { S.ripe = 0; S.food++; } }
+    if (this.boost > 0 && !n) { this.boost = 0; sfx.clunk(); }      // damaged in the middle of it
     if (this.boost > 0) { this.boost -= dt; if (Math.random() < dt * 26) G.fx.sparks(-3 - Math.random() * G.train.len, .3, 1, 3, { vx: -5 }); } else if (n && go) S.charge = Math.min(1, S.charge + dt / UNITS.generator.load[n - 1]);
     this.crane(dt);
   }
@@ -32,7 +33,7 @@ export class Jobs {
   // the crane: takes what lies beside the track, one thing after the other
   room(k) { return k === 'coal' ? S.coal < stat.coal() - 1 : k === 'crate' || k === 'chest' || S.mats[k] < stat.cap(); }
   crane(dt) {
-    const i = this.i, l = i > 0 ? lvl('crane') : 0, u = this.G.train.u[i], arm = u?.arm; if (!arm) return; const G = this.G, c = centre(i), D = S.D; let yaw = 0, lift = -.46;
+    const i = this.i, l = i > 0 ? lvl('crane') : 0, u = this.G.train.u[i], arm = u?.arm; if (!arm) return; const G = this.G, c = centre(i), D = S.D; if (G.crawl) dt *= 1.8; let yaw = 0, lift = -.46;      // there is less time at a station
     if (!this.item && l && (this.wait -= dt) < 0 && G.life.boss === null) {
       const p = G.props().filter((q) => (q.loot ? (q.k === 'crate' ? l > 1 : q.k === 'chest' ? l > 2 : true) && this.room(q.k) : q.hook && !q.got && l > 1 && this.room('coal')) && Math.abs(q.s - D - c) < (q.hook ? 3 : 5)).sort((a, b) => Math.abs(a.s - D - c - 1.5) - Math.abs(b.s - D - c - 1.5))[0];
       if (p) { this.item = p; this.t = 0; if (p.hook) { p.got = 1; G.job.sack(); } else { S.got[p.id] = 1; G.unprop(p); } this.at = [p.s, p.hook ? SACK : -.28, p.hook ? .2 : p.z]; }

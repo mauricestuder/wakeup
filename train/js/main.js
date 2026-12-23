@@ -89,7 +89,7 @@ G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg'
 G.test = TEST; G.say = (t, s, face) => hud.say(t, s, face);
 const tip = (k, t = TIPS[k], s = 5) => { if (S.seen[k]) return false; S.seen[k] = 1; hud.say(t, s); return true; };
 const warn = (k, t, s = 4) => { if ((G.warned[k] || -99) > G.t - 14) return; G.warned[k] = G.t; hud.say(t, s); sfx.warn(); };
-G.canLeave = () => G.v < 4.6 && S.D > G.sEnd - 40;
+G.canLeave = () => G.v < DRIVE.crawl + 1.6 && S.D > G.sEnd - 40;
 G.screen = (x, y, z = 1) => { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; };
 G.got = (o, x, y) => { const t = Object.entries(o).map(([k, n]) => `+${n} ${k === 'coal' ? 'Coal' : MATS[k]}`); if (t.length) hud.pop(...G.screen(x, y), t.join('<br>')); };
 G.alarm = (what, i) => { if (what === 'snowed') warn('snowed', TIPS.snowed, 3); if (what === 'fire') warn('fire' + i, `The ${UNITS[S.train[i].k].name.toLowerCase()} ${TIPS.fire}`); };
@@ -125,7 +125,7 @@ function interact(dt) {
     else if (low) {
       if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Jump for the sacks over the track', word: 'Empty', tap: () => sfx.no() }; } }
       if (!n && !wear(u)) n = G.spots.near(i, u, P.x - c);
-      if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage' && !wear(u)) n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
+      if (!n && !wear(u) && Math.abs(P.x - c) < 1.7) { if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
       if ((!n || n.soft) && wear(u)) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
     }
   }
@@ -149,7 +149,7 @@ function events(dt) {
   });
   if (G.life.boss?.alive || G.tut?.hold) { const n = G.v * dt; G.push += n; S.push += n; G.sEnd += n; G.world.push(n); lootG.position.x = G.push; if (G.npc) G.npc.r.o.position.x = G.npc.s + G.push; }
   // roadblocks
-  const b = props.find((p) => p.block); if (b) { const x = b.s - D; G.block = x < 260 ? { x, p: b } : null; if (x < 240 && !G.warned['b' + b.i]) { G.warned['b' + b.i] = G.t; hud.say(G.world.L.snow ? TIPS.drift : G.world.id === 'city' ? TIPS.trunk : TIPS.block, 5); sfx.warn(); } if (x < 6.8) { const f = clamp((G.v - 5) / 9), pl = lvl('engine') > 2 ? .35 : 1; sfx.crash(); G.shake = 1.2 * f + .2; T.hurt(0, (4 + 38 * f) * pl); G.v *= 1 - .6 * f; if (P.on === 'train' && f > .4) P.vx = 6; G.breakBlock(false); } } else G.block = null;
+  const b = props.find((p) => p.block); if (b) { const x = b.s - D; G.block = x < 260 ? { x, p: b } : null; if (x < 240 && !G.warned['b' + b.i]) { G.warned['b' + b.i] = G.t; hud.say(G.world.L.snow ? TIPS.drift : G.world.id === 'city' ? TIPS.trunk : TIPS.block, 5); sfx.warn(); } if (x < 6.8) { const f = clamp((G.v - 5) / 9), pl = has('engine').lv > 2 ? .35 : 1; sfx.crash(); G.shake = 1.2 * f + .2; T.hurt(0, (4 + 38 * f) * pl); G.v *= 1 - .6 * f; if (P.on === 'train' && f > .4) P.vx = 6; G.breakBlock(false); } } else G.block = null;
   // tunnels sweep the roofs
   const inn = (x) => G.world.holes.some(([a, c]) => D + x > a && D + x < c); if (P.y > 3 && P.on !== 'ground' && inn(P.x)) { P.inv = 0; P.hurt(38); const g = T.gate(P.x); P.on = 'train'; P.x = g.x; P.y = 2; P.vy = 0; sfx.crash(); G.shake = 1; } for (const f of G.life.foes) if (!f.car && f.y > 3 && f.st === 'walk' && inn(f.x)) G.life.damage(f, 99, -1);
   // sacks of coal over the roofs
@@ -165,7 +165,7 @@ function burning(e, i, d, dt) {
 }
 function station() {
   const L = G.leg, D = S.D, P = G.player, tail = D + G.train.tail, s = G.sEnd; G.crawl = false; if (G.life.boss) return;
-  if (D > s - 52 && !G.leaving) { if (L.haven) { G.crawl = true; if (D > s + 58) { if (!G.halt) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } } } else { G.crawl = tail < s + LOOT - 6; if (!G.crawl) { G.leaving = true; sfx.whistle(1); if (P.on === 'ground') hud.say('The train is leaving! Get on!', 4); } } if (!G.warned.st) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 9) || hud.say(G.crew.guest ? TIPS.guest : L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); } }
+  if (D > s - 14 - Math.max(0, G.v * G.v - DRIVE.crawl ** 2) / (2 * DRIVE.brake) && !G.leaving) { if (L.haven) { G.crawl = true; if (D > s + 58) { if (!G.halt) { G.halt = true; S.haven = true; sfx.arrive(); hud.say(TIPS.haven, 8); save(); } } } else { G.crawl = tail < s + LOOT - 6; if (!G.crawl) { G.leaving = true; sfx.whistle(1); if (P.on === 'ground') hud.say('The train is leaving! Get on!', 4); } } if (!G.warned.st) { G.warned.st = G.t; sfx.bell(); sfx.whistle(1); tip('station', TIPS.station, 9) || hud.say(G.crew.guest ? TIPS.guest : L.haven ? L.name : `${L.name}. Get off and grab what you can!`, 4); } }
   if (P.on === 'ground' && !L.haven && P.x < G.train.tail - (G.leaving ? 20 : 34)) { fail('missed'); return; }
   if (P.on === 'ground' && !L.haven && P.x < G.train.tail + 6 && (G.tailT || 0) < G.t) { G.tailT = G.t + 6; hud.say('That is the last wagon! Get on!', 3); sfx.warn(); }
   if (G.leaving && P.on !== 'ground' && tail > s + LOOT + 22) endLeg();
@@ -173,14 +173,14 @@ function station() {
 // the cold of the White North
 function cold(dt) {
   if (!G.cold) return; const P = G.player, T = G.train, s = S.D + P.x - G.world.shift, roof = P.on !== 'ground' && P.y > 3, i = T.unitAt(P.x), u = S.train[i], out = P.on === 'ground' ? COLD.ground : roof ? COLD.roof : T.roof(P.x) === null ? COLD.open : COLD.inside;
-  let k = -out * (G.world.S.night ? COLD.night : 1) * COLD.coat[S.gear.coat - 1] * (S.fed > 0 ? .5 : 1); if (P.on !== 'ground' && !roof) { if (P.x > -6 && S.fire > 5) k = COLD.firebox * clamp(.35 + S.fire / 70); else if (u.k === 'sleeper' && u.hp > 0 && T.roof(P.x) !== null) k = COLD.sleeper; } if (P.on === 'ground' && G.world.fires.some((f) => Math.abs(f - s) < 1.9)) k = COLD.basket; if (G.halt) k = Math.max(k, 6);      // a Haven is warm
+  let k = -out * (G.world.S.night ? COLD.night : 1) * COLD.coat[S.gear.coat - 1] * (S.fed > 0 ? .5 : 1); if (P.on !== 'ground' && !roof) { if (P.x > -6 && S.fire > 5) k = COLD.firebox * clamp(.35 + S.fire / 70); else if (u.k === 'sleeper' && !wear(u) && T.roof(P.x) !== null) k = COLD.sleeper; } if (P.on === 'ground' && G.world.fires.some((f) => Math.abs(f - s) < 1.9)) k = COLD.basket; if (G.halt) k = Math.max(k, 6);      // a Haven is warm
   S.warm = clamp(S.warm + k * dt, 0, 100); if (S.D > 60 && S.warm < 97) tip('cold', TIPS.cold, 8); if (S.warm < 30 && k < 0) warn('cold', TIPS.cold2, 4);
   if (S.warm <= 0) { S.hp -= COLD.hurt * dt; G.sinceHit = 0; } if (k > 5 && S.warm < 99 && Math.random() < dt * 5) G.fx.steam(P.x, P.y + 1.5, P.z + .3, { s: .2, a: .25, l: .7 }); if (out > 1 && Math.sin(G.t * 2.4) > .93 && Math.random() < dt * 30) G.fx.steam(P.x + P.face * .4, P.y + 1.55, P.z + .2, { s: .12, a: .4, l: .6, vy: .4, vx: P.face });
 }
 // says it when something breaks, and what that means
 function worn() {
   S.train.forEach((u, i) => {
-    const k = wear(u), old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4.3, .5, .9, { s: .6, l: 1.2, grow: .7 }); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is damaged. Repair it before it breaks!` : 'The engine is damaged. Repair it at the back of the cab!', 4); }
+    const k = wear(u), old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4.3, .5, .9, { s: .6, l: 1.2, grow: .7 }); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? u.k === 'tender' || u.k === 'storage' ? `The ${n} is damaged. Repair it before it breaks!` : `The ${n} is damaged and does not work. Repair it!` : 'The engine is damaged. Repair it at the back of the cab!', 4); }
     u.w = k;
   });
 }
