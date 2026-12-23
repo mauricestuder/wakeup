@@ -4,6 +4,8 @@
 // The train is drawn like one flat picture: moving the camera shifts it by whole pixels and never shows it from another side, so its walls never
 // flicker (TRAIN). The rails are part of that picture (TRACK). Everything else, from people to trees and houses, is drawn like a stamp: always as if the
 // camera stood right in front of it (ACTOR, SPRITE). So nothing changes its form while it moves past.
+// People and small things are layers (FLAT): in depth they are as thin as paper, so one is always fully in front of the other and nothing cuts through
+// a body. Who is in front is decided by LANES in data.js.
 // Dark lines have one rule: the train, people, attackers and things to pick up always have one all around, the land never has.
 // All materials go through pixel(). They write the colour to the first picture and the surface direction to the second one, which the outlines need.
 import * as THREE from 'three';
@@ -24,6 +26,9 @@ const SNAP = `
   a = instanceMatrix * a;
   #endif
   vec3 o = (modelViewMatrix * a).xyz, r = uE + viewMatrix[2].xyz * (modelMatrix * a).z, p = mvPosition.xyz - o + r; vec2 P = vec2(projectionMatrix[0][0], projectionMatrix[1][1]); float w = -p.z, d = gl_Position.z / gl_Position.w;
+  #ifdef FLAT
+  { float e = mvPosition.z - dot(viewMatrix[2].xyz, mvPosition.xyz - o) * viewMatrix[2].z * .95; d = -projectionMatrix[2][2] - projectionMatrix[3][2] / e; }
+  #endif
     if (o.z < -1.) gl_Position = vec4((P * p.xy / w + P * r.xy / r.z + floor(P * o.xy / -o.z * uPix + .5) / uPix) * w, d * w, w); }
   #elif !defined(NOSNAP)
   { vec4 so = vec4(0., 0., 0., 1.);
@@ -37,7 +42,7 @@ const U = { uFull: { value: 1 }, uNight: { value: 0 }, uPix: { value: new THREE.
 // second picture: rgb = direction, a = 1 land, .5 plant, 1.5 train and things, 2 somebody. Smoke fades rgb, so nothing is outlined behind it
 const OUT = 'layout(location = 1) out highp vec4 gN;\n';
 export function pixel(m, kind = '', mode = '') {
-  const old = m.onBeforeCompile, k = kind || m.name || m.type; m.fog = false; const def = { train: 'TRAIN', burnt: 'TRAIN', track: 'TRACK', prop: 'SPRITE', thing: 'SPRITE' }[mode]; if (def) m.defines = { ...m.defines, [def]: '' }; if (kind === 'actor') m.defines = { ...m.defines, ACTOR: '' }; if (['ground', 'far', 'water'].includes(kind)) m.defines = { ...m.defines, NOSNAP: '' };
+  const old = m.onBeforeCompile, k = kind || m.name || m.type; m.fog = false; const def = { train: 'TRAIN', burnt: 'TRAIN', track: 'TRACK', prop: 'SPRITE', thing: 'SPRITE', flat: 'SPRITE' }[mode]; if (def) m.defines = { ...m.defines, [def]: '' }; if (mode === 'flat' || kind === 'actor') m.defines = { ...m.defines, FLAT: '' }; if (kind === 'actor') m.defines = { ...m.defines, ACTOR: '' }; if (['ground', 'far', 'water'].includes(kind)) m.defines = { ...m.defines, NOSNAP: '' };
   if (m.isShaderMaterial) { m.uniforms.uPix = U.uPix; m.fragmentShader = OUT + m.fragmentShader.replace(/\}\s*$/, k === 'sky' ? ' gN = vec4(0.); }' : ' gN = vec4(0., 0., 0., gl_FragColor.a); }'); return m; }
   m.onBeforeCompile = (s, r) => {
     old.call(m, s, r); Object.assign(s.uniforms, U); s.vertexShader = 'uniform vec2 uPix; uniform vec3 uD, uE; uniform float uWd, uAy, uG;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + SNAP); let f = s.fragmentShader; const clear = m.transparent, basic = m.isMeshBasicMaterial;
@@ -50,7 +55,7 @@ export function pixel(m, kind = '', mode = '') {
       #endif
       ${k === 'paint' ? 'c = al * (t < .36 ? .68 : t < .72 ? .86 : 1.08) * mix(vec3(1.), vec3(.66, .66, .8), uNight);' : ''}
       outgoingLight = c + al * max(vec3(0.), li - uFull * 1.1) * .25 + totalEmissiveRadiance; }\n#include <opaque_fragment>`);
-    const n = basic ? 'vec3(0., 0., 1.)' : 'normalize(vNormal)', a = k === 'actor' ? '2.' : k === 'text' ? '.9' : ['train', 'burnt', 'thing'].includes(mode) ? '1.5' : k === 'plant' ? '.5' : '1.';
+    const n = basic ? 'vec3(0., 0., 1.)' : 'normalize(vNormal)', a = k === 'actor' ? '2.' : k === 'text' ? '.9' : ['train', 'burnt', 'thing', 'flat'].includes(mode) ? '1.5' : k === 'plant' ? '.5' : '1.';
     s.fragmentShader = 'uniform float uFull, uNight;\n' + OUT + f.replace(/\}\s*$/, clear ? ' gN = vec4(0., 0., 0., gl_FragColor.a); }' : ` gN = vec4(${n}, ${a}); }`);
   };
   m.customProgramCacheKey = () => 'pixel-' + k + m.transparent + mode; return m;

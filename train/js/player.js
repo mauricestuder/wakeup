@@ -1,4 +1,5 @@
 // You: walking through the train, over the roofs, up ladders, and off the train.
+import { LANES } from './data.js';
 import { rig } from './assets.js';
 import { pose } from './pose.js';
 import { inp, hit } from './input.js';
@@ -7,7 +8,7 @@ import { FLOOR, ROOF, UP, ladderX } from './train.js';
 import { damp, clamp } from './noise.js';
 import { sfx } from './audio.js';
 
-export const GROUND = -.28, LANE = 2.75;
+export const GROUND = -.28;
 export class Player {
   constructor(G) { this.G = G; this.r = rig('hero'); G.scene.add(this.r.o); this.place(-4); }
   place(x, y = FLOOR) { Object.assign(this, { x, y, z: .35, vx: 0, vy: 0, on: 'train', face: 1, inv: 1, cd: 0, act: '', stepT: 0, air: 0, bow: 0, lock: 0 }); }
@@ -19,18 +20,18 @@ export class Player {
     if (this.halt && my <= 0) this.halt = 0; if (this.halt) my = 0;                    // on the way up you stop at the upper floor until you let go
     if (Math.abs(mx) > .1) this.face = Math.sign(mx);
     if (this.on === 'ground') {
-      this.vx = damp(this.vx, mx * run * 1.4, 14, dt); this.x += (this.vx - G.v) * dt; this.z = damp(this.z, LANE, 10, dt); this.x = Math.min(this.x, G.leg.haven ? G.sEnd + 112 - S.D : 32); if (G.leg.haven) this.x = Math.max(this.x, Math.min(G.sEnd - 6 - S.D, T.tail - 1));
+      this.vx = damp(this.vx, mx * run * 1.4, 14, dt); this.x += (this.vx - G.v) * dt; this.z = damp(this.z, LANES.ground, 10, dt); this.x = Math.min(this.x, G.leg.haven ? G.sEnd + 112 - S.D : 32); if (G.leg.haven) this.x = Math.max(this.x, Math.min(G.sEnd - 6 - S.D, T.tail - 1));
       this.vy -= 24 * dt; this.y += this.vy * dt; if (this.y <= GROUND) { this.y = GROUND; this.vy = 0; if (hit('jump')) { this.vy = 7.6; sfx.jump(); } }
       const g = T.gate(this.x); if (this.y < 1 && (my > 0) && g.d < .9) this.board(g);
       how = this.y > GROUND + .05 ? 'air' : Math.abs(this.vx) > .4 ? 'run' : 'idle'; o.speed = Math.abs(this.vx);
       if (how === 'run') this.steps(dt, .3, 'dirt');
     } else if (this.on === 'climb') {
-      const lx = ladderX(this.i), two = !!T.two(this.i), mid = FLOOR + UP, y0 = this.y; this.x = damp(this.x, lx, 18, dt); this.z = damp(this.z, -.28, 14, dt); this.y += my * 3.6 * dt; how = 'climb'; o.y = this.y; const top = two ? 4.3 + UP : 4.3; if (two && y0 < mid && this.y >= mid) { this.y = mid; this.halt = 1; }
+      const lx = ladderX(this.i), two = !!T.two(this.i), mid = FLOOR + UP, y0 = this.y; this.x = damp(this.x, lx, 18, dt); this.z = damp(this.z, LANES.climb, 14, dt); this.y += my * 3.6 * dt; how = 'climb'; o.y = this.y; const top = two ? 4.3 + UP : 4.3; if (two && y0 < mid && this.y >= mid) { this.y = mid; this.halt = 1; }
       if (my) this.steps(dt, .26, 'metal');
       if (this.y <= FLOOR) { this.y = FLOOR; this.on = 'train'; this.vy = 0; this.lock = -1; } else if (this.y >= top) { this.y = top; const d = two ? 1 : [this.face, -this.face].find((s) => T.roof(lx + s * 1.25) !== null); if (my > 0 && d) this.off(d, lx); }
       if (this.on === 'climb' && Math.abs(mx) > .4 && !my) { if (two && this.y > 5.1 && (this.y < 6.4 || mx < 0 && T.roof(lx - 1.25) === null)); else if (this.y > 3.4 && T.roof(lx + Math.sign(mx) * 1.25) !== null) this.off(Math.sign(mx), lx); else { this.on = 'train'; this.vy = 0; } } if (this.on === 'climb' && hit('jump')) { this.on = 'train'; this.vy = 4; }
     } else {
-      this.vx = damp(this.vx, mx * run, this.air ? 6 : 15, dt); this.x += this.vx * dt; this.z = damp(this.z, this.y > 3 ? T.lane(this.x, this.y) : .42, 8, dt);
+      this.vx = damp(this.vx, mx * run, this.air ? 6 : 15, dt); this.x += this.vx * dt; this.z = damp(this.z, this.y > 3 ? T.lane(this.x, this.y) : LANES.in, 8, dt);
       if (this.y > 3) { const x = T.bump(this.x, this.y, this.x - this.vx * dt); if (x !== this.x) { this.x = x; this.vx = 0; } }
       const y0 = this.y; this.vy -= 24 * dt; this.y += this.vy * dt; const fl = T.ground(this.x, y0), over = T.ceil(this.x, y0); this.air += dt;
       if (this.y <= fl && this.vy <= 0) { if (fl > FLOOR) { this.y = this.y < fl ? Math.min(fl, damp(y0, fl, 25, dt) + .02) : fl; if (fl - this.y < .05) this.y = fl; } else this.y = FLOOR; this.land(); }

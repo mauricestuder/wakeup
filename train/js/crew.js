@@ -2,13 +2,13 @@
 import { rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { S, lvl, maxHp, stat, wear } from './state.js';
-import { CREW } from './data.js';
+import { CREW, LANES } from './data.js';
 import { FLOOR, UP, PITCH, centre, lift } from './train.js';
 import { shovel } from './sim.js';
 import { clamp, damp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
-const $ = (q) => document.querySelector(q), Z = -.22;
+const $ = (q) => document.querySelector(q);
 // who waits at the next station: the first one who is not aboard yet. If you miss them, they wait at the station after that
 export const waiting = () => Object.keys(CREW).find((k) => !S.crew.includes(k) && CREW[k].at <= S.world * 6 + S.leg);
 export class Crew {
@@ -16,13 +16,13 @@ export class Crew {
   clear() { for (const c of this.m) dropRig(c.r); this.m = []; if (this.guest) { dropRig(this.guest.r); this.guest = null; } $('#arrow').hidden = true; }
   start(guest) {
     this.clear(); S.crew.forEach((k, i) => this.add(k, -4.6 - i * 1.6)); if (!guest) return;
-    const r = rig(guest); r.o.position.set(this.G.sEnd + 34, -.28, 3.7); this.G.world.g.add(r.o); this.guest = { k: guest, r, s: this.G.sEnd + 34 };
+    const r = rig(guest); r.o.position.set(this.G.sEnd + 34, -.28, LANES.meet); this.G.world.g.add(r.o); this.guest = { k: guest, r, s: this.G.sEnd + 34 };
   }
-  add(k, x) { const c = { k, r: rig(k), x, y: FLOOR, z: Z, st: 'walk', t: 0, cd: 2, job: 0, face: 1 }; this.G.scene.add(c.r.o); this.m.push(c); return c; }
+  add(k, x) { const z0 = LANES.crew - this.m.length * .04, c = { k, r: rig(k), x, y: FLOOR, z: z0, z0, st: 'walk', t: 0, cd: 2, job: 0, face: 1 }; this.G.scene.add(c.r.o); this.m.push(c); return c; }
   has(k) { return this.m.some((c) => c.k === k); }
   // the person at the station jumps aboard
   join() {
-    const g = this.guest, G = this.G, x = g.s - S.D, c = this.add(g.k, x); S.crew.push(g.k); c.st = 'jump'; c.from = [x, -.28, 3.7]; c.to = G.train.gate(x + 1).x; dropRig(g.r); this.guest = null; $('#arrow').hidden = true; sfx.chest(); G.say(`${CREW[g.k].name}: “${CREW[g.k].hi}”`, 6, g.k);
+    const g = this.guest, G = this.G, x = g.s - S.D, c = this.add(g.k, x); S.crew.push(g.k); c.st = 'jump'; c.from = [x, -.28, LANES.meet]; c.to = G.train.gate(x + 1).x; dropRig(g.r); this.guest = null; $('#arrow').hidden = true; sfx.chest(); G.say(`${CREW[g.k].name}: “${CREW[g.k].hi}”`, 6, g.k);
   }
   step(dt) {
     const G = this.G; for (const c of this.m) this.one(c, dt); const g = this.guest; if (!g) return;
@@ -32,14 +32,14 @@ export class Crew {
   idle(dt) { for (const c of this.m) { pose(c.r, 'idle', dt, { face: 1 }); c.r.o.position.set(c.x, c.y, c.z); } }
   one(c, dt) {
     const G = this.G, T = G.train; c.t += dt; c.cd -= dt; let how = 'idle', o = {};
-    if (c.st === 'jump') { const k = clamp(c.t / .8); c.x = lerp(c.from[0], c.to, k); c.y = lerp(c.from[1], FLOOR, k) + Math.sin(k * 3.1416) * 1.5; c.z = lerp(c.from[2], Z, k); how = 'air'; if (k >= 1) { c.st = 'walk'; c.y = FLOOR; sfx.land(); } }
+    if (c.st === 'jump') { const k = clamp(c.t / .8); c.x = lerp(c.from[0], c.to, k); c.y = lerp(c.from[1], FLOOR, k) + Math.sin(k * 3.1416) * 1.5; c.z = lerp(c.from[2], c.z0, k); how = 'air'; if (k >= 1) { c.st = 'walk'; c.y = FLOOR; sfx.land(); } }
     else {
       const j = this[c.k](c, dt) || {}, x = clamp(j.x ?? this.home(c), T.tail + .5, -4.1), d = x - c.x, v = S.fed > 0 ? 4 : 3; let there = Math.abs(d) < .25;
       const lv = c.lv && Math.abs(d) > PITCH ? 0 : j.lv || 0; if (c.lv === undefined) c.lv = 0;
       if (c.lv !== lv || c.up) {        // over a ladder to the other floor
         const g = T.gate(c.lv ? c.x : x).x + .22, q = g - c.x, y = FLOOR + lv * UP; there = false; if (!c.up && Math.abs(q) > .15) { c.face = Math.sign(q); c.x += c.face * Math.min(v * dt, Math.abs(q)); how = 'run'; o.speed = v; } else { c.up = 1; const s = Math.sign(y - c.y); c.y += s * Math.min(3 * dt, Math.abs(y - c.y)); how = 'climb'; o.y = c.y; if (Math.abs(y - c.y) < .02) { c.y = y; c.lv = lv; c.up = 0; } }
       } else if (!there) { c.face = Math.sign(d); c.x += c.face * Math.min(v * dt, Math.abs(d)); how = 'run'; o.speed = v; } else if (j.how) { how = j.how; c.face = j.face || c.face; o.p = j.p; }
-      c.there = there; if (c.aim > 0) { c.aim -= dt; o.aim = 1; } if (!c.up) c.y = c.lv && T.roof(c.x) === null ? Math.max(c.y, FLOOR + UP) : FLOOR + c.lv * UP; c.z = damp(c.z, Z, 6, dt);
+      c.there = there; if (c.aim > 0) { c.aim -= dt; o.aim = 1; } if (!c.up) c.y = c.lv && T.roof(c.x) === null ? Math.max(c.y, FLOOR + UP) : FLOOR + c.lv * UP; c.z = damp(c.z, c.up ? LANES.climb + c.z0 : c.z0, c.up ? 14 : 6, dt);
     }
     o.face = c.face; pose(c.r, how, dt, o); c.r.o.position.set(c.x, c.y, c.z);
   }

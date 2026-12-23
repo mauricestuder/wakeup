@@ -1,6 +1,6 @@
 // Things to use where you are: in the wagons, beside the track at a station, and hanging over the track. Every world has its own.
 import { S, give, stat } from './state.js';
-import { WORLDS } from './data.js';
+import { WORLDS, LANES } from './data.js';
 import { made } from './assets.js';
 import { rng } from './noise.js';
 import { hash } from './route.js';
@@ -40,7 +40,7 @@ export class Spots {
     const G = this.G; this.clear(); this.wet = this.blown = this.swung = 0; if (S.tut !== null) return;
     for (const p of places(G.leg)) {
       if (p.over && S.got[p.id]) continue; const o = made(p.k), q = { ...p, o, p: 0, used: !!S.got[p.id], K: p.over ? OVER[WORLDS[G.leg.world].id][1] : SPOTS[p.k] }; G.world.g.add(o);
-      if (p.over) { q.post = made('hook'); q.post.scale.y = (this.G.train.sack + .1) / 5.85; q.post.position.set(p.s, -.1, 0); o.position.set(p.s, this.G.train.sack, .2); G.world.g.add(q.post); } else { const g = G.crew.guest; if (g && Math.abs(G.sEnd + q.x - g.s) < 3) q.x = g.s - G.sEnd + 4; o.position.set(0, GROUND - .03, 1.95); if (q.used) this.low(q); }
+      if (p.over) { q.post = made('hook'); q.post.scale.y = (this.G.train.sack + .1) / 5.85; q.post.position.set(p.s, -.1, LANES.post); o.position.set(p.s, this.G.train.sack, LANES.hang); G.world.g.add(q.post); } else { const g = G.crew.guest; if (g && Math.abs(G.sEnd + q.x - g.s) < 3) q.x = g.s - G.sEnd + 4; o.position.set(0, GROUND - .03, LANES.spot); if (q.used) this.low(q); }
       this.L.push(q);
     }
   }

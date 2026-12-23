@@ -54,7 +54,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   // when the Dusk races up to the train
   const surge = first ? [] : boss ? [len * .3] : [len * (.24 + r() * .08), len * (.58 + r() * .08)];
   // the station
-  const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 2.3 + r() * 1.1 });
+  const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 1.98 + r() * .27 });
   const m = T.loot * (1.1 + lvl * .05), more = (k) => (T.more === k ? 1.9 : 1);
   for (let i = 0; i < Math.round(COAL.sacks * T.coal); i++) put('coal', COAL.sack);
   for (let i = 0; i < Math.round(3 * m * more('wood')); i++) put('wood', 2 + ((r() * 2) | 0));

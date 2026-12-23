@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
-import { BOSS, UNITS } from './data.js';
+import { BOSS, UNITS, LANES } from './data.js';
 import { S, give } from './state.js';
 import { centre, BOILER } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
@@ -58,7 +58,7 @@ export class Plough extends Boss {     // throws snow on you and on the fire, an
 }
 // The giant ape stands on your own roof. It throws pieces of houses, and hits the roof with both fists when you come near. After that it is tired
 export class King extends Boss {
-  constructor(G) { super(G, 'ape'); this.r = rig('kong'); this.o.add(this.r.o); this.w = 3; this.h = 4; this.part = 4; this.z = -.75; this.dir = 1; const L = this.places(); this.leap(L[L.length - 1], [L[L.length - 1][0] + 13, 24, -9], 1.5); }
+  constructor(G) { super(G, 'ape'); this.r = rig('kong'); this.o.add(this.r.o); this.w = 3; this.h = 4; this.part = 4; this.z = LANES.giant; this.dir = 1; const L = this.places(); this.leap(L[L.length - 1], [L[L.length - 1][0] + 13, 24, -9], 1.5); }
   places() { const L = S.train.map((u, i) => [centre(i), i, u.k]).filter(([, i, k]) => i && k !== 'tender' && !S.train[i + 1]?.up), Q = L.filter(([, , k]) => k !== 'cannon'); return (Q.length ? Q : L).map(([x]) => [x, this.G.train.sky(x)]).concat(L.length > 1 ? [] : [[2.2, BOILER]]); }
   leap(to, from = [this.x, this.y, this.z], dur = 1.05) { this.st = 'leap'; this.k = 0; this.dur = dur; this.from = from; this.to = to; this.dir = Math.sign(to[0] - from[0]) || 1; [this.x, this.y, this.z] = from; sfx.roar(); }
   mark() { return { x: this.x, y: this.y + 2.9, z: .5, boss: true }; }
@@ -68,7 +68,7 @@ export class King extends Boss {
   step(dt) {
     this.t += dt; const G = this.G, T = G.train, P = G.player, p = this.hp / this.max; let how = 'idle', arms = null;
     if (!this.alive) { this.vy = (this.vy ?? 7) - 22 * dt; this.y = Math.max(-.3, this.y + this.vy * dt); this.z += this.t < 1.1 ? dt * 6.5 : 0; this.x -= this.y < .2 ? G.v * dt : dt; if (this.y < .2 && !this.fell) { this.fell = 1; sfx.slam(); G.shake = 1; for (let i = 0; i < 24; i++) G.fx.dust(this.x + (Math.random() - .5) * 5, .2, this.z, G.world.L.dust, { vy: 5 * Math.random(), s: .4 }); } how = 'down'; if (this.t > 5) { this.free(); G.life.boss = null; return; } }
-    else if (this.st === 'leap') { this.k = Math.min(1, this.k + dt / this.dur); const k = this.k, [a, b, c] = this.from; this.x = lerp(a, this.to[0], k); this.y = lerp(b, this.to[1], k) + Math.sin(k * 3.1416) * 4; this.z = lerp(c, -.75, k); how = 'air'; if (k >= 1) { this.st = 'stand'; this.cd = 1.3; this.land(2.6, 14, 9); } }
+    else if (this.st === 'leap') { this.k = Math.min(1, this.k + dt / this.dur); const k = this.k, [a, b, c] = this.from; this.x = lerp(a, this.to[0], k); this.y = lerp(b, this.to[1], k) + Math.sin(k * 3.1416) * 4; this.z = lerp(c, LANES.giant, k); how = 'air'; if (k >= 1) { this.st = 'stand'; this.cd = 1.3; this.land(2.6, 14, 9); } }
     else {
       const d = P.x - this.x, i = T.unitAt(this.x), under = P.y < this.y - 2 && P.on === 'train' && T.unitAt(P.x) === i, close = this.near(P); this.dir = Math.sign(d) || 1; this.cd -= dt;
       if (this.st === 'up') { arms = 1; this.wind -= dt; if (this.wind <= 0) { this.st = 'tired'; this.wind = p < .4 ? 1.5 : 1.9; this.land(3.9, 26, under ? 13 : 7); } }
