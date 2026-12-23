@@ -12,6 +12,8 @@ export class Puffs {
     { this.mat.fragmentShader = this.mat.fragmentShader.replace('a *= a;', 'a = step(.3, a);').replace(', vC.a * a);', ', 1.); { float mx = max(vC.r, max(vC.g, vC.b)); if (hot > .5) gl_FragColor.rgb *= r > .3 ? vec3(.55, .3, .2) : vec3(1.); else if (mx - min(vC.r, vC.b) < .08) gl_FragColor.rgb = vec3(.86, .93, 1.08) * vC.r * s * max(uL.r, max(uL.g, uL.b)); }'); pixel(this.mat); }
     const o = new THREE.Points(g, this.mat); o.frustumCulled = false; o.renderOrder = 5; scene.add(o);
   }
+  // how many there can be at once
+  most(n) { this.n = n; this.i = 0; for (const q of this.p.slice(n)) q.l = 0; }
   // drift: how much of the train's speed carries it backwards
   add(x, y, z, o = {}) { const q = this.p[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx: 0, vy: 0, vz: 0, s: .5, grow: .6, l: 1, T: 1, r: 1, g: 1, b: 1, a: .6, drift: 1, gy: 0, drag: .4 }, o); q.T = q.l; }
   step(dt, v) {
@@ -36,22 +38,26 @@ export class Snow {
     this.u = { uT: { value: 0 }, uX: { value: 0 }, uC: { value: 0 }, uA: { value: 0 }, uPx: { value: 1 }, uL: { value: new THREE.Color(1, 1, 1) } };
     this.o = new THREE.Points(g, pixel(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'uniform float uT, uX, uC, uPx; void main(){ vec3 p = position; p.x = mod(p.x - uX - uT * 1.5 + sin(uT * .9 + p.z) * .8 - uC, 60.) - 30. + uC; p.y = mod(p.y - uT * (1.7 + fract(p.z * 7.3) * 1.3), 22.) - .3; vec4 q = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * q; gl_PointSize = clamp(.13 * uPx / -q.z, 1.6, 9.); }', fragmentShader: 'uniform vec3 uL; uniform float uA; void main(){ vec2 q = gl_PointCoord - .5; if (dot(q, q) > .25) discard; gl_FragColor = vec4(uL, uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' }))); this.o.frustumCulled = false; this.o.renderOrder = 4; this.o.visible = false; scene.add(this.o);
   }
+  most(n) { this.o.geometry.setDrawRange(0, n); }
   step(t, D, cx, on) { this.o.visible = on > .02; this.u.uT.value = t; this.u.uX.value = D; this.u.uC.value = cx; this.u.uA.value = on * .9; }
 }
 
 // ---------- the Dusk: a wall of dark clouds behind the last wagon
 export class Dusk {
   constructor(scene, n) {
-    const r = rng(3); this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uF: { value: 0 } },
+    this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uF: { value: 0 } },
       vertexShader: 'varying vec2 vP; varying vec3 vO; void main(){ vP = position.xy; vO = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz); vec4 q = modelViewMatrix * vec4(vO, 1.); q.xy += position.xy * s * vec2(1.25, 1.); gl_Position = projectionMatrix * q; }',
       fragmentShader: `varying vec2 vP; varying vec3 vO; uniform float uT, uF; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main(){ vec2 p = vP * 2.2 + vO.yz * 3.1; float a = uT * .22; float f = n(p + a) * .55 + n(p * 2.3 - a * 1.4) * .3 + n(p * 4.7 + a) * .15; float r = length(vP); float d = smoothstep(1., .35, r + (f - .5) * .75); if (d < .5) discard;
         float top = clamp(vP.y * .5 + .35 + (f - .5) * 1.5, 0., 1.); vec3 c = mix(vec3(.004, .003, .009), vec3(.05, .032, .085), top * top) + vec3(.5, .35, .95) * uF * pow(f, 2.5) * 1.5; gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` }), n); this.m.renderOrder = 3; pixel(this.m.material);
-    this.q = []; for (let i = 0; i < n; i++) { const z = 9 - Math.pow(1 - i / n, 1.4) * 97, s = 4.5 + (9 - z) * .1 + r() * 3.5; this.q.push({ x: -Math.pow(r(), .8) * 30 - s * .6, y: r() * r() * (15 + (9 - z) * .42), z, s, p: r() * 6 }); }
-    this.m.frustumCulled = false; this.o = new THREE.Object3D(); scene.add(this.m); this.flash = 0; this.next = 4;
+    scene.add(this.m); this.m.frustumCulled = false; this.o = new THREE.Object3D(); this.flash = 0; this.next = 4; this.most(n);
   }
-  step(dt, t, x, near) {
+  most(n) {
+    const r = rng(3); this.m.count = n; this.q = []; for (let i = 0; i < n; i++) { const z = 9 - Math.pow(1 - i / n, 1.4) * 97, s = 4.5 + (9 - z) * .1 + r() * 3.5; this.q.push({ x: -Math.pow(r(), .8) * 30 - s * .6, y: r() * r() * (15 + (9 - z) * .42), z, s, p: r() * 6 }); }
+  }
+  // px: where you stand. In the dark a small hole stays open around you, and the cloud reaches as far back as you can see
+  step(dt, t, x, near, px = 99) {
     this.next -= dt; if (this.next < 0) { this.next = 2 + Math.random() * (near > .5 ? 3 : 9); this.flash = 1; } this.flash = Math.max(0, this.flash - dt * 3.2); this.m.material.uniforms.uT.value = t; this.m.material.uniforms.uF.value = this.flash * (Math.sin(t * 60) > 0 ? 1 : .4);
-    this.q.forEach((q, i) => { const o = this.o, b = Math.sin(t * .7 + q.p); o.position.set(x + q.x + b * 1.6, q.y + Math.sin(t * .5 + q.p * 2) * .8, q.z); o.scale.setScalar(q.s * (1 + b * .06)); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); }); this.m.instanceMatrix.needsUpdate = true; this.x = x;
+    this.q.forEach((q, i) => { const o = this.o, b = Math.sin(t * .7 + q.p); const inn = clamp((x - px) / 6), X = x + q.x * (1 + inn * .5) + b * 1.6; o.position.set(X, q.y + Math.sin(t * .5 + q.p * 2) * .8, q.z); o.scale.setScalar(q.s * (1 + b * .06) * (q.z > -2 ? 1 - inn * clamp(1.6 - Math.abs(X - px) / 9) : 1)); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); }); this.m.instanceMatrix.needsUpdate = true; this.x = x;
   }
 }
