@@ -382,9 +382,10 @@ wagon('workshop', BLUE, BRASS, rgb('#3e4a52'), [(-3.6, -2.4, 2.4, 3.3)], worksho
 
 
 def cannon(b, g, gl, fr):
-    b.cone(1.15, 1.0, .5, (0, 0, F + .25), col=IRON, n=20)
-    b.tube((0, 0, F + .4), (0, 0, 4.2), .3, col=STEEL, n=14)
-    b.cone(1.1, 1.1, .16, (0, 0, 4.16), col=IRON, n=22)
+    b.cone(.6, .5, .5, (0, .85, F + .25), col=IRON, n=18)
+    b.tube((0, .85, F + .4), (0, .85, 4.2), .24, col=STEEL, n=14)
+    b.cone(.72, .72, .2, (0, .9, 4.14), col=IRON, n=20)
+    b.box((5.4, 1.5, .05), (0, -.85, 4.09), col=tint(WOOD, .1))
     for x in (-3.4, -2.6, 2.6, 3.4):
         for k in range(3):
             for q in range(3 - k):
@@ -393,8 +394,8 @@ def cannon(b, g, gl, fr):
         b.box((1.5, .8, .06), (x, 1.1, F + .02), col=WOOD2)
     crate(b, -3.6, -.0 + 1.0, F + 1.0, .5, RED)
     b.box((1.0, .5, .5), (1.4, 1.1, F + .25), col=RED)
-    b.tube((.8, .3, F + .5), (.8, .3, F + 1.2), .04, col=STEEL)
-    b.cone(.25, .25, .05, (.8, .3, F + 1.22), col=BRASS, n=14)
+    b.tube((.8, .75, F + .5), (.8, .75, F + 1.2), .04, col=STEEL)
+    b.cone(.25, .25, .05, (.8, .75, F + 1.22), col=BRASS, n=14)
 
 
 wagon('cannon', rgb('#555f3e'), IRON, rgb('#3b4034'), [(-3.8, -2.4, 2.6, 3.1), (2.4, 3.8, 2.6, 3.1)], cannon)

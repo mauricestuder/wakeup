@@ -10,7 +10,7 @@ import * as THREE from 'three';
 
 // clean: flat colours. big: the same with bigger pixels. dots: colours are mixed with patterns of dots
 export const STYLES = ['clean', 'big', 'dots'];
-export const look = { style: 'clean', px: .06 };      // px: how big a game pixel is at the train, in metres
+export const look = { style: 'clean', px: .06, w: 427 };      // px: how big a game pixel is at the train, in metres
 const SNAP = `
   #if defined(TRAIN) || defined(TRACK)
   { vec3 p = mvPosition.xyz + uD;
@@ -33,7 +33,7 @@ const SNAP = `
   so = projectionMatrix * modelViewMatrix * so; if (so.w > 1.) { vec2 sp = so.xy / so.w * uPix; gl_Position.xy += (floor(sp + .5) - sp) / uPix * gl_Position.w; } }
   #endif`;
 const PAL = 'be4a2f d77643 ead4aa e4a672 b86f50 733e39 3e2731 a22633 e43b44 f77622 feae34 fee761 63c74d 3e8948 265c42 193c3e 124e89 0099db 2ce8f5 ffffff c0cbdc 8b9bb4 5a6988 3a4466 262b44 181425 68386c b55088 f6757a e8b796 c28569 a8ca58 75a743'.split(' ');
-const U = { uFull: { value: 1 }, uNight: { value: 0 }, uPix: { value: new THREE.Vector2(200, 112) }, uD: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uWd: { value: 23 }, uAy: { value: 0 }, uG: { value: 0 } };
+const U = { uFull: { value: 1 }, uNight: { value: 0 }, uPix: { value: new THREE.Vector2(200, 112) }, uD: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uWd: { value: 23 }, uAy: { value: 0 }, uG: { value: 0 }, uSs: { value: 2 } };
 // second picture: rgb = direction, a = 1 land, .5 plant, 1.5 train and things, 2 somebody. Smoke fades rgb, so nothing is outlined behind it
 const OUT = 'layout(location = 1) out highp vec4 gN;\n';
 export function pixel(m, kind = '', mode = '') {
@@ -48,6 +48,7 @@ export function pixel(m, kind = '', mode = '') {
       #elif defined(USE_COLOR_ALPHA)
       ${k === 'solid' ? 'c *= 1. + .55 * step(.4, vColor.a) * step(.93, dot(normalize(vNormal), normalize(vec3(.1, .75, .65))));' : ''}
       #endif
+      ${k === 'paint' ? 'c = al * (t < .36 ? .68 : t < .72 ? .86 : 1.08) * mix(vec3(1.), vec3(.66, .66, .8), uNight);' : ''}
       outgoingLight = c + al * max(vec3(0.), li - uFull * 1.1) * .25 + totalEmissiveRadiance; }\n#include <opaque_fragment>`);
     const n = basic ? 'vec3(0., 0., 1.)' : 'normalize(vNormal)', a = k === 'actor' ? '2.' : k === 'text' ? '.9' : ['train', 'burnt', 'thing'].includes(mode) ? '1.5' : k === 'plant' ? '.5' : '1.';
     s.fragmentShader = 'uniform float uFull, uNight;\n' + OUT + f.replace(/\}\s*$/, clear ? ' gN = vec4(0., 0., 0., gl_FragColor.a); }' : ` gN = vec4(${n}, ${a}); }`);
@@ -92,7 +93,8 @@ export class PixelView {
   // whole screen pixels per game pixel, so that every block is equally big
   size(W, H, dpr) {
     const el = this.R.domElement, f = Math.max(1, Math.round(H * dpr / ((W / H < .8 ? 380 : 225) * (look.style === 'big' ? .68 : 1)))), w = Math.ceil(W * dpr / f), h = Math.ceil(H * dpr / f); this.R.setPixelRatio(1); this.R.setSize(w, h, false); el.style.width = w * f / dpr + 'px'; el.style.height = h * f / dpr + 'px';
-    this.w = w; this.h = h; U.uPix.value.set(w / 2, h / 2); this.u.uDot.value = look.style === 'dots' ? 1 : 0; this.rt?.dispose(); this.r2?.dispose(); this.r2 = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.u2.t.value = this.r2.texture; const k = this.ss; this.rt = new THREE.WebGLMultipleRenderTargets(w * k, h * k, 2, { type: this.plain ? THREE.UnsignedByteType : THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w * k, h * k, THREE.UnsignedIntType) });
+    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();      // of the pixels, not of the window: else a step of one pixel is not quite one pixel
+    this.w = w; this.h = h; U.uPix.value.set(w / 2, h / 2); U.uSs.value = this.ss; look.w = w; this.u.uDot.value = look.style === 'dots' ? 1 : 0; this.rt?.dispose(); this.r2?.dispose(); this.r2 = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.u2.t.value = this.r2.texture; const k = this.ss; this.rt = new THREE.WebGLMultipleRenderTargets(w * k, h * k, 2, { type: this.plain ? THREE.UnsignedByteType : THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w * k, h * k, THREE.UnsignedIntType) });
     this.u.tC.value = this.rt.texture[0]; this.u.tN.value = this.rt.texture[1]; this.u.tD.value = this.rt.depthTexture; this.u.uR.value.set(w, h); this.u.uS.value = k; if (this.plain === undefined) { this.R.setRenderTarget(this.rt); const g = this.R.getContext(); this.plain = g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE; this.R.setRenderTarget(null); if (this.plain) return this.size(W, H, dpr); } return h * k;      // old devices cannot draw into fine colours: then simple ones
   }
   // the camera moves in whole pixels, so that the train does not shimmer

@@ -37,7 +37,7 @@ function board(text, w, h, x, y, z, at, yaw = 0) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#181425'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = Math.round(c.height * 1.05); do g.font = `${k}px "Jersey 15", sans-serif`; while (g.measureText(text).width > 490 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text', 'prop')); m.geometry.rotateY(yaw).translate(x - at[0], y + .3, z - at[1]); m.position.set(at[0], -.3, at[1]); m.userData.text = true; return m;
 }
-const OWN = { track: 'track', ballast: 'track', bridge: '', tunnel: '', portal: '' };
+const OWN = { track: 'track', ballast: 'track', bridge: '', bridge2: '', tunnel: '', portal: '' };
 // shadows would crawl over the houses while they move past, so only the ground and the track show them
 class Field {   // instances of one model: first those that throw shadows into the picture, then the rest that is seen
   constructor(parent, name, shadow) {
@@ -78,7 +78,7 @@ export class World {
     const S = this.S = SKY[leg.time % SKY.length], u = this.sky.material.uniforms, low = C(S.low); if (this.id === 'canyon' && !S.night) low.lerp(C('#ffc890'), .35); if (this.L.low && !S.night) low.lerp(C(this.L.low), .45); const aur = this.id === 'north' && S.night; u.uAur.value = aur ? 1 : 0; if (aur) low.set('#2f3f6e'); u.uA.value.set(S.top); u.uB.value.copy(low); u.uS.value.set(S.sun); u.uN.value = S.night ? 1 : 0; this.dir = new THREE.Vector3(.55, S.h, .62).normalize(); u.uD.value.set(.5, S.h * .55, -1).normalize();
     this.scene.fog = new THREE.Fog(low.clone().lerp(C(S.top), .12), 60, 300); this.sun.color.set(S.sun); this.sun.intensity = S.k; this.hemi.color.set(S.a); this.hemi.groundColor.set(S.b); this.hemi.intensity = S.amb;
     const field = (k, n, shadow) => { this.fields[k] ||= new Field(this.g, n, shadow); }; for (const [name] of this.L.kinds) field(name, this.id + '_' + name, !['grass', 'flowers', 'wheat'].includes(name));
-    for (const n of ['track', 'ballast', 'tunnel', 'bridge', 'lamp', 'portal']) field(n, n, n !== 'ballast' && n !== 'track'); field('pole', this.id + '_pole', true);
+    for (const n of ['track', 'ballast', 'tunnel', 'bridge', ...(this.rails ? ['bridge2'] : []), 'lamp', 'portal']) field(n, n, n !== 'ballast' && n !== 'track'); field('pole', this.id + '_pole', true);
     this.wm ||= pixel(new THREE.MeshLambertMaterial(), 'water'); this.wg ||= new THREE.PlaneGeometry(1, 260); this.wm.color.set(this.L.water); for (const w of this.waters || []) w.removeFromParent();
     this.waters = this.pits.map(([p, q]) => { const w = new THREE.Mesh(this.wg, this.wm); w.rotation.x = -Math.PI / 2; w.scale.x = q - p + 10; w.position.set((p + q) / 2, -13.4, -40); this.g.add(w); return w; });
     this.ridges(); this.station(leg.len);
@@ -87,7 +87,7 @@ export class World {
   h(s, z) {
     const n = (x, y, q) => noise3(x, y, q + this.r0 * .13), L = this.L; let y = -.32;
     if (z < -7) { const d = -z - 7, k = smooth(0, 26, d); y += k * (n(s * L.wave, z * L.wave, 1) * L.amp * (1 + d * .012) + d * .055) + smooth(0, 5, d) * n(s * .11, z * .11, 5) * .5; } else if (z > 6.4) y -= (Math.min(z, 20) - 6.4) * .13 - n(s * .13, z * .13, 5) * .3 * smooth(6.4, 9, z);
-    for (const [a, b] of this.pits) { const k = smooth(a - 3, a + 9, s) * smooth(b + 3, b - 9, s); if (k > 0) y = lerp(y, -15 + n(s * .1, z * .1, 2) * 1.2, k) ; }
+    for (const [a, b] of this.pits) { const k = smooth(a + 2, a + 11, s) * smooth(b - 2, b - 11, s); if (k > 0) y = lerp(y, -15 + n(s * .1, z * .1, 2) * 1.2, k) ; }
     for (const [a, b] of this.holes) { if (s < a - 14 || s > b + 14 || z > -2.4) continue; const k = smooth(a - 14, a + 1, s) * smooth(b + 14, b - 1, s); y += k * (z < -3.4 ? 1 : 0) * (9 + n(s * .08, z * .08, 4) * 3.5 + Math.min(5, -z * .16)) * smooth(-70, -14, z); }
     if (this.flat && s > this.flat[0] - 12 && s < this.flat[1] + 12 && z < -6) { const k = smooth(this.flat[0] - 12, this.flat[0], s) * smooth(this.flat[1] + 12, this.flat[1], s) * smooth(-40, -20, z); y = lerp(y, -.32, k); }
     return y;
@@ -108,7 +108,7 @@ export class World {
     for (let q = 0; q < 2; q++) { const s = (i + q / 2) * CH; if (!near(s, -7.6, 3)) put.push(['pole', s, this.h(s, -7.6), -7.6, 0, 1]); }
     // the track, bridges, tunnels, lamps
     const s0 = i * CH, s1 = s0 + CH, here = (s) => s >= s0 && s < s1; for (let s = Math.ceil(s0 / 10) * 10; s < s1; s += 10) { put.push(['track', s, 0, 0, 0, 1], ['track', s, -.06, 4.6, 0, 1]); if (!this.pits.some(([p, q]) => s + 5 > p && s - 5 < q)) put.push(['ballast', s, 0, 0, 0, 1]); if (this.rails) put.push(['track', s, -.03, -5.4, 0, 1]); }
-    for (const [p, q] of this.pits) for (let s = p; s < q; s += 10) if (here(s + 5)) put.push(['bridge', s + 5, 0, 0, 0, 1]);
+    for (const [p, q] of this.pits) { for (let s = p; s < q; s += 10) if (here(s + 5)) { put.push(['bridge', s + 5, 0, 0, 0, 1]); if (this.rails) put.push(['bridge2', s + 5, 0, -5.4, 0, 1]); } for (const s of [p - 5, q + 5]) if (here(s)) put.push(['ballast', s, -.01, 0, 0, 1]); }
     for (const [p, q] of this.holes) { for (let s = p; s < q; s += 10) if (here(s + 5)) put.push(['tunnel', s + 5, 0, 0, 0, 1]); if (here(p)) put.push(['portal', p, 0, 0, 0, 1]); if (here(q)) put.push(['portal', q, 0, 0, Math.PI, 1]); }
     if (this.flat) for (let s = this.flat[0] + 6; s < this.flat[1]; s += 19) if (here(s)) put.push(['lamp', s, -.3, -4.6, 0, 1]);
     return this.pack(m, put);
