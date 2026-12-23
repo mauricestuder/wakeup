@@ -299,6 +299,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   moves (`TRAIN` in `js/look.js`). Trees, houses and things are drawn as if the camera stood right in front of them (`SPRITE`), so they keep their form while they pass.
   Dark lines: always all around the train, people, attackers and things to pick up, never around the land.
 - **Coal** is scarce, and most of it hangs over the track: jump for the sacks. All amounts are in `COAL` in `js/data.js`, `test/sim.mjs` checks that it still lasts. Going to another tab or window pauses the game.
+- **Surprises** (`js/surprises.js`, birds in `js/flyers.js`): ten small events, such as a trader, a ghost train, a hidden bomb or a burning bridge. Two come on a leg, one before a boss, and none comes again before you have seen all ten (`ODDS` in `js/data.js`, `odd` in `js/route.js`).
+- **Missions** (`js/missions.js`): every track has a job with a reward, shown on its card. Failing costs nothing.
 - **The Dusk** races up to the train about twice on every leg (`js/storm.js`, numbers in `STORM` and `DRIVE`). When it is close, it gets dark and lightning hits the last wagons.
 - **Settings** (title and pause menu, `js/settings.js`): loudness of everything, music, sounds, train and wind; pixels; graphics.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
@@ -326,6 +328,6 @@ The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an
 
 Only what is in the picture is drawn (`js/view.js`): the land is built in chunks of 48 m, and every thing in them is checked against the camera with a 6 m edge, together with its shadow. `node train/test/view.cjs 1280 720` draws random moments with and without this and compares every pixel.
 
-Tests: `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
+Tests: `node train/test/odds.cjs` plays every surprise and mission well and badly, `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
 key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
 `node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.

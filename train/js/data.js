@@ -55,6 +55,7 @@ export const FOES = {
   torcher: { hp: 24, speed: 3.3, hit: 9, wreck: 4, every: 1.5, size: 1, fire: 3.2 },
   trapper: { hp: 60, speed: 2.4, hit: 19, wreck: 13, every: 1.6, size: 1.05 },
   wolf: { hp: 26, speed: 5.2, hit: 12, wreck: 3, every: 1.4, size: .92, beast: 1 },
+  crow: { hp: 9, speed: 3, hit: 5, wreck: 0, every: 2.3, size: .95, fly: 1, steal: 1 },
   bruiser: { hp: 85, speed: 1.7, hit: 26, wreck: 17, every: 2, size: 1.16 },
 };
 export const BOSS = {
@@ -82,7 +83,9 @@ export const TRACKS = {
   raider: { name: 'Raider land', text: 'Big raids. Big loot, with gold.', loot: 1.6, coal: 1, foes: 1.7, len: 1, gold: 1 },
   short: { name: 'Shortcut', text: 'Short, with more roadblocks.', loot: .85, coal: .8, foes: .9, len: .7, blocks: 1 },
 };
-export const SAFE_BRIDGE = 9;
+// surprises on the way (js/surprises.js). Two on a leg, one before a boss, and none comes again before you have seen all of them
+export const ODDS = ['trader', 'ghost', 'bridge', 'runaway', 'crows', 'stranger', 'stars', 'family', 'bomb', 'balloon'];
+export const SAFE_BRIDGE = 9, FAST_BRIDGE = 12.5;
 export const HEALTH = 100;
 // warmth 0..100, per second. Colder: outside, on a roof, at night. coat: how much of it gets through
 export const COLD = { roof: 6.5, ground: 5, open: 3.4, inside: 1.2, night: 1.25, coat: [1, .72, .5], firebox: 20, sleeper: 11, basket: 18, hurt: 7, slow: 30 };

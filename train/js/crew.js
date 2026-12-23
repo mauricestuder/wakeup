@@ -56,7 +56,7 @@ export class Crew {
   }
   // only keeps the fire from going out: how fast the train is, is your job. Never where you have to be slow
   otto(c, dt) {
-    const G = this.G, slow = G.block || G.leg.world === 1 && G.leg.events.some((e) => e.t === 'bridge' && e.s - S.D < 260 && e.s + e.len > S.D + G.train.tail), low = !slow && S.fire < (c.busy ? 22 : 9); c.busy = low; if (!low || S.coal < 1 || G.vent || G.halt) { c.job = 0; return null; }
+    const G = this.G, slow = G.block || G.leg.world === 1 && G.leg.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 260 && e.s + e.len > S.D + G.train.tail), low = !slow && S.fire < (c.busy ? 22 : 9); c.busy = low; if (!low || S.coal < 1 || G.vent || G.halt) { c.job = 0; return null; }
     if (c.there) { c.job += dt / (S.fed > 0 ? 1.5 : 2.1); if (c.job > 1) { c.job = 0; const d = { coal: S.coal, fire: S.fire }; if (shovel(d, S.gear.shovel)) { S.coal = d.coal; S.fire = d.fire; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 5, { vx: -3 }); } } } return { x: -4.2, how: 'shovel', face: 1, p: c.job };
   }
   // brings you something to eat when you are hurt

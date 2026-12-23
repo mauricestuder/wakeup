@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { pixel } from './look.js';
 import { rig, dropRig, made } from './assets.js';
 import { pose, gallop, beast } from './pose.js';
+import { flap, stepBird } from './flyers.js';
 import { FOES, UNITS, GEAR } from './data.js';
 import { S, lvl, stat, give } from './state.js';
 import { FLOOR, ROOF, centre, gapX, ladderX, GUN } from './train.js';
@@ -10,7 +11,7 @@ import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
-const act = (f, how, dt, o) => (f.beast ? beast : pose)(f.r, how, dt, o), free = (f) => f.st !== 'dead' && (!f.car || f.car.pack);     // free: somebody you can hit with the wrench
+const act = (f, how, dt, o) => (f.fly ? flap : f.beast ? beast : pose)(f.r, how, dt, o), free = (f) => f.st !== 'dead' && f.st !== 'air' && (!f.car || f.car.pack);     // free: somebody you can hit with the wrench
 export class Life {
   constructor(G) { this.G = G; this.foes = []; this.cars = []; this.bombs = []; this.bolts = []; this.boss = null; this.ringG = new THREE.RingGeometry(1.9, 2.15, 32); }
   clear() { for (const f of this.foes) dropRig(f.r); for (const c of this.cars) { c.o.removeFromParent(); if (c.h) dropRig(c.h); } for (const b of [...this.bombs, ...this.bolts]) { b.o.removeFromParent(); b.ring?.removeFromParent(); } this.boss?.free(); this.foes = []; this.cars = []; this.bombs = []; this.bolts = []; this.boss = null; }
@@ -43,10 +44,10 @@ export class Life {
     const T = this.G.train; f.car = null; f.st = 'jump'; f.t = 0; f.from = [f.x, f.y, f.z]; const g = T.gate(f.x + rnd(-2, 2)); let to = [g.x, FLOOR, .3]; if (Math.random() < .42) { const x = clamp(f.x + rnd(-2, 2), T.tail + 2, -8), r = T.roof(x); if (r !== null) to = [x, r, .1]; } f.to = to; sfx.jump();
   }
   // which unit is worth attacking
-  target(f) { const L = S.train.map((u, i) => i).filter((i) => S.train[i].hp > 0 && !(f.y > 3 && S.train[i].k === 'tender')); f.goal = L.length ? L.sort((a, b) => Math.abs(centre(a) - f.x) + rnd(0, 9) - Math.abs(centre(b) - f.x) - rnd(0, 9))[0] : 1; f.spot = f.goal === 0 ? -4.4 : centre(f.goal) + rnd(-2, 2); }
+  target(f) { const m = this.G.job?.at ?? -1; if (m > 0 && Math.random() < .4 && S.train[m].hp > 0) { f.goal = m; f.spot = centre(m) + rnd(-2, 2); return; } const L = S.train.map((u, i) => i).filter((i) => S.train[i].hp > 0 && !(f.y > 3 && S.train[i].k === 'tender')); f.goal = L.length ? L.sort((a, b) => Math.abs(centre(a) - f.x) + rnd(0, 9) - Math.abs(centre(b) - f.x) - rnd(0, 9))[0] : 1; f.spot = f.goal === 0 ? -4.4 : centre(f.goal) + rnd(-2, 2); }
   stepFoe(f, dt) {
     const G = this.G, T = G.train, P = G.player; f.t += dt; f.cd -= dt; let how = 'idle', speed = 0;
-    if (f.car) return;
+    if (f.car) return; if (f.fly) return stepBird(this, f, dt);
     if (f.st === 'jump') { const k = clamp(f.t / .7), [a, b, c] = f.from, [x, y, z] = f.to; f.x = lerp(a, x, k); f.y = lerp(b, y, k) + Math.sin(k * 3.1416) * 1.7; f.z = lerp(c, z, k); how = 'air'; if (k >= 1) { f.st = 'walk'; this.target(f); if (!f.beast) sfx.land(); } }
     else if (f.st === 'dead') { f.vy -= 20 * dt; f.x += (f.vx - (f.y < .3 ? G.v : 0)) * dt; f.y += f.vy * dt; f.z += 3.4 * dt * (f.t < 1 ? 1 : 0); if (f.y < -.2) { f.y = -.2; f.vy = 0; } how = 'down'; if (f.t > 3) f.gone = true; }
     else {
@@ -66,7 +67,7 @@ export class Life {
   }
   damage(f, n, dir) {
     if (f.st === 'dead') return; f.hp -= n; f.r.flash = 1; f.vx = dir * (f.kind === 'bruiser' ? 1.4 : S.gear.wrench > 2 ? 9 : 5); if (f.kind !== 'bruiser' || S.gear.wrench > 2) f.wind = 0; f.cd = Math.max(f.cd, .35); this.G.fx.sparks(f.x, f.y + 1.2, f.z + .4, 5);
-    if (f.hp <= 0) { if (f.car) { f.car.foes = f.car.foes.filter((q) => q !== f); f.car = null; } f.st = 'dead'; f.t = 0; f.vy = 5; f.vx = dir * 3; S.stats.foes++; if (f.beast) { sfx.yelp(); return; } sfx.foeDown(); const o = {}; if (Math.random() < .55) o.iron = f.kind === 'bruiser' ? 3 : 1; else o.wood = f.kind === 'bruiser' ? 3 : 1; if (f.kind === 'bruiser') o.gears = 1; this.G.got(give(o), f.x, f.y + 1.6); }
+    if (f.hp <= 0) { if (f.car) { f.car.foes = f.car.foes.filter((q) => q !== f); f.car = null; } f.st = 'dead'; f.t = 0; f.vy = 5; f.vx = dir * 3; S.stats.foes++; if (f.loot) { this.G.got(give(f.loot), f.x, f.y + 1.8); f.loot = null; } if (f.fly) { sfx.caw(); return; } if (f.beast) { sfx.yelp(); return; } sfx.foeDown(); const o = {}; if (Math.random() < .55) o.iron = f.kind === 'bruiser' ? 3 : 1; else o.wood = f.kind === 'bruiser' ? 3 : 1; if (f.kind === 'bruiser') o.gears = 1; this.G.got(give(o), f.x, f.y + 1.6); }
   }
   // ---- you hit
   attack() {
@@ -84,12 +85,14 @@ export class Life {
   }
   // nearest thing the crossbow or the cannon can hit
   targets(far) { const L = []; if (this.boss?.alive) L.push(this.boss.mark()); for (const c of this.cars) if (!c.leave && c.x > this.G.train.tail - 22) L.push({ x: c.x, y: c.pack ? .5 : c.h ? 1.5 : 1.3, z: c.z, car: c }); if (far && this.G.block && this.G.block.x < 95 && this.G.block.x > 9) L.push({ x: this.G.block.x, y: 1, z: 0, block: this.G.block }); return L; }
-  aim(R) { const P = this.G.player, in_ = P.inside && this.G.train.roof(P.x) !== null, L = in_ ? [] : this.targets(false); for (const f of this.foes) if (!f.car && f.st !== 'dead' && f.st !== 'jump' && Math.abs(f.y - P.y) < 1.3) L.push({ x: f.x, y: f.y + 1.1, z: f.z, foe: f }); return L.filter((t) => Math.abs(t.x - P.x) < R).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; }
+  aim(R) { const P = this.G.player, in_ = P.inside && this.G.train.roof(P.x) !== null, L = in_ ? [] : this.targets(false); for (const f of this.foes) if (!f.car && f.st !== 'dead' && f.st !== 'jump' && f.st !== 'air' && Math.abs(f.y - P.y) < 1.3) L.push({ x: f.x, y: f.y + 1.1, z: f.z, foe: f }); return L.filter((t) => Math.abs(t.x - P.x) < R).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; }
   shoot(x, y, z, t, big, n, free = {}) { const o = made(big ? 'ball' : 'bolt'); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, t, k: 0, a: [x, y, z], big, n, ...(t ? { d: Math.max(.1, Math.hypot(t.x - x, t.y - y, t.z - z)) } : free) }); }
   strike(t, n, big) {
     const G = this.G; if (t.foe) this.damage(t.foe, n, Math.sign(t.foe.x - G.player.x) || 1); else if (t.car) { const c = t.car; if (c.foes.length) this.damage(c.foes[c.foes.length - 1], n, -1); c.hp -= n; if (big && c.hp <= 0 && !c.leave) { for (const f of [...c.foes]) this.damage(f, 99, -1); c.leave = c.t; G.fx.boom(c.x, 1, c.z); sfx.boom(); } if (!c.foes.length) c.leave ||= c.t; }
     else if (t.boss) this.boss?.hurt(n * (big ? this.boss.K.cannon : .5)); else if (t.block && G.block) { G.breakBlock(true); } if (big) { G.fx.boom(t.x, t.y, t.z); sfx.boom(); }
   }
+  // their leader is beaten: the fuses go out and the rest falls off the train, so nobody dies after the fight is won
+  giveUp() { for (const b of this.bombs) { b.gone = true; for (let i = 0; i < 4; i++) this.G.fx.smoke(b.x, b.y + .3, .4, .5, { s: .4, l: .6 }); } for (const f of this.foes) if (f.st !== 'dead' && !f.car) this.damage(f, 9999, Math.sign(f.x - this.G.player.x) || 1); }
   // ---- bombs: they land on the train and lie there until the fuse is burnt. Hit them back!
   bomb(x, y, z, to, owner, kind = 'bomb', fuse = 3.2) { const o = made(kind === 'snow' ? 'snowball' : kind), T = this.G.train, r = T.roof(to), ring = new THREE.Mesh(this.ringG, pixel(new THREE.MeshBasicMaterial({ color: kind === 'snow' ? '#5ac8ff' : '#ff5a2a', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }), 'ring')); ring.rotation.x = -Math.PI / 2; ring.position.set(to, (r ?? FLOOR) + .08, .1); this.G.scene.add(o, ring); const b = { o, ring, x, y, z, a: [x, y, z], to: [to, (r ?? FLOOR) + .3, .15], owner, kind, st: 'fly', t: 0, fuse, air: kind === 'snow' ? 1.5 : 1.05 }; this.bombs.push(b); return b; }
   back(b) { if (b.kind === 'snow') { b.gone = true; this.G.fx.snow(b.x, b.y, b.z, 14); sfx.puff(); return; } b.st = 'back'; b.t = 0; b.a = [b.x, b.y, b.z]; b.ring.visible = false; sfx.clang(); this.G.fx.sparks(b.x, b.y, .6, 10); }

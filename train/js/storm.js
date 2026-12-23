@@ -18,7 +18,7 @@ export class Storm {
   step(dt) {
     const G = this.G, L = G.leg, T = G.train, P = G.player; if (G.tut || G.halt) { this.left = 0; this.hit = null; return; }
     // it comes when you can use the full fire: not at a station, a bridge that you have to cross slowly, a roadblock or in a boss fight
-    const slow = G.crawl || G.leaving || G.block || G.life.boss || (L.world === 1 && L.events.some((e) => e.t === 'bridge' && e.s - S.D < 260 && e.s + e.len > S.D + T.tail));
+    const slow = G.crawl || G.leaving || G.block || G.life.boss || G.odd.dark > .4 || (L.world === 1 && L.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 260 && e.s + e.len > S.D + T.tail));
     if (!this.on && !slow) (L.surge || []).forEach((s, i) => { if (S.D > s && !S.done['q' + i] && !this.on) { S.done['q' + i] = 1; if (G.sEnd - S.D < 200) return; this.left = K.time; sfx.thunder(); sfx.horn(); G.say(TIPS.surge, 6); } });
     if (this.on) { this.left -= dt; if (S.gap <= K.stop || this.left <= 0 || G.crawl) { this.left = 0; G.say(S.gap < 100 ? TIPS.surgeEnd : 'The Dusk falls back.', 4); } }
     // lightning: first sparks on the roof, then the strike
