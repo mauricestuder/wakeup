@@ -1,5 +1,5 @@
 // The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
-import { COAL, WORLDS, TRACKS, NAMES } from './data.js';
+import { COAL, WORLDS, TRACKS, NAMES, ODDS } from './data.js';
 import { rng, clamp } from './noise.js';
 
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -15,6 +15,9 @@ export function choices(seed, world, leg) {
   return [a, b];
 }
 
+// the n-th surprise of a game
+export function odd(seed, n) { const c = Math.floor(n / ODDS.length), r = rng(hash(seed, 'odd', c)), L = ODDS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L[n % ODDS.length]; }
+
 export function makeLeg(seed, world, leg, track, hard = 0) {
   const w = WORLDS[world], T = TRACKS[track], r = rng(hash(seed, 'l', world, leg, track, hard)), first = world === 0 && leg === 0, boss = leg === w.legs - 1;
   const lvl = world * 5 + leg + hard * 3, len = Math.round((first ? 1250 : 2150 + r() * 350 + Math.min(4, leg) * 40) * T.len);
@@ -23,14 +26,14 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   else {
     // places for events every 330 m or so, mixed
     const row = Math.round(COAL.row * clamp(T.coal, .75, 1.1)), slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
-    const raids = Math.max(1, Math.round((1.9 + lvl * .17) * T.foes)), kinds = [];
-    for (let i = 0; i < Math.min(raids, slots.length - 1); i++) kinds.push('raid');
+    const odds = boss || slots.length < 5 ? 1 : 2, raids = Math.max(1, Math.round((1.9 + lvl * .17) * T.foes)), kinds = Array(odds).fill('odd');
+    for (let i = 0; i < Math.min(raids, slots.length - 1 - odds); i++) kinds.push('raid');
     const others = ['tunnel', ...(lvl > 0 ? ['block'] : []), ...(T.blocks ? ['block', 'block'] : []), ...(world === 1 ? ['bridge', 'bridge'] : ['bridge']), 'hooks', 'tunnel', 'hooks'];
     while (kinds.length < slots.length) kinds.push(others[(kinds.length * 7 + leg + ((r() * 3) | 0)) % others.length]);
     if (world === 1 && !kinds.includes('bridge')) kinds[kinds.length - 1] = 'bridge';
     for (let i = kinds.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-    slots.forEach((s, i) => {
-      const k = kinds[i];
+    let on = (world * 6 + leg + hard) * 2; slots.forEach((s, i) => {
+      const k = kinds[i]; if (k === 'odd') { const o = odd(seed, on++); if (o === 'bridge') add('bridge', s, { len: 90, burn: 1 }); else add('odd', s, { k: o }); return; }
       if (k === 'raid') { const n = Math.min(6, 1 + Math.floor((1.1 + lvl * .24) * T.foes + r() * .9)), foes = []; for (let q = 0; q < n; q++) { const x = r(); foes.push(lvl > 2 && x < .16 ? 'bruiser' : lvl > 0 && x < .42 ? 'torcher' : 'raider'); } add('raid', s, { foes, by: world === 1 && r() < .6 ? 'horse' : 'car' }); if (w.id === 'north') { const e = ev[ev.length - 1]; if (r() < .45) { e.by = 'wolves'; e.foes = Array(Math.min(5, n + 1)).fill('wolf'); } else { e.by = 'sled'; e.foes = foes.map((k) => (k === 'bruiser' ? 'trapper' : k)); } } }
       else if (k === 'tunnel') add('tunnel', s, { len: 60 + ((r() * 5) | 0) * 10 });
       else if (k === 'bridge') add('bridge', s, { len: world === 1 ? 90 + ((r() * 5) | 0) * 10 : 60 });

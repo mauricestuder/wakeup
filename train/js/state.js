@@ -3,7 +3,7 @@ import { UNITS, GEAR, BASECAP, DRIVE, COLD, HEALTH, WORLDS, WORN } from './data.
 const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
-  hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
+  hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', task: null, side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
   gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 10, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
   stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
 });
@@ -45,7 +45,7 @@ export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i <
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
 export function loseCargo() { for (const k in S.fresh) S.mats[k] = Math.max(0, S.mats[k] - S.fresh[k]); S.fresh = {}; }
-export function restartLeg() { S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, Math.min(stat.coal(), 26 + 5 * S.again)); S.hp = stat.health(); S.warm = 100; for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
+export function restartLeg() { if (S.task) { S.task.c = 0; S.task.bad = 0; } S.D = 0; S.push = 0; S.v = 10; S.fire = 60; S.gap = DRIVE.gapStart; S.done = {}; S.got = {}; S.bossDead = false; S.haven = false; S.coal = Math.max(S.coalAt, Math.min(stat.coal(), 26 + 5 * S.again)); S.hp = stat.health(); S.warm = 100; for (const u of S.train) { u.fire = 0; u.hp = Math.max(u.hp, maxHp(u) * .6); } }
 // returns 'station' (back to the last station), 'wagon' (the last wagon is gone) or 'haven' (nothing left, back to the start of this world)
 export function lose() {
   S.stats.falls++; if (!S.hard) S.again++;                       // on Calm the Dusk gets a little slower every time you fail a leg

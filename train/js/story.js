@@ -13,6 +13,7 @@ export const HAVEN = {
 export const TIPS = {
   guest: 'Somebody needs help! Get off and take them aboard.', saved: 'A fruit gave you your strength back!',
   cold: 'The blue bar is your warmth. Warm up at the firebox or in the sleeper.', cold2: 'You are freezing! Go to a fire or the sleeper!', wolves: 'Wolves! They jump aboard and come after you. Hit them with {hit}.', sled: 'Raiders on snow sleds!', drift: 'Snowdrift! Slow down with {brake}. A cannon shoots it by itself.', snow: 'Get out of the blue rings! Hit the bombs back with {hit}!', snowed: 'Snow in the firebox! Shovel coal!',
+  burn: 'The bridge is on fire! Full speed: {n} or more, or your wagons catch fire!', burnEnd: 'The bridge falls down behind you. The Dusk needs a moment!',
   hooks: 'Sacks of coal hang over the track! Climb onto a roof (up at a ladder) and jump when they come.',
   bow: 'Shoot them with your crossbow: {bow}.', raid: 'Raiders! They wreck your wagons. Hit them with {hit}.', tunnel: 'Tunnel! Get off the roof!', bridge: 'Bridge ahead. Slow down to 9 with {brake}!', bridge0: 'Bridge ahead. Enjoy the view.',
   block: 'Roadblock! Slow down with {brake}. A cannon shoots it by itself.', station: 'Station! The train never stops. Get off (down at a platform between wagons), grab what you can, and get back on before the last wagon is gone.',

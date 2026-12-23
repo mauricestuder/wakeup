@@ -382,4 +382,132 @@ add('snowpipe', ao=.4, solid=b)
 b = MB()                                        # what it throws
 b.ico(.5, (0, 0, 0), 2, grain('#b8d4ee', '#ffffff', 3), False, lambda p: p * (1 + .3 * noise.noise(p * 5)))
 add('snowball', ao=0, ground=None, solid=b)
+# ---------- surprises and missions
+man('trader', rgb('#7a3f86'), rgb('#4e2858'), rgb('#5a4630'), rgb('#33261e'), hat='brim', hatc=rgb('#d9a13c'), scarf=rgb('#3e8948'), beard=rgb('#3a2a20'), big=1.12)
+man('doctor', rgb('#eef0ea'), rgb('#c9d2d2'), rgb('#3a4466'), rgb('#24262a'), hat='brim', hatc=rgb('#24262a'), scarf=rgb('#0099db'), hair=rgb('#8b9bb4'))
+man('stranger', rgb('#6b6a4a'), rgb('#4a4a34'), rgb('#4e3a2a'), rgb('#2a221c'), hat='hood', hatc=rgb('#5a5940'), scarf=rgb('#b8342a'), hair=rgb('#4a2c1a'))
+
+
+def floor(b, L, planks=9):
+    for i in range(planks):
+        b.box((L / planks - .02, 1.9, .1), (-L / 2 + (i + .5) * L / planks, 0, .72), col=WOOD if i % 2 else WOOD2)
+    for y in (-.7, .7):
+        b.box((L, .14, .2), (0, y, .58), col=WOOD2)
+    for x in (-L / 2 + .6, L / 2 - .6):
+        for y in (-.74, .74):
+            smallwheel(b, x, y)
+
+
+b, g = MB(), MB()                               # the trader's cart: a counter, sacks, pots and a small striped roof at the back
+floor(b, 4.4, 11)
+b.box((1.7, .5, .75), (.9, -.6, 1.14), col=rgb('#b86f50')), b.box((1.9, .7, .08), (.9, -.6, 1.55), col=rgb('#e4a672'))
+for x, c in ((-1.75, '#c39a68'), (-1.2, '#a5744a')):
+    b.box((.6, .7, .55), (x, .35, 1.05), col=rgb(c)), b.box((.64, .74, .06), (x, .35, 1.2), col=WOOD2)
+b.box((.5, .6, .45), (-1.5, .35, 1.55), col=rgb('#4f7a6a'))
+for k, c in enumerate(('#e43b44', '#0099db', '#feae34')):
+    b.lathe([(.02, 0), (.11, .02), (.13, .14), (.06, .24), (.08, .3)], Matrix.Translation((.4 + k * .4, -.62, 1.59)), rgb(c), 8)
+for x in (-.1, 1.95):
+    b.tube((x, .8, .75), (x, .8, 2.7), .05, col=WOOD2, n=6)
+for k in range(6):
+    b.box((.37, 1.1, .07), (-.0 + k * .37, .45, 2.72), (.22, 0, 0), rgb('#e43b44') if k % 2 else WHITE)
+b.tube((1.95, .3, 2.6), (1.95, .1, 2.3), .02, col=IRON, n=5), g.ball(.13, (1.95, .1, 2.2), col=rgb('#ffdf9a'), n=8)
+add('tradecar', ao=.7, ground=0, solid=b, glow=g)
+
+b, g = MB(), MB()                               # a small steam car with a dead fire
+floor(b, 4.0, 10)
+b.lathe([(.02, 0), (.42, .02), (.46, .1), (.46, 1.0), (.3, 1.2), (.14, 1.25), (.14, 1.8), (.2, 1.86)], Matrix.Translation((1.2, .1, .77)), rgb('#3e6a5a', .4), 14)
+for z in (.95, 1.35, 1.65):
+    b.lathe([(.45, z), (.49, z + .01), (.49, z + .07), (.45, z + .08)], Matrix.Translation((1.2, .1, 0)), BRASS, 14)
+b.box((.34, .06, .26), (1.2, -.36, 1.05), col=BLACK)
+b.box((.5, 1.3, .1), (-.9, 0, 1.15), col=WOOD), b.box((.08, 1.3, .5), (-1.15, 0, 1.45), col=WOOD)
+b.box((.5, .5, .4), (-1.65, .4, 1.0), col=rgb('#8a5a3a')), b.box((.4, .45, .3), (-1.65, .4, 1.35), col=rgb('#35688f'))
+add('steamcar', ao=.7, ground=0, solid=b, glow=g)
+
+b = MB()                                        # a runaway wagon. What lies on it is taken off piece by piece
+floor(b, 6.4, 16)
+for x in (-3.1, 3.1):
+    b.box((.1, 1.9, .5), (x, 0, 1.0), col=WOOD2)
+for x in (-1.6, 0, 1.6):
+    b.box((.1, .08, .5), (x, .92, 1.0), col=WOOD2)
+b.box((6.2, .06, .14), (0, .93, 1.15), col=WOOD)
+add('flatcar', ao=.7, ground=0, solid=b)
+b = MB()
+b.box((1.1, 1.1, .9), (0, 0, .45), col=rgb('#c39a68'))
+for z in (.08, .82):
+    b.box((1.16, 1.16, .12), (0, 0, z), col=WOOD2)
+for x in (-.5, .5):
+    b.box((.12, 1.17, .9), (x, 0, .45), col=WOOD2)
+b.box((.5, .03, .4), (0, -.56, .46), col=rgb('#feae34'))
+add('load', ao=.3, ground=0, solid=b)
+
+b, g = MB(), MB()                               # a crate of dynamite
+b.box((1.1, .8, .55), (0, 0, .28), col=rgb('#a22633'))
+for z in (.05, .52):
+    b.box((1.16, .86, .08), (0, 0, z), col=WOOD2)
+b.box((.55, .03, .3), (0, -.42, .29), col=rgb('#fee761')), b.box((.08, .04, .16), (0, -.43, .32), col=BLACK), b.box((.08, .04, .05), (0, -.43, .19), col=BLACK)
+for i in range(5):
+    b.tube((-.4 + i * .2, 0, .5), (-.4 + i * .2, 0, .82), .08, col=rgb('#e43b44'), n=8), b.tube((-.4 + i * .2, 0, .82), (-.36 + i * .2, 0, .94), .015, col=WHITE, n=4)
+add('tnt', ao=.3, ground=0, solid=b)
+
+g = MB()
+g.ball(.22, (0, 0, 0), (1, 1, 1.15), rgb('#7ff4f0'), 10), g.cone(.13, .01, .4, (0, 0, .32), col=rgb('#7ff4f0'), n=8)
+g.ball(.1, (0, -.17, .02), col=rgb('#ffffff'), n=7)
+add('wisp', ao=0, ground=None, glow=g)
+b, g = MB(), MB()                               # a piece of a star
+b.ico(.34, (0, 0, .1), 1, grain('#5a6988', '#3a4466', 4), False, lambda p: p * (1 + .5 * noise.noise(p * 3)))
+for k in range(5):
+    a = k * 1.257
+    g.cone(.12, .01, .34, (.26 * math.cos(a), -.12, .1 + .26 * math.sin(a)), (0, math.pi / 2 - a, 0), rgb('#fee761'), 5)
+g.ball(.2, (0, -.18, .1), col=rgb('#fee761'), n=8)
+add('star', ao=0, ground=None, solid=b, glow=g)
+
+b, g = MB(), MB()                               # a balloon with a crate on a rope. z = 0 is the crate
+B1, B2 = rgb('#e43b44'), rgb('#ead4aa')
+
+
+def skin(u, v):
+    a, q = u * 2 * math.pi, v
+    r = 2.1 * math.sin(math.pi * min(1, q * .93 + .07)) ** .75
+    return V((r * math.cos(a), r * math.sin(a), 5.2 + 4.0 * q))
+
+
+b.sheet(skin, 16, 9, lambda u, v, p: B1 if int(u * 15.99 / 2) % 2 else B2)
+b.box((.9, .9, .6), (0, 0, 3.6), col=rgb('#b86f50')), b.box((1.0, 1.0, .1), (0, 0, 3.92), col=WOOD2)
+for x in (-.42, .42):
+    for y in (-.42, .42):
+        b.tube((x, y, 3.9), (x * 1.4, y * 1.4, 5.5), .025, col=WOOD2, n=4)
+g.cone(.16, .02, .5, (0, 0, 4.7), col=rgb('#feae34'), n=7)
+b.tube((0, 0, .6), (0, 0, 3.3), .03, col=WHITE, n=4)
+add('balloon', ao=.4, ground=None, solid=b, glow=g)
+
+
+def bird(name, F, F2, D, BEAK, eye, k=1.0):
+    """A bird of about 1 m wing. Wings turn around x at the body."""
+    P = {}
+    b = MB()
+    b.path([(-.5, 0, .32), (-.25, 0, .36), (.1, 0, .42), (.3, 0, .5)], lambda t: .06 + .15 * math.sin(t * 2.6 + .2), F, 9)
+    b.box((.42, .26, .04), (-.62, 0, .3), (0, .2, 0), D), b.ball(.15, (.12, 0, .34), (1.1, .9, .9), F2, 9)
+    for s in (-1, 1):
+        b.tube((.02, s * .07, .24), (.04, s * .07, .02), .02, col=BEAK, n=5), b.box((.16, .07, .03), (.08, s * .07, .015), col=BEAK)
+    P['body'] = b
+    b = MB()
+    b.ball(.13, (.36, 0, .62), col=F, n=9), b.cone(.065, .008, .28, (.57, 0, .6), (0, math.pi / 2 + .12, 0), BEAK, 6)
+    for s in (-1, 1):
+        b.ball(.03, (.43, s * .1, .66), col=eye, n=6)
+    P['head'] = b
+    for s, S in ((1, 'L'), (-1, 'R')):
+        b = MB()
+        for q in range(5):
+            b.box((.5 - q * .06, .24, .045), (.02 - q * .05, s * (.18 + q * .2), .46 + q * .015), (0, 0, s * -.12 * q), F if q < 2 else D)
+        P['wing' + S] = b
+    at = {'body': (0, 0, .4), 'head': (.3, 0, .52), 'wingL': (0, .1, .46), 'wingR': (0, -.1, .46)}
+    if k != 1:
+        for b in P.values():
+            for v in b.bm.verts:
+                v.co *= k
+        at = {n: tuple(q * k for q in p) for n, p in at.items()}
+    limbs(name, {n: {'solid': v} for n, v in P.items()}, {'head': 'body', 'wingL': 'body', 'wingR': 'body'}, at, ao=.2)
+
+
+bird('crow', rgb('#3a4466'), rgb('#262b44'), rgb('#181425'), rgb('#feae34'), rgb('#ffffff'))
 done('people')
