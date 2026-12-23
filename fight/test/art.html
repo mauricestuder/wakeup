@@ -18,7 +18,7 @@ window.crowd = async () => {
   return r.domElement.toDataURL('image/png');
 };
 window.face = async (n, sty, back) => {
-  r.setScissorTest(false); r.setSize(400, 480); r.setViewport(0, 0, 400, 480); r.clear(); const s = new THREE.Scene(); lights(s, .55, '#ffe8d0', back, 1.1); const [rig, o] = await load(n); o.rotation.y = .5; s.add(o); const p = stance(sty).slice(); put(p, { face: [0, .75, 0], hd: [-14, 6, 0] }); rig.apply(p); const h = rig.p.head, c = new THREE.PerspectiveCamera(16, 400 / 480, .1, 50); c.position.set(h.x + .1, h.y - .02, 3.6); c.lookAt(h.x + .1, h.y - .07, 0); r.render(s, c); return r.domElement.toDataURL('image/png');
+  r.setScissorTest(false); r.setSize(400, 480); r.setViewport(0, 0, 400, 480); r.clear(); const s = new THREE.Scene(); lights(s, .55, '#ffe8d0', back, 1.1); const [rig, o] = await load(n); o.rotation.y = .5; s.add(o); const p = stance(sty).slice(); put(p, { face: [0, .75, 0], hd: [-14, 6, 0] }); rig.apply(p); const h = rig.p.head, c = new THREE.PerspectiveCamera(11.5, 400 / 480, .1, 50); c.position.set(h.x + .06, h.y - .0, 3.6); c.lookAt(h.x + .06, h.y - .04, 0); r.render(s, c); return r.domElement.toDataURL('image/png');
 };
 document.title = 'ok';
 </script>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Knuckle City</title>
+<meta name="description" content="A street fighting game. One against one, all through the city.">
+<meta name="theme-color" content="#121316">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/big900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" hidden>
+  <div class="who" id="hl"><img alt=""><div><b></b><div class="hp"><u></u><i></i></div><div class="mp"><i></i></div><div class="pips"><i></i><i></i></div></div></div>
+  <div id="clock">60</div>
+  <div class="who" id="hr"><img alt=""><div><b></b><div class="hp"><u></u><i></i></div><div class="mp"><i></i></div><div class="pips"><i></i><i></i></div></div></div>
+  <button id="pause" aria-label="Pause"><i></i><i></i></button>
+  <div class="combo" id="cl"><b></b> hits<i></i></div><div class="combo" id="cr"><b></b> hits<i></i></div>
+  <div class="word" id="wl"></div><div class="word" id="wr"></div>
+  <div id="call" role="status"></div><div id="tip" hidden></div>
+</div>
+<div id="area"></div>
+<div id="touch"><div id="stick"><b></b></div>
+  <button data-k="lp" class="s p">Punch</button><button data-k="hp" class="b p">Heavy<br>punch</button><button data-k="lk" class="s k">Kick</button><button data-k="hk" class="b k">Heavy<br>kick</button><button data-k="block" class="s g">Block</button><button data-k="sp" class="s x">Special</button>
+</div>
+<div id="fade"></div>
+<main id="menu"></main>
+<div id="turn"><p>Turn your phone sideways</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

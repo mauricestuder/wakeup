@@ -3,11 +3,13 @@ import { ACT, MOVES, WHO } from './data.js';
 import { blowOf, reach, NONE } from './sim.js';
 // see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains
 export const BRAIN = [{ see: 27, wits: .28, rest: 26, combo: .15, special: .25 }, { see: 19, wits: .55, rest: 14, combo: .5, special: .6 }, { see: 13, wits: .82, rest: 7, combo: .88, special: .95 }];
+// 0 to 2, and everything in between
+const between = (v) => { const i = Math.min(1, Math.floor(v)), a = BRAIN[i], b = BRAIN[i + 1], t = v - i, o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.see = Math.round(o.see); return o; };
 // habits: how much somebody likes to come near, jump, throw, kick, wait
 const LIKE = { nico: { near: 1.2, jump: .5, th: .6, wait: .5, far: .85 }, yara: { near: .9, jump: 1, th: .4, wait: .6, far: 1.1 }, bruno: { near: 1.5, jump: .35, th: 2.4, wait: .4, far: .7 }, kenji: { near: .7, jump: .5, th: .5, wait: 1.3, far: 1.15 } };
 const any = { near: 1, jump: .6, th: .7, wait: .7, far: 1 };
 export class Brain {
-  constructor(i, level = 1, rnd = Math.random, o = {}) { this.i = i; this.b = { ...BRAIN[level], ...o }; this.rnd = rnd; this.seen = []; this.plan = null; this.wait = 0; this.mem = { low: 1, over: .6, high: 2, throw: .8, jump: .8, n: 0 }; this.last = -1; this.tapped = 0; this.rep = 0; this.repId = ''; }
+  constructor(i, level = 1, rnd = Math.random, o = {}) { this.i = i; this.b = { ...between(level), ...o }; this.rnd = rnd; this.seen = []; this.plan = null; this.wait = 0; this.mem = { low: 1, over: .6, high: 2, throw: .8, jump: .8, n: 0 }; this.last = -1; this.tapped = 0; this.rep = 0; this.repId = ''; }
   pick(w) { let s = 0; for (const k in w) s += Math.max(0, w[k]); let r = this.rnd() * s; for (const k in w) { r -= Math.max(0, w[k]); if (r <= 0) return k; } return Object.keys(w)[0]; }
   think(f) {
     const me = f.p[this.i], you = f.p[1 - this.i], B = this.b, rnd = this.rnd, L = LIKE[me.who] || any, b = blowOf(you);

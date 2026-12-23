@@ -3,7 +3,7 @@
 import { RULE as R, WHO, MOVES, ACT } from './data.js';
 export const NONE = { x: 0, y: 0, block: false, press: [] };
 export function fighter(who, i, opt = {}) {
-  return { i, who, d: WHO[who], M: MOVES[who], know: opt.know || ['fhp', 'fhk', 'dsp', 'bsp'], hp: Math.round(R.hp * WHO[who].hp / 100 * (opt.hp || 1)), max: Math.round(R.hp * WHO[who].hp / 100 * (opt.hp || 1)), pow: WHO[who].pow * (opt.pow || 1), meter: R.meterStart, wins: 0,
+  return { i, who, d: opt.size ? { ...WHO[who], size: opt.size } : WHO[who], M: MOVES[who], know: opt.know || ['fhp', 'fhk', 'dsp', 'bsp'], hp: Math.round(R.hp * WHO[who].hp / 100 * (opt.hp || 1)), max: Math.round(R.hp * WHO[who].hp / 100 * (opt.hp || 1)), pow: WHO[who].pow * (opt.pow || 1), meter: R.meterStart, wins: 0,
     x: 0, y: 0, vx: 0, vy: 0, face: 1, st: 'free', t: 0, mv: null, seg: 0, hitSeg: -1, low: false, block: false, stun: 0, safe: 0, buf: [], tap: [0, 0, 0], combo: 0, taken: 0, juggle: 0, walk: 0, at: 'head', heavy: 1, stats: { hits: 0, best: 0, blocks: 0, dmg: 0, throws: 0, supers: 0 } };
 }
 export function newFight(a, b, opt = {}) { const f = { p: [fighter(a, 0, opt.a), fighter(b, 1, opt.b)], opt, round: 0, ev: [], t: 0 }; newRound(f); return f; }
@@ -19,6 +19,8 @@ const grounded = (p) => p.y <= 0;
 export const reach = (p, b) => ACT[b.act].reach * (p.d.size / 1.8) + (b.long || 0);
 export const near = (f) => Math.abs(f.p[0].x - f.p[1].x);
 function go(f, p, id) {
+  // the same blow again and again gets weaker, until you use another one
+  p.same = id === p.lastId ? (p.same || 0) + 1 : 0; p.lastId = id;
   const m = p.M[id]; p.mv = m; p.st = m.air ? 'airhit' : 'attack'; p.t = 0; p.seg = 0; p.hitSeg = -1; p.touch = 0; p.low = !!m.low; p.block = false; p.buf.length = 0; p.vx *= m.air ? 1 : .3; p.safe = 0; p.counter = false; p.combo0 = p.combo;
   if (m.cost) p.meter -= m.cost; if (m.super) { f.stop = 46; f.flash = 46; p.stats.supers++; ev(f, 'super', { i: p.i, name: m.name }); } else if (m.name) ev(f, 'special', { i: p.i, name: m.name, cost: m.cost || 0 });
   ev(f, 'move', { i: p.i, id }); return true;
@@ -48,12 +50,13 @@ function control(f, p, o, inp) {
 function dash(f, p, x) { p.st = 'dash'; p.t = 0; p.walk = x * p.face; p.vx = x * (p.walk > 0 ? R.dashV : R.backV); p.block = false; p.low = false; if (p.walk < 0) p.safe = 6; ev(f, 'dash', { i: p.i }); }
 const hurtTop = (p) => (p.low && p.y <= 0 ? 1.18 : 1.72) * p.d.size / 1.8;
 function guards(p, b) { if (!p.block || !grounded(p) || !(p.st === 'free' || p.st === 'blocked')) return false; if (b.low) return p.low; if (b.over) return !p.low; return true; }
+const old = (p) => Math.min(6, Math.max(0, (p.same || 0) - 2));
 function hurt(f, a, v, b, o = {}) {
-  const act = ACT[b.act], n = v.taken, k = Math.max(R.scaleMin, R.scale ** n), counter = v.st === 'attack' || v.st === 'airhit', dmg = Math.max(1, b.dmg * a.pow * k * (counter && !o.throw ? 1.15 : 1));
+  const act = ACT[b.act], n = v.taken, k = Math.max(R.scaleMin, R.scale ** n), counter = v.st === 'attack' || v.st === 'airhit', dmg = Math.max(1, b.dmg * a.pow * k * (counter && !o.throw ? 1.15 : 1) * R.stale ** old(a));
   v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); v.taken++; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); a.meter = Math.min(100, a.meter + (a.mv?.cost ? .4 : 1) * b.dmg * R.gain); v.meter = Math.min(100, v.meter + b.dmg * R.gainHurt);
   v.mv = null; v.block = false; v.at = act.at; v.heavy = b.w || 1; v.t = 0; v.counter = false; v.hitN = (v.hitN || 0) + 1; const back = a.face; const wall = Math.abs(v.x) > R.wall - .05 && Math.sign(v.x) === back; v.vx = back * b.push; if (wall) a.vx = -back * b.push * .9;
-  const air = !grounded(v) || v.st === 'fly'; if (b.up || b.down || air || v.hp <= 0) { v.st = 'fly'; v.vy = b.up ? b.up * (air ? .56 : .76) : air ? .09 : b.w > 2 ? .13 : .1; v.vx = back * (b.up ? .022 : .035 + b.push * .35); v.juggle++; if (v.y <= 0) v.y = .01; v.low = false; } else { v.st = 'hit'; v.stun = b.stun; }
-  f.stop = v.hp <= 0 ? 14 : [0, 5, 9, 13][b.w || 1]; ev(f, 'hit', { i: a.i, act: b.act, at: act.at, w: b.w || 1, dmg, combo: a.combo, counter, x: v.x - back * .12, y: v.y + (act.y[0] + act.y[1]) / 2 * (act.at === 'head' && v.low ? .7 : 1), super: !!a.mv?.super });
+  const air = !grounded(v) || v.st === 'fly'; if (b.up || b.down || air || v.hp <= 0) { v.st = 'fly'; v.vy = b.up ? b.up * (air ? .56 : .76) : air ? .09 : b.w > 2 ? .13 : .1; v.vx = back * (b.up ? .022 : .035 + b.push * .35); v.juggle++; if (v.y <= 0) v.y = .01; v.low = false; } else { v.st = 'hit'; v.stun = Math.max(8, b.stun - old(a)); }
+  f.stop = v.hp <= 0 ? 14 : [0, 5, 9, 13][b.w || 1]; ev(f, 'hit', { i: a.i, act: b.act, at: act.at, w: b.w || 1, dmg, combo: a.combo, counter, x: v.x - back * .12, y: v.y + (act.y[0] + act.y[1]) / 2 * (act.at === 'head' && v.low ? .7 : 1), super: !!a.mv?.super, old: old(a) });
 }
 function strike(f, a, v) {
   const b = blowOf(a); if (!b || a.hitSeg === a.seg || a.t < b.s || a.t >= b.s + b.a || b.counter) return; const act = ACT[b.act], k = a.d.size / 1.8, dx = (v.x - a.x) * a.face; if (dx < -.15 || dx > reach(a, b) + .2 || v.safe > 0) return;

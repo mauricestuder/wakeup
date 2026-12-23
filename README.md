@@ -340,3 +340,14 @@ Only what is in the picture is drawn (`js/view.js`): the land is built in chunks
 Tests: `node train/test/spots.cjs` uses everything that can be used, `node train/test/odds.cjs` plays every surprise and mission well and badly, `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
 key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
 `node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.
+
+## Knuckle City
+A street fighting game in realistic 3D: one against one, all through a city. It is in `fight/` and starts at https://mauricestuder.github.io/wakeup/fight/
+
+- **Fights:** best of three rounds, 60 seconds each. Light and heavy punches and kicks, blocking high and low, throws, dashes and combos. Block beats hits, a throw beats block, hits beat a throw. A third of the power bar is a special, a full bar the super. The same blow again and again gets weaker (`RULE.stale`).
+- **Keys:** A D walk, W jump, S crouch, J K punches, U I kicks, L block, O throw, Space special (hold: super), double tap to dash, Esc pause. Phone: stick on the left, six buttons on the right. A gamepad works too.
+- **Story:** a map with four districts, three fights each. Beat Bruno and Kenji to play as them. Every fighter learns four more moves by being used (`NEED` in `js/state.js`). Free fight, training and a tutorial that waits until you have really done it.
+- Progress is saved in the browser (`knucklecity_v1`). `?q=0`, `1` or `2` sets the picture quality; on slow phones it lowers itself.
+- **Code** (`js/`): `data.js` (all numbers), `sim.js` (the fight, 60 steps a second, no graphics), `ai.js` (opponents), `moves.js` (every pose), `rig.js` (puts a person into a pose), `fighter.js`, `stage.js`, `camera.js`, `fx.js`, `view.js`, `audio.js` (all sounds and music are made in code), `story.js`, `state.js`, `menus.js`, `map.js`, `hud.js`, `input.js`, `tutorial.js`, `main.js`.
+- **People:** `people/build.sh` makes `models/*.glb` from MakeHuman's free shapes and `people/people.json`; `people/art.sh` draws the portraits and the crowd. **Places:** `blender/places.py` (Blender from code), textures from `blender/textures.py`. See `CREDITS.txt`.
+- **Tests:** `node fight/test/sim.mjs` (the computer against itself: is it fair?), `node fight/test/moves.cjs` (is the fist where the hit counts?), `node fight/test/play.cjs phone` or `wide`, plus `tutorial`, `win` or `lose` for one part (real keys and fingers), `node fight/test/play.cjs look` (pictures of all screens).

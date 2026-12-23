@@ -46,10 +46,13 @@ export class Fighter {
     idle(); if (p.walk && f.phase === 'fight') { this.to('walk', 6); const A = .13, w = (q, F) => { q = ((q % 1) + 1) % 1; if (q < .5) P[F] += A * (1 - 4 * q); else { const e = sm(.5, 1, q); P[F] += -A + 2 * A * e; P[F + 1] += Math.sin((q - .5) * 2 * Math.PI) * .07; P[F + 3] *= 1 - Math.sin((q - .5) * 2 * Math.PI) * .7; } }; w(this.wp, LF); w(this.wp + .5, RF); P[HIP + 1] += Math.cos(this.wp * 4 * Math.PI) * .012; P[AT.hr] += Math.sin(this.wp * 2 * Math.PI) * 4; P[CH + 1] += p.walk > 0 ? 4 : -4; } else this.to('idle', 8);
   }
   low(s) { crouch[s] ||= put(stance(s).slice(), CROUCH); }
+  // one step of the fight. draw() then shows a picture between two steps, so slow motion stays smooth
   update(p, f, o, dt, moving = true) {
-    this.t += dt; if (p.st === 'blocked' && p.t <= 1) p.t0 = f.t; if (p.walk && moving) this.wp += p.vx * p.face / (.52 * this.rig.k); this.think(p, f, o); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
-    this.bl -= dt; if (this.bl < 0) this.bl = 1.5 + Math.random() * 3; this.rig.blink = this.bl < .14 ? 1 - Math.abs(this.bl - .07) / .07 : 0; this.rig.apply(this.out);
-    const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .018 : 0; this.face = p.face; this.x = p.x + this.off[0] + shake; this.o.position.set(this.x, p.y + this.off[1], 0); this.o.scale.x = p.face; const b = this.blob, h = p.y + Math.max(0, this.out[ALL + 3]); b.position.x = this.x; const l = ['lie', 'ko', 'fly'].includes(p.st) ? 1.7 : 1; b.scale.set(l * 1.1, .62, 1); b.material.opacity = .34 * clamp(1 - h * .5);
+    this.t += dt; if (p.st === 'blocked' && p.t <= 1) p.t0 = f.t; if (p.walk && moving && f.phase === 'fight') this.wp += p.vx * p.face / (.52 * this.rig.k); (this.old ||= this.out.slice()).set(this.out); this.think(p, f, o); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
+    this.bl -= dt; if (this.bl < 0) this.bl = 1.5 + Math.random() * 3; this.rig.blink = this.bl < .14 ? 1 - Math.abs(this.bl - .07) / .07 : 0; const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .018 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = p.x + this.off[0] + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) this.x0 = this.x1; if (p.face !== this.face) this.old.set(this.out); this.face = p.face; this.long = ['lie', 'ko', 'fly'].includes(p.st) ? 1.7 : 1;
+  }
+  draw(al = 1) {
+    const m = this.show ||= new Float32Array(SIZE); mix(m, this.old, this.out, al); this.rig.apply(m); this.x = this.x0 + (this.x1 - this.x0) * al; const y = this.y0 + (this.y1 - this.y0) * al; this.o.position.set(this.x, y, 0); this.o.scale.x = this.face; const b = this.blob, h = y + Math.max(0, m[ALL + 3]); b.position.x = this.x; b.scale.set(this.long * 1.1, .62, 1); b.material.opacity = .34 * clamp(1 - h * .5);
   }
   at(n, out = this.v) { this.o.updateMatrixWorld(true); return this.rig.b[n].getWorldPosition(out); }
   dispose() { this.o.removeFromParent(); this.blob.removeFromParent(); }
