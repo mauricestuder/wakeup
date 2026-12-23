@@ -2,7 +2,7 @@
 import { TRACKS, WORLDS, UNITS } from './data.js';
 import { S, lvl, has, wear, give, stat } from './state.js';
 import { makeLeg, hash } from './route.js';
-import { centre } from './train.js';
+import { centre, lift } from './train.js';
 import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { rng } from './noise.js';
@@ -50,13 +50,13 @@ export class Mission {
   get state() { const m = S.task; if (!m || this.G.leg?.boss) return ''; if (m.bad) return 'x'; return { express: clock(m.n - (m.c || 0)), fighter: `${Math.min(m.n, m.c || 0)}/${m.n}`, sacks: `${Math.min(m.n, m.c || 0)}/${m.n}` }[m.k] ?? 'ok'; }
   step(dt) {
     const G = this.G, m = S.task; if (!m || G.leg.boss || G.tut) return; const i = this.at, way = S.D < G.sEnd - 52 && !G.leaving;
-    if (this.rig && i > 0) { const x = centre(i) + 1.9; pose(this.rig, 'idle', dt, { face: G.player.x < x ? -1 : 1 }); this.rig.o.position.set(x, 1.2, -.45); } if (this.box && i > 0) this.box.position.set(centre(i) + 1.9, 1.2, -.5);
+    if (this.rig && i > 0) { const x = centre(i) + 1.9; pose(this.rig, 'idle', dt, { face: G.player.x < x ? -1 : 1 }); this.rig.o.position.set(x, 1.2 + lift(i), -.45); } if (this.box && i > 0) this.box.position.set(centre(i) + 1.9, 1.2 + lift(i), -.5);
     if (m.bad) return; if (m.car && i < 0) return this.fail();
     if (m.k === 'fighter') { m.c = (m.c || 0) + S.stats.foes - this.foes; this.foes = S.stats.foes; }
     if (m.k === 'doctor' && S.train[i].hp <= 0) return this.fail();
     if (m.k === 'dynamite') {
       const u = S.train[i]; if (u.fire > 0) { const a = Math.ceil(this.hot); this.hot += dt; if (Math.ceil(this.hot) !== a) { G.say(`The dynamite is getting hot! ${Math.max(1, 7 - Math.ceil(this.hot))}`, 1.2); sfx.warn(); } } else this.hot = Math.max(0, this.hot - dt * 2);
-      if (this.hot > 6) { this.hot = 0; const c = centre(i), P = G.player; for (const x of [-3, 0, 3]) G.fx.boom(c + x, 2.5, .5); sfx.boom(); G.shake = 1; G.train.hurt(i, 70); if (P.on !== 'ground' && Math.abs(P.x - c) < 5.5) P.hurt(30, Math.sign(P.x - c) || 1); return this.fail(); }
+      if (this.hot > 6) { this.hot = 0; const c = centre(i), P = G.player; for (const x of [-3, 0, 3]) G.fx.boom(c + x, 2.5 + lift(i), .5); sfx.boom(); G.shake = 1; G.train.hurt(i, 70); if (P.on !== 'ground' && Math.abs(P.x - c) < 5.5 && Math.abs(P.y - 1.2 - lift(i)) < 3.2) P.hurt(30, Math.sign(P.x - c) || 1); return this.fail(); }
     }
     if (!way) return;
     if (m.k === 'express' && (m.c = (m.c || 0) + dt) > m.n) this.fail(); if (m.k === 'healthy' && S.hp < stat.health() / 2 && this.was >= stat.health() / 2) this.fail(); this.was = S.hp; if (m.k === 'nobrake') { this.t = G.vent ? this.t + dt : 0; if (this.t > .2) this.fail(); }

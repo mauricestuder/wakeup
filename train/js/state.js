@@ -1,16 +1,17 @@
 // What is saved, and the numbers that follow from it.
-import { UNITS, GEAR, BASECAP, DRIVE, COLD, HEALTH, WORLDS, WORN } from './data.js';
+import { UNITS, GEAR, BASECAP, DRIVE, COLD, HEALTH, WORLDS, WORN, BOILER, STACK, WAGONS } from './data.js';
+import { pace, target } from './sim.js';
 const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
   hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', task: null, side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
-  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 0, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
+  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, boiler: 0, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 0, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
   stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
 export const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 export const S = fresh();
-export function restore() { const d = load(KEY, null); if (!d || !Array.isArray(d.train)) return false; const f = fresh(); Object.assign(S, f, d, { gear: { ...f.gear, ...d.gear }, mats: { ...f.mats, ...d.mats }, stats: { ...f.stats, ...d.stats } }); S.world = Math.min(S.world, WORLDS.length);
+export function restore() { const d = load(KEY, null); if (!d || !Array.isArray(d.train)) return false; const f = fresh(); Object.assign(S, f, d, { gear: { ...f.gear, ...d.gear }, mats: { ...f.mats, ...d.mats }, stats: { ...f.stats, ...d.stats } }); S.world = Math.min(S.world, WORLDS.length); S.train.forEach((u, i) => { if (u.up && !(i && STACK.base.includes(S.train[i - 1].k) && !S.train[i - 1].up)) u.up = 0; });
   const p = d.parts || 2; if (S.world === p && p < WORLDS.length) Object.assign(S, { leg: 0, at: 'stop', track: 'main', D: 0, push: 0, done: {}, got: {}, bossDead: false, haven: false, gap: Math.max(S.gap, DRIVE.gapStart) });     // a new world has opened since: from the side lines straight to it
   S.parts = WORLDS.length; return true; }
 export const practice = { on: false };          // the tutorial from the title: nothing is saved
@@ -27,7 +28,11 @@ export const stat = {
   pull: () => UNITS.engine.pull[has('engine').lv - 1], coal: () => UNITS.tender.coal[(has('tender')?.lv || 1) - 1],
   cap: () => { const u = has('storage'); return u ? UNITS.storage.cap[u.lv - 1] : BASECAP; }, health: () => { const u = has('sleeper'); return u ? UNITS.sleeper.health[u.lv - 1] : HEALTH; },
   run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1] * (S.fed > 0 ? 1.15 : 1) * (S.warm < COLD.slow ? .8 : 1), hit: () => GEAR.wrench.dmg[S.gear.wrench - 1] * (S.fed > 0 ? 1.4 : 1) * (S.sharp > 0 ? 1.4 : 1), armour: () => GEAR.coat.armour[S.gear.coat - 1],
-  dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - DRIVE.mercy * Math.min(DRIVE.mercyMax, S.again)), foe: () => DRIVE.foe[+S.hard] * (1 - .05 * Math.min(DRIVE.mercyMax, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
+  // stations so far. The Dusk gets faster with every one, on the side lines too
+  stations: () => (S.world >= WORLDS.length ? WORLDS.length * 6 + S.sides : S.world * 6 + S.leg),
+  // how fast the train is with this fire when everything is whole
+  speed: (fire = 85) => target(fire, { n: S.train.length, engine: has('engine').lv, boiler: S.boiler }),
+  dusk: () => pace(stat.stations()) * (lvl('lookout') > 1 ? .92 : 1) * (1 - DRIVE.mercy * Math.min(DRIVE.mercyMax, S.again)), foe: () => DRIVE.foe[+S.hard] * (1 - .05 * Math.min(DRIVE.mercyMax, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
 };
 export const canPay = (c) => Object.entries(c).every(([k, n]) => (S.mats[k] || 0) >= n);
 export const pay = (c) => { for (const k in c) { S.mats[k] -= c[k]; } for (const k in c) S.fresh[k] = Math.min(S.fresh[k] || 0, S.mats[k]); };
@@ -40,7 +45,20 @@ export const gearNeeds = (k) => { const next = S.gear[k] + 1; return next <= 1 ?
 
 // what you get back for a wagon: half of what it cost
 export const worth = (u) => { const o = {}; for (let i = 0; i < u.lv; i++) for (const [k, n] of Object.entries(UNITS[u.k].cost[i])) o[k] = (o[k] || 0) + n; for (const k in o) { o[k] = Math.floor(o[k] / 2); if (!o[k]) delete o[k]; } return o; };
-export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i < 1) return null; const o = worth(S.train[i]); S.train.splice(i, 1); for (const q in S.mats) S.mats[q] = Math.min(S.mats[q], stat.cap()); S.hp = Math.min(S.hp, stat.health()); if (k === 'greenhouse') S.food = 0; const got = give(o); for (const q in got) S.fresh[q] -= got[q]; return got; }      // not cargo from this leg: you keep it when you fail
+export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i < 1) return null; const o = worth(S.train[i]), t = carries(k); if (t) t.up = 0; S.train.splice(i, 1); for (const q in S.mats) S.mats[q] = Math.min(S.mats[q], stat.cap()); S.hp = Math.min(S.hp, stat.health()); if (k === 'greenhouse') S.food = 0; const got = give(o); for (const q in got) S.fresh[q] -= got[q]; return got; }      // not cargo from this leg: you keep it when you fail
+
+export const boilerCost = () => BOILER.cost(S.boiler);
+
+// ---- wagons on top of each other. The one on top (up) comes right after the one that carries it
+export const columns = () => S.train.reduce((n, u) => n + !u.up, 0);
+export const canStack = () => S.world >= STACK.from;
+export const carries = (k) => { const i = S.train.findIndex((u) => u.k === k), t = S.train[i + 1]; return i > 0 && t?.up ? t : null; };
+// the wagons that k could stand on
+export const bases = (k) => (canStack() && WAGONS.includes(k) && !carries(k) ? S.train.filter((u) => u.k !== k && !u.up && STACK.base.includes(u.k) && (!carries(u.k) || carries(u.k).k === k)) : []);
+export function putUp(k, base) { if (!bases(k).some((u) => u.k === base)) return false; const i = S.train.findIndex((u) => u.k === k), u = i < 0 ? unit(k) : S.train.splice(i, 1)[0]; u.up = 1; S.train.splice(S.train.findIndex((q) => q.k === base) + 1, 0, u); return true; }
+export function putDown(k) { const u = has(k); if (!u?.up || columns() >= stat.pull()) return false; u.up = 0; return true; }
+// changes the places of two neighbours, with everything on them. c: the first of the two columns
+export function swap(c) { const C = []; for (const u of S.train) u.up ? C[C.length - 1].push(u) : C.push([u]); [C[c], C[c + 1]] = [C[c + 1], C[c]]; S.train = C.flat(); }
 
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
