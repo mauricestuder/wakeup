@@ -31,7 +31,7 @@ function leg(P, r) {
     if (busy < 0 && stoke) { if (d.fire > (danger ? 86 : P.high) - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel); busy = .75; S.stats.coal++; } else { dry += dt; } }
     // repairs in quiet moments, slower without wood
     if (busy < 0 && !stoke && r() < .3 + P.loot * .5) { const u = S.train.filter((q) => q.hp < maxHp(q) * .75).sort((a, b) => (a.k !== 'engine') - (b.k !== 'engine') || a.hp - b.hp)[0]; if (u) { u.hp = Math.max(0, u.hp) + 16 * dt / .7; if (r() < dt / 2.5 && S.mats.wood > 0) S.mats.wood--; } }
-    S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, crawl, halt: false, dusk: stat.dusk(w.dusk), surge: surge > 0, slack: DRIVE.slack[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
+    S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, crawl, halt: false, dusk: stat.dusk(w.dusk), surge: surge > 0, vines: w.vines ? (1 - P.fight) * 3 : 0, slack: DRIVE.slack[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
     min = Math.min(min, d.gap); if (d.gap <= 0) return { fail: 'dusk', t, min }; if (S.hp <= 0) return { fail: 'health', t, min }; S.hp = Math.min(stat.health(), S.hp + dt * .8);
   }
   for (const o of L.loot) if (r() < P.loot) give(o.k === 'crate' || o.k === 'chest' ? open(o.k, o.id, L.seed, S.world) : { [o.k]: o.n });

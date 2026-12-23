@@ -285,11 +285,13 @@ A train survival game in `train/` (Three.js, no build step), seen from the side 
 Play it at https://mauricestuder.github.io/wakeup/train/
 
 - **Goal:** a black storm, the Dusk, swallows the land behind you. Keep the last train running, build it longer and reach the end of the
-  line. Three worlds are playable: Green Hills, Red Canyon and White North, each with a boss and a Haven (a safe station) at the end.
+  line. Four worlds are playable: Green Hills, Red Canyon, White North and Overgrown City, each with a boss and a Haven (a safe station) at the end.
 - **A leg:** shovel coal for speed, fight raiders, put out fires, get off the roof before a tunnel, brake for shaky bridges. At a station
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
 - **White North:** it is freezing. Roofs and stations cost warmth; the firebox, the sleeper and fire baskets at stations give it back. Wolves
   jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
+- **Overgrown City:** vines grow on the wagons (`js/vines.js`, numbers in `VINES`), slow the train and crush a wagon: cut or hit them, fire burns them. Apes run beside the train or jump
+  down from the houses, giant birds dive at you, and the King of the Zoo, a giant ape, stands on your own roof.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold. The cannon shoots by itself. Each wagon has a pixel painting outside (`blender/art.py` writes `js/art.js`).
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
@@ -309,7 +311,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   loses 5 health a second. Upgrades only at stations.
 - Font: Jersey 15 (`fonts/`, Open Font License).
 - **Logo:** `art/logo.png`, made by the user with ChatGPT.
-- **Pictures:** also by the user, 204 × 112 pixels and 48 colours: worlds, Haven and losing, shown in letters and menus (`pic()` in `js/hud.js`). `ash` and `end` wait for the next releases.
+- **Pictures:** also by the user, 204 × 112 pixels and 48 colours: worlds, Haven and losing, shown in letters and menus (`pic()` in `js/hud.js`). `ash` (shown on the side lines) and `end` wait for the next releases.
   The app icon is in `icons/`.
 - **Title picture:** `art/title.png` (416 × 234 pixels, always shown with hard pixels, made by the user with ChatGPT) and `art/title-mask.png`, which says what moves:
   smoke, steam, fire, storm and lightning. `js/title.js` draws it and fits it to wide and tall screens.

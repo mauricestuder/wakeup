@@ -56,23 +56,28 @@ export const FOES = {
   trapper: { hp: 60, speed: 2.4, hit: 19, wreck: 13, every: 1.6, size: 1.05 },
   wolf: { hp: 26, speed: 5.2, hit: 12, wreck: 3, every: 1.4, size: .92, beast: 1 },
   crow: { hp: 9, speed: 3, hit: 5, wreck: 0, every: 2.3, size: .95, fly: 1, steal: 1 },
+  ape: { hp: 36, speed: 4.3, hit: 15, wreck: 9, every: 1.5, size: .95, beast: 1, ape: 1 },
+  roc: { hp: 44, speed: 6, hit: 17, wreck: 8, every: 1.9, size: 1.05, fly: 1 },
   bruiser: { hp: 85, speed: 1.7, hit: 26, wreck: 17, every: 2, size: 1.16 },
 };
 export const BOSS = {
   chief: { name: 'The Raider Chief', hp: 170, back: 22, cannon: .8, every: 2.9, fuse: 3.4 },
   iron: { name: 'Ironhead', hp: 300, back: 24, cannon: .8, every: 2.5, fuse: 3.2, tall: 1 },
   plough: { name: 'The Snowbreaker', hp: 400, back: 28, cannon: .8, every: 1.9, fuse: 3.2, tall: 1 },
+  ape: { name: 'The King of the Zoo', hp: 520, back: 32, cannon: .7, every: 2.3, fuse: 3.3, tall: 1 },
 };
 
 export const WORLDS = [
   { id: 'hills', name: 'Green Hills', legs: 6, dusk: 10.2, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
   { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.5, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
   { id: 'north', name: 'White North', legs: 6, dusk: 10.7, rule: 'It is freezing. On a roof you freeze in a quarter of a minute. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
+  { id: 'city', name: 'Overgrown City', legs: 6, dusk: 10.8, rule: 'Vines grow on your wagons, hold the train back and crush it. Cut them off.', haven: 'The Glasshouse', boss: 'ape', gold: .8, vines: 1 },
 ];
 export const NAMES = {
   hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],
   canyon: ['Dry Creek', 'Redwater', 'Vulture Point', 'Last Chance', 'Nine Cactus', 'Coppertown', 'Sundown', 'Rattle Gulch', 'Bonefield', 'High Noon'],
   north: ['Icefall', 'Wolfwood', 'Lantern Lake', 'Frostmoor', 'Long Night', 'Silverpine', 'Whitewater', 'Bear Rock', 'Sledgate', 'Stillwind'],
+  city: ['Moss Street', 'Broken Tower', 'Ivy Square', 'Old Zoo', 'Tramway End', 'Market Roots', 'Fern Bridge', 'Glass Arcade', 'Library Stop', 'Clock Corner'],
 };
 // what a track is like. loot, coal: how much lies at the station. foes: size of the raids. len: length of the leg
 export const TRACKS = {
@@ -86,6 +91,8 @@ export const TRACKS = {
 // surprises on the way (js/surprises.js). Two on a leg, one before a boss, and none comes again before you have seen all of them
 export const ODDS = ['trader', 'ghost', 'bridge', 'runaway', 'crows', 'stranger', 'stars', 'family', 'bomb', 'balloon'];
 export const SAFE_BRIDGE = 9, FAST_BRIDGE = 12.5;
+// vines: seconds until the first one, between two, until a wagon is covered, and what a covered wagon loses per second. slow: how much of the speed one covered wagon costs
+export const VINES = { first: 7, every: [10, 17], grow: 36, crush: 2, slow: .055 };
 export const HEALTH = 100;
 // warmth 0..100, per second. Colder: outside, on a roof, at night. coat: how much of it gets through
 export const COLD = { roof: 6.5, ground: 5, open: 3.4, inside: 1.2, night: 1.25, coat: [1, .72, .5], firebox: 20, sleeper: 11, basket: 18, hurt: 7, slow: 30 };

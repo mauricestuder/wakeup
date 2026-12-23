@@ -1,5 +1,5 @@
 // How the train drives: fire, coal, speed and the distance to the Dusk. No graphics here, so it also runs in Node.
-import { DRIVE as K, STORM, UNITS } from './data.js';
+import { DRIVE as K, STORM, UNITS, VINES } from './data.js';
 import { clamp } from './noise.js';
 
 // d: { fire, coal, v, gap, D, hot }   o: { n units, engine level, dead: broken wagons, brake, crawl, halt, dusk, surge, engineHp 0..1 }
@@ -24,7 +24,7 @@ export const chase = (gap, o, v = 0) => o.dusk * (1 + K.pullMax * clamp((gap - K
 export function target(fire, o) {
   const pull = UNITS.engine.pull[o.engine - 1], load = clamp(o.n / pull, 0, 1.6);
   let v = K.v0 + (K.v1 + UNITS.engine.v[o.engine - 1]) * fire / 88;
-  v *= 1 - K.load * load - .05 * (o.dead || 0);
+  v *= 1 - K.load * load - .05 * (o.dead || 0) - Math.min(.32, VINES.slow * (o.vines || 0));
   return Math.max(2, v * (.55 + .45 * clamp((o.engineHp ?? 1) * 2.5)));
 }
 export const shovel = (d, lv) => { if (d.coal < 1) return false; d.coal -= 1; d.fire = Math.min(K.max, d.fire + K.shovel[lv - 1]); return true; };

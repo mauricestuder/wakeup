@@ -4,8 +4,8 @@ import { made, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { BOSS, UNITS } from './data.js';
 import { S, give } from './state.js';
-import { centre } from './train.js';
-import { damp, clamp } from './noise.js';
+import { centre, BOILER } from './train.js';
+import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
 class Boss {
@@ -56,4 +56,29 @@ export class Plough extends Boss {     // throws snow on you and on the fire, an
   }
   free() { this.o.removeFromParent(); }
 }
-export const makeBoss = (G, id) => new { chief: Chief, iron: Iron, plough: Plough }[id](G);
+// The giant ape stands on your own roof. It throws pieces of houses, and hits the roof with both fists when you come near. After that it is tired
+export class King extends Boss {
+  constructor(G) { super(G, 'ape'); this.r = rig('kong'); this.o.add(this.r.o); this.w = 3; this.h = 4; this.part = 4; this.z = -.75; this.dir = 1; const L = this.places(); this.leap(L[L.length - 1], [L[L.length - 1][0] + 13, 24, -9], 1.5); }
+  places() { const L = S.train.map((u, i) => [centre(i), i, u.k]).filter(([, i, k]) => i && k !== 'tender'), Q = L.filter(([, , k]) => k !== 'cannon'); return (Q.length ? Q : L).map(([x]) => [x, this.G.train.roof(x)]).concat(L.length > 1 ? [] : [[2.2, BOILER]]); }
+  leap(to, from = [this.x, this.y, this.z], dur = 1.05) { this.st = 'leap'; this.k = 0; this.dur = dur; this.from = from; this.to = to; this.dir = Math.sign(to[0] - from[0]) || 1; [this.x, this.y, this.z] = from; sfx.roar(); }
+  mark() { return { x: this.x, y: this.y + 2.9, z: .5, boss: true }; }
+  near(P) { return this.alive && this.st !== 'leap' && P.on !== 'ground' && P.y > 3 && Math.abs(P.x - this.x) < 3.2; }
+  punch(n) { this.hurt(n * (this.st === 'tired' ? .42 : .1)); }
+  land(R, me, wood) { const G = this.G, P = G.player; G.shake = Math.max(G.shake, .9); sfx.slam(); for (let i = 0; i < 18; i++) G.fx.dust(this.x + (Math.random() - .5) * R * 1.6, this.y + .1, .5, [.7, .68, .6], { vx: 9 * (Math.random() - .5), vy: 3 * Math.random(), s: .3 }); G.train.hurt(G.train.unitAt(this.x), wood); if (P.on !== 'ground' && P.y > 3 && Math.abs(P.x - this.x) < R) P.hurt(me, Math.sign(P.x - this.x) || 1); }
+  step(dt) {
+    this.t += dt; const G = this.G, T = G.train, P = G.player, p = this.hp / this.max; let how = 'idle', arms = null;
+    if (!this.alive) { this.vy = (this.vy ?? 7) - 22 * dt; this.y = Math.max(-.3, this.y + this.vy * dt); this.z += this.t < 1.1 ? dt * 6.5 : 0; this.x -= this.y < .2 ? G.v * dt : dt; if (this.y < .2 && !this.fell) { this.fell = 1; sfx.slam(); G.shake = 1; for (let i = 0; i < 24; i++) G.fx.dust(this.x + (Math.random() - .5) * 5, .2, this.z, G.world.L.dust, { vy: 5 * Math.random(), s: .4 }); } how = 'down'; if (this.t > 5) { this.free(); G.life.boss = null; return; } }
+    else if (this.st === 'leap') { this.k = Math.min(1, this.k + dt / this.dur); const k = this.k, [a, b, c] = this.from; this.x = lerp(a, this.to[0], k); this.y = lerp(b, this.to[1], k) + Math.sin(k * 3.1416) * 4; this.z = lerp(c, -.75, k); how = 'air'; if (k >= 1) { this.st = 'stand'; this.cd = 1.3; this.land(2.6, 14, 9); } }
+    else {
+      const d = P.x - this.x, i = T.unitAt(this.x), under = P.y < 3 && P.on === 'train' && T.unitAt(P.x) === i, close = this.near(P); this.dir = Math.sign(d) || 1; this.cd -= dt;
+      if (this.st === 'up') { arms = 1; this.wind -= dt; if (this.wind <= 0) { this.st = 'tired'; this.wind = p < .4 ? 1.5 : 1.9; this.land(3.9, 26, under ? 13 : 7); } }
+      else if (this.st === 'tired') { arms = -1; this.wind -= dt; if (Math.random() < dt * 6) G.fx.steam(this.x + this.dir * 1.7, this.y + 3.5, .6, { s: .2, l: .5, vx: this.dir * 2 }); if (this.wind <= 0) { this.st = 'stand'; this.cd = .8; } }
+      else if (p < this.part / 4 - .25 && this.part > 1) { this.part--; const L = this.places().filter(([x]) => Math.abs(x - this.x) > 3); if (L.length) this.leap(L[(Math.random() * L.length) | 0]); if (this.part === 2) G.life.raid({ foes: ['ape', 'ape'], by: 'drop' }); if (this.part === 1) G.life.raid({ foes: ['roc', 'roc'], by: 'birds' }); }
+      else if (this.cd < 0) { if (close || under) { this.st = 'up'; this.wind = p < .4 ? .75 : .95; sfx.hoot(.4); } else { this.cd = this.K.every * (p < .4 ? .8 : 1) * (S.hard ? .9 : 1); this.r.swing = 1; for (let q = 0; q < (p < .5 && Math.random() < .5 ? 2 : 1); q++) G.life.bomb(this.x + this.dir * 1.8, this.y + 3.8, .4, this.spot(q ? 7 : 2.2), this, 'rubble', this.K.fuse); sfx.throw(); } }
+    }
+    pose(this.r, how, dt, { face: this.dir }); if (arms) { const b = this.r.b, k = arms > 0 ? 2.75 : .55; b.armL.rotation.z = damp(b.armL.rotation.z, k, 30, dt); b.armR.rotation.z = damp(b.armR.rotation.z, k, 30, dt); b.body.rotation.z = damp(b.body.rotation.z, arms > 0 ? .22 : -.4, 20, dt); }
+    this.o.position.set(this.x, this.y, this.z);
+  }
+  free() { this.o.removeFromParent(); dropRig(this.r); }
+}
+export const makeBoss = (G, id) => new { chief: Chief, iron: Iron, plough: Plough, ape: King }[id](G);

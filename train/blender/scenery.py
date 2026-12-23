@@ -1,4 +1,4 @@
-"""Scenery of the worlds, one file each: python scenery.py hills | canyon | north"""
+"""Scenery of the worlds, one file each: python scenery.py hills | canyon | north | city"""
 from lib import *
 
 WORLD = sys.argv[1]
@@ -348,4 +348,157 @@ if WORLD == 'north':                            # the game puts snow on everythi
         b.tube((.2 * math.cos(k), .2 * math.sin(k), .6), (-.2 * math.cos(k), -.2 * math.sin(k), .95), .055, col=LOG2, n=6)
     g.ball(.2, (0, 0, .82), (1, 1, .8), rgb('#ff8a2a'), 9)
     add('brazier', ao=.2, ground=0, solid=b, glow=g)
+if WORLD == 'city':                             # grey houses, and green over everything
+    WALL, WALL2, MOSS, MOSS2, HOLE, RUST = rgb('#8b8f8a'), rgb('#a39c88'), rgb('#3f7038'), rgb('#7fa84a'), rgb('#20242c'), rgb('#9a5530')
+    TRUNK, PINK = grain('#5c4636', '#3c2e26', 3, (3, 3, .6)), rgb('#e88ab0')
+
+    def ivy(b, x, y, z, n, w=.5):               # leaves that hang down a wall
+        for k in range(n):
+            q = w * (1 - k / (n + 1) * .6)
+            b.box((q + rnd.uniform(-.1, .2), .16, .46), (x + rnd.uniform(-.14, .14), y - .06, z - .2 - k * .42), (0, rnd.uniform(-.3, .3), 0), mix(MOSS2, MOSS, k / n + rnd.uniform(-.2, .2)))
+
+    def ruin(name, nx, nf, d, wall, seed, cw=2.7, ch=3.1):
+        """A tall house with holes for windows and a broken top."""
+        r = random.Random(seed)
+        b = MB()
+        tops = [max(2, nf - int(abs(k - r.randrange(nx)) * r.uniform(.3, 1.3)) - r.randrange(2)) for k in range(nx)]
+        for k in range(nx):
+            x = (k - (nx - 1) / 2) * cw
+            for f in range(tops[k]):
+                z = f * ch
+                c = tint(mix(wall, MOSS, .35 * max(0, 1 - f / 2) + .1 * r.random()), .1)
+                b.box((cw + .02, d, ch + .02), (x, 0, z + ch / 2 - .4), col=c)
+                if f == 0 and k == nx // 2:
+                    b.box((1.7, .14, 2.3), (x, -d / 2 - .02, .8), col=HOLE), b.box((2.6, 1.0, .16), (x, -d / 2 - .45, 2.15), (.1, 0, 0), RUST)
+                else:
+                    b.box((cw * .56, .14, ch * .52), (x, -d / 2 - .02, z + ch * .52 - .4), col=HOLE), b.box((cw * .68, .3, .14), (x, -d / 2 - .1, z + ch * .22 - .4), col=tint(WALL2))
+                    if r.random() < .3:
+                        b.box((.1, .16, ch * .5), (x, -d / 2 - .05, z + ch * .52 - .4), (0, r.uniform(-.5, .5), 0), WALL2)
+            h = tops[k] * ch - .4
+            for q in range(3):                  # the broken edge, with green on it
+                b.box((cw / 3, d * r.uniform(.5, 1), r.uniform(.4, 1.6)), (x + (q - 1) * cw / 3, 0, h + .3), col=tint(wall))
+            clump(b, (x + r.uniform(-.5, .5), -d * .32, h + .5), r.uniform(.8, 1.25), grain('#3f7038', '#86b04c', 2), seed + k, 1, .7)
+            b.tube((x + .5, -d * .3, h), (x + .8, -d * .3, h + 1.9), .035, col=RUST, n=4)
+            if r.random() < .75:
+                ivy(b, x + r.uniform(-.9, .9), -d / 2, h, r.randrange(5, 14), r.uniform(.6, 1.2))
+        for k in range(nx + 1):
+            clump(b, ((k - nx / 2) * cw, -d / 2 - .5, .1), r.uniform(.7, 1.1), grain('#3f7038', '#86b04c', 2), seed + 20 + k, 1, .7)
+        add(name, ao=1.6, ground=0, solid=b)
+    ruin('ruin0', 4, 7, 7, WALL, 3), ruin('ruin1', 3, 9, 7, rgb('#7d8790'), 8), ruin('ruin2', 6, 4, 8, rgb('#a08a72'), 5), ruin('ruin3', 5, 6, 7, rgb('#8c7f7a'), 21)
+    for i, (c0, c1, H) in enumerate((('#2f6038', '#7cae4c', 4.4), ('#3a6a30', '#a0b84a', 3.2))):
+        t, l = MB(), MB()                       # trees with wide roots and lianas
+        t.path([(0, 0, -.4), (.2, 0, H * .5), (-.1, .05, H)], lambda q: .46 - .2 * q, TRUNK, 9)
+        for k in range(6):
+            a = k * 1.05 + i
+            t.path([(0, 0, 1.0), (.6 * math.cos(a), .6 * math.sin(a), .35), (1.25 * math.cos(a), 1.25 * math.sin(a), -.25)], lambda q: .2 - .1 * q, TRUNK, 6)
+            t.path([(0, 0, H * .75), (1.0 * math.cos(a), 1.0 * math.sin(a), H + .3), (1.9 * math.cos(a), 1.9 * math.sin(a), H + .8)], lambda q: .16 - .1 * q, TRUNK, 6)
+            clump(l, (1.9 * math.cos(a), 1.9 * math.sin(a), H + .9 + .4 * (k % 2)), 1.25, leaf(c0, c1, H, H + 3, .4), k + i * 9, 2, .7)
+            l.tube((2.1 * math.cos(a), 2.1 * math.sin(a), H + .5), (2.15 * math.cos(a), 2.1 * math.sin(a), H - 1.2 - .5 * (k % 3)), .045, .03, (*rgb('#4a7a34')[:3], .5), 4)
+        clump(l, (0, 0, H + 1.6), 1.7, leaf(c0, c1, H, H + 3, .4), i + 40, 2, .7)
+        add(f'tree{i}', ao=1.4, strength=.85, ground=0, solid=t, plant=l)
+    l = MB(keep=True)                           # fern
+    for k in range(13):
+        a = k * 2.4
+        L_, h = rnd.uniform(.7, 1.05), rnd.uniform(.5, .85)
+        for q in range(4):
+            t0, t1 = q / 4, (q + 1) / 4
+            p0, p1 = (V((math.cos(a) * L_ * t, math.sin(a) * L_ * t, h * math.sin(t * 2.4))) for t in (t0, t1))
+            s = V((-math.sin(a), math.cos(a), 0)) * .17
+            l.quad([tuple(p0 + s * (1 - t0) * (t0 * 2 + .3)), tuple(p0 - s * (1 - t0) * (t0 * 2 + .3)), tuple(p1 - s * (1 - t1) * 1.4), tuple(p1 + s * (1 - t1) * 1.4)], [(*mix(rgb('#2f6a34'), rgb('#8cc04e'), t)[:3], t * .7) for t in (t0, t0, t1, t1)])
+    add('fern', ao=0, ground=None, plant=l)
+    l = MB()
+    for k in range(5):
+        clump(l, (math.cos(k * 1.7) * .6, math.sin(k * 1.7) * .4, .35), .62, leaf('#33662e', '#86b44a', 0, 1.1, .4), k, 1)
+    for k in range(6):
+        l.ball(.08, (math.cos(k * 1.1) * .8, -.45 - .1 * (k % 2), .4 + .13 * (k % 4)), col=(*PINK[:3], .3), n=5)
+    add('bush', ao=.8, ground=0, plant=l)
+    grass('grass', ('#3f7030', '#9cc054'), 14, .6), grass('flowers', ('#4a7a34', '#8ab848'), 13, .55, .02, .5, ['#f2e25a', '#f4f0e8', '#e88ab0', '#b48ae0'])
+    for i in range(2):                          # pieces of houses
+        b = MB()
+        for k in range(7 + i * 3):
+            a, q, s = k * 2.4 + i, .2 + .16 * k, rnd.uniform(.35, .8) * (1 + i * .5)
+            b.box((s * 1.4, s, s * .7), (q * math.cos(a), q * math.sin(a), .15 + rnd.uniform(0, .5) * (1 - k * .08)), (rnd.uniform(-.6, .6), rnd.uniform(-.6, .6), a), tint(mix(WALL, MOSS, rnd.random() * .5)))
+        for k in range(4):
+            b.tube((rnd.uniform(-.7, .7), rnd.uniform(-.4, .4), .3), (rnd.uniform(-1, 1), rnd.uniform(-.6, .4), 1.3), .025, col=RUST, n=4)
+        clump(b, (.3, .2, .6 + i * .2), .5, grain('#3f7038', '#86b04c', 2), 60 + i, 1, .6)
+        add(f'rock{i}', ao=.7, ground=0, solid=b)
+
+    def car(name, paint, L_=3.9, bus=False):
+        b = MB()
+        h, H = (.5, 2.5) if bus else (.45, .75)
+        b.box((L_, 1.75, H), (0, 0, h + H / 2), col=tint(paint)), b.box((L_ + .12, 1.8, .16), (0, 0, h + .06), col=RUST)
+        if bus:
+            for k in range(5):
+                b.box((.95, 1.8, .85), (-L_ / 2 + 1.0 + k * (L_ - 1.4) / 4.6, 0, 2.1), col=HOLE)
+            b.box((L_ - .2, 1.82, .14), (0, 0, 1.45), col=CREAM)
+        else:
+            b.box((L_ * .52, 1.55, .62), (-.15, 0, 1.45), col=tint(paint)), b.box((L_ * .2, 1.6, .42), (-.62, 0, 1.45), col=HOLE), b.box((L_ * .2, 1.6, .42), (.36, 0, 1.45), col=HOLE), b.box((.14, 1.4, .2), (L_ / 2, 0, .95), col=CREAM)
+        for x in (-L_ * .31, L_ * .31):
+            for y in (-.82, .82):
+                b.cone(.36, .36, .2, (x, y, .3), (math.pi / 2, 0, 0), HOLE, 10), b.cone(.15, .15, .24, (x, y, .3), (math.pi / 2, 0, 0), RUST, 7)
+        top = h + H + (0 if bus else .6)
+        for k in range(4 if bus else 2):
+            clump(b, ((k - (1.5 if bus else .5)) * L_ * .24 - .15, .1, top), rnd.uniform(.5, .7), grain('#3f7038', '#86b04c', 2), 70 + k, 1, .45)
+        ivy(b, -L_ * .3, -.9, top, 4 if bus else 2), ivy(b, L_ * .2, -.9, top - (0 if bus else .5), 3 if bus else 1)
+        clump(b, (L_ * .45, -.7, .2), .5, grain('#3f7038', '#86b04c', 2), 77, 1, .7)
+        add(name, ao=.8, ground=0, solid=b)
+    car('car0', rgb('#a8483a')), car('car1', rgb('#5a8a94')), car('bus', rgb('#c89a3c'), 7.6, True)
+    b = MB()                                    # a street lamp that has not shone for years
+    b.path([(0, 0, -.3), (.1, 0, 3), (.25, 0, 4.9), (.9, 0, 5.5), (1.5, 0, 5.3)], lambda t: .1 - .03 * t, IRON, 7), b.box((.7, .3, .16), (1.7, 0, 5.22), (0, .2, 0), WALL2), b.lathe([(.26, -.2), (.24, .5), (.12, .7)], None, IRON, 9)
+    ivy(b, .25, -.05, 4.7, 7, .4), clump(b, (.1, 0, .1), .55, grain('#3f7038', '#86b04c', 2), 81, 1, .7)
+    add('streetlamp', ao=.4, ground=0, solid=b)
+    b, g = MB(), MB()
+    b.tube((0, 0, -.3), (.1, 0, 3.6), .09, .08, IRON, 7), b.box((.42, .34, 1.15), (.1, 0, 4.1), col=HOLE)
+    for z, c in ((4.45, '#7a2a24'), (4.1, '#8a6a24'), (3.75, '#4fc06a')):
+        (g if z < 4 else b).ball(.12, (.1, -.17, z), (1, .5, 1), rgb(c), 8)
+    ivy(b, .0, -.1, 3.4, 5, .35)
+    add('signal', ao=.4, ground=0, solid=b, glow=g)
+    b = MB()                                    # someone who was important once
+    b.box((1.7, 1.7, 1.5), (0, 0, .6), col=WALL2), b.box((2.0, 2.0, .2), (0, 0, 1.4), col=WALL)
+    BR = rgb('#5a9080')
+    b.lathe([(.42, 1.5), (.34, 2.3), (.4, 2.9), (.16, 3.15)], None, BR, 10), b.ball(.22, (0, 0, 3.35), col=BR, n=9), b.tube((.3, 0, 2.95), (.75, -.1, 3.7), .1, .08, BR, 6), b.tube((-.32, 0, 2.95), (-.45, -.1, 2.2), .1, .08, BR, 6)
+    clump(b, (-.3, 0, 3.0), .3, grain('#3f7038', '#86b04c', 2), 90, 1), ivy(b, .4, -.85, 1.4, 3), clump(b, (.9, -.6, .1), .6, grain('#3f7038', '#86b04c', 2), 91, 1)
+    add('statue', ao=.6, ground=0, solid=b)
+    pole()
+    b = MB()
+    for x in (-1.5, 0, 1.5):
+        b.box((.1, .1, 1.5), (x, 0, .6), col=IRON)
+    for k in range(9):
+        b.box((.05, .05, 1.2), (-1.4 + k * .35, 0, .65), (0, rnd.uniform(-.1, .1), 0), RUST)
+    b.box((3.1, .06, .08), (0, 0, 1.2), col=IRON), b.box((3.1, .06, .08), (0, 0, .2), col=IRON), ivy(b, rnd.uniform(-1, 1), -.05, 1.35, 3)
+    add('fence', ao=.3, ground=0, solid=b)
+    b = MB()                                    # a tree has fallen across the track
+    b.path([(-.5, -3.4, .5), (0, -1, .75), (.2, 1.4, .8), (0, 3.6, .6)], lambda t: .62 - .16 * t, grain('#6a5240', '#443428', 3, (3, .6, 3)), 11)
+    for k in range(7):
+        a = k * .9
+        b.path([(-.5, -3.2, .5), (-.5 + .7 * math.cos(a), -3.7, .6 + .7 * math.sin(a)), (-.5 + 1.2 * math.cos(a), -4.0, .7 + 1.2 * math.sin(a))], lambda t: .15 - .11 * t, TRUNK, 5)
+    for k in range(4):
+        clump(b, (rnd.uniform(-.5, .5), -1.8 + k * 1.3, 1.25), .55, grain('#3f7038', '#86b04c', 2), 95 + k, 1, .55)
+        b.path([(0, -1.5 + k, .8), (-.6 + .4 * k, -1.7 + k, 1.6), (-.7 + .5 * k, -1.8 + k, 2.2)], lambda t: .12 - .09 * t, TRUNK, 5)
+    add('trunk', ao=.4, ground=0, solid=b)
+    b, g = MB(), MB()                           # a shop with a torn awning
+    house(b, g, 8, 6, 3.6, rgb('#9a9484'), rgb('#5f6a62'), .5, ((-2.6, 1.7), (2.6, 1.7)), 0)
+    for k in range(9):
+        if k != 6:
+            b.box((.94, 1.7, .08), (-3.75 + k * .94, -3.8, 3.05 - .03 * (k % 2)), (.35, 0, 0), RED if k % 2 else CREAM)
+    b.box((8.4, .3, .9), (0, -3.05, 4.1), col=rgb('#4c6a5c'))
+    for k in range(4):
+        clump(b, (-3 + k * 2, -1, 4.6), .9, grain('#3f7038', '#86b04c', 2), 110 + k, 1, .6)
+    ivy(b, -3.7, -3.1, 4.2, 8, .8), ivy(b, 3.5, -3.1, 4.4, 6, .7)
+    add('shop', ao=1.3, ground=0, solid=b, glow=g)
+    b, g = MB(), MB()                           # the Glasshouse: warm light behind the panes
+    FR = rgb('#dfe6da')
+    b.box((13, 7, .9), (0, 0, .2), col=WALL2)
+    for k in range(9):
+        x = -6 + k * 1.5
+        for y in (-3.3, 3.3):
+            b.box((.16, .16, 3.4), (x, y, 2.3), col=FR)
+        b.path([(x, -3.3, 4), (x, -2.4, 5.3), (x, 0, 6.2), (x, 2.4, 5.3), (x, 3.3, 4)], lambda t: .08, FR, 5)
+        if k < 8:
+            g.box((1.3, .06, 1.45), (x + .75, -3.28, 1.5), col=rgb('#e8c878')), g.box((1.3, .06, 1.45), (x + .75, -3.28, 3.15), col=rgb('#f4dc94')), g.box((1.3, 1.5, .06), (x + .75, -2.85, 4.72), (.95, 0, 0), rgb('#cfe0b0'))
+            clump(b, (x + .75, -3.42, .95 + .35 * (k % 3)), .42, grain('#3f7038', '#86b04c', 2), 120 + k, 1, .9)
+    for z in (.7, 2.32, 4):
+        b.box((12.2, .18, .14), (0, -3.32, z), col=FR)
+    b.box((1.7, .2, 2.7), (0, -3.42, 1.9), col=rgb('#4c6a5c')), b.box((.1, .24, .3), (.5, -3.46, 1.9), col=CREAM)
+    add('glasshouse', ao=1.4, ground=0, solid=b, glow=g)
 done(WORLD)
