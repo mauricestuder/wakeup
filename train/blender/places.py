@@ -54,26 +54,35 @@ for i in range(5):
 add('portal', ao=1.0, ground=-.2, solid=b)
 
 b = MB()                                        # 10 m of wooden bridge
-b.box((10, 3.6, .22), (0, 0, -.38), col=WOOD2)
+b.box((10, 7.6, .22), (0, -2.1, -.38), col=WOOD2)
 for i in range(20):
-    b.box((.44, 5.6, .12), (-4.75 + i * .5, -.9, -.28), (0, 0, rnd.uniform(-.02, .02)), tint(WOOD, .2))
-for y in (-3.5, 1.7):
+    b.box((.44, 8.3, .12), (-4.75 + i * .5, -2.25, -.28), (0, 0, rnd.uniform(-.02, .02)), tint(WOOD, .2))
+for y in (-6.2, 1.7):
     b.box((10, .2, .5), (0, y, -.62), col=WOOD)
     for x in (-5, 0):
         b.box((.12, .12, .95), (x + .1, y, .2), col=WOOD)
     b.box((10, .07, .1), (0, y, .62), col=WOOD)
 for x in (0,):
-    for y, s in ((-3.3, -1), (-1.2, -.3), (1.6, 1)):
+    for y, s in ((-6, -1), (-2.2, -.3), (1.6, 1)):
         b.tube((x, y, -.6), (x, y + s * 2.0, -20), .22, .27, tint(WOOD), 8)
     for z in (-4, -8.5, -13):
         k = -z / 20 * 2
-        b.box((.26, 5.4 + 2 * k, .3), (x, -.85, z), col=tint(WOOD))
+        b.box((.26, 8.1 + 2 * k, .3), (x, -2.2, z), col=tint(WOOD))
     for z in (-1, -5, -9.5):
         for s in (-1, 1):
-            b.tube((x - .15 * s, -.85 - s * 2.6, z), (x - .15 * s, -.85 + s * 3.2, z - 3.8), .09, col=WOOD2, n=5)
+            b.tube((x - .15 * s, -2.2 - s * 3.9, z), (x - .15 * s, -2.2 + s * 4.5, z - 3.8), .09, col=WOOD2, n=5)
 for s in (-1, 1):
-    b.tube((s * 5, 1.7, -.8), (0, 1.7, -4), .12, col=WOOD, n=6), b.tube((s * 5, -3.5, -.8), (0, -3.5, -4), .12, col=WOOD, n=6)
+    b.tube((s * 5, 1.7, -.8), (0, 1.7, -4), .12, col=WOOD, n=6), b.tube((s * 5, -6.2, -.8), (0, -6.2, -4), .12, col=WOOD, n=6)
 add('bridge', ao=1.0, ground=None, solid=b)
+b = MB()                                        # 10 m of bridge for the track behind the train
+b.box((10, 3.2, .22), (0, 0, -.38), col=WOOD2)
+for i in range(20):
+    b.box((.44, 3.6, .12), (-4.75 + i * .5, 0, -.28), (0, 0, rnd.uniform(-.02, .02)), tint(WOOD, .2))
+for y in (-1.5, 1.5):
+    b.tube((0, y, -.6), (0, y * 1.8, -20), .22, .27, tint(WOOD), 8)
+for z in (-4, -8.5, -13):
+    b.box((.26, 3.4 - z / 9, .3), (0, 0, z), col=tint(WOOD))
+add('bridge2', ao=1.0, ground=None, solid=b)
 
 
 # ---------- station

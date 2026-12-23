@@ -290,7 +290,7 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   the train only slows down: jump off, grab what you can and get back on. Then build, and choose one of two tracks.
 - **White North:** it is freezing. Roofs and stations cost warmth; the firebox, the sleeper and fire baskets at stations give it back. Wolves
   jump aboard and follow you up and down, raiders come on snow sleds, and the Snowbreaker throws snow at you and into the firebox.
-- **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold.
+- **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold. The cannon shoots by itself. Each wagon has a pixel painting outside (`blender/art.py` writes `js/art.js`).
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.

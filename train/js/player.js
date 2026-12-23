@@ -30,7 +30,7 @@ export class Player {
       if (this.y <= FLOOR) { this.y = FLOOR; this.on = 'train'; this.vy = 0; this.lock = -1; } else if (this.y >= top) { this.y = top; const d = [this.face, -this.face].find((s) => T.roof(lx + s * 1.25) !== null); if (my > 0 && d) this.off(d, lx); }
       if (this.on === 'climb' && Math.abs(mx) > .4 && !my) { if (this.y > 3.4 && T.roof(lx + Math.sign(mx) * 1.25) !== null) this.off(Math.sign(mx), lx); else { this.on = 'train'; this.vy = 0; } } if (this.on === 'climb' && hit('jump')) { this.on = 'train'; this.vy = 4; }
     } else {
-      this.vx = damp(this.vx, mx * run, this.air ? 6 : 15, dt); this.x += this.vx * dt; this.z = damp(this.z, this.y > 3 ? .1 : .42, 8, dt);
+      this.vx = damp(this.vx, mx * run, this.air ? 6 : 15, dt); this.x += this.vx * dt; this.z = damp(this.z, this.y > 3 ? T.lane(this.x) : .42, 8, dt);
       const y0 = this.y; this.vy -= 24 * dt; this.y += this.vy * dt; const rf = T.roof(this.x); this.air += dt;
       if (rf !== null && y0 >= rf - .72 && this.y <= rf && this.vy <= 0) { this.y = this.y < rf ? Math.min(rf, damp(y0, rf, 25, dt) + .02) : rf; if (rf - this.y < .05) this.y = rf; this.land(); } else if (this.y <= FLOOR) { this.y = FLOOR; this.land(); }
       if (rf !== null && this.y + 1.86 > rf - .25 && this.y < rf - .72) { this.y = Math.min(this.y, rf - 2.11); if (this.vy > 0) this.vy = 0; }        // head under the ceiling

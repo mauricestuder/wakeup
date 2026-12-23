@@ -5,7 +5,7 @@ import { rig, dropRig, made } from './assets.js';
 import { pose, gallop, beast } from './pose.js';
 import { FOES, UNITS, GEAR } from './data.js';
 import { S, lvl, stat, give } from './state.js';
-import { FLOOR, ROOF, centre, gapX, ladderX } from './train.js';
+import { FLOOR, ROOF, centre, gapX, ladderX, GUN } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
 import { sfx } from './audio.js';
 
@@ -59,7 +59,7 @@ export class Life {
         f.cd = f.every; f.r.swing = 1; G.train.hurt(f.goal, f.wreck); sfx.smash(); G.fx.sparks(f.x + f.face * .7, f.y + 1, .8, 4); f.n = (f.n || 0) + 1; if (f.fire && f.n >= 2 && u.fire <= 0) { u.fire = 1; sfx.ignite(); G.alarm('fire', f.goal); } } }
       // feet: roof, platform or floor
       const r = T.roof(f.x); if (f.y > 3) { if (r === null) { f.y = Math.max(FLOOR, f.y - 7 * dt); if (Math.abs(f.x - T.gate(f.x).x) < .8 && S.train[f.goal] && T.roof(f.spot) !== null) f.y = Math.max(f.y, 3.9); } else f.y = damp(f.y, r, 14, dt); } else f.y = Math.max(FLOOR, f.y - 8 * dt);
-      f.x = clamp(f.x, T.tail - .3, f.y > 3 ? 4 : -3.5); f.z = damp(f.z, f.y > 3 ? .1 : .38, 6, dt);
+      f.x = clamp(f.x, T.tail - .3, f.y > 3 ? 4 : -3.5); f.z = damp(f.z, f.y > 3 ? T.lane(f.x) : .38, 8, dt);
     }
     act(f, how, dt, { speed: speed * 1.25, face: f.face, low: f.wind > 0 }); f.r.o.position.set(f.x, f.y, f.z); if (f.wind > 0 && !f.beast) f.r.b.armR.rotation.z = 2.7;
     if (f.kind === 'torcher' && f.st !== 'dead' && Math.random() < dt * 22) { G.fx.fire(f.x + f.face * .5, f.y + .95, f.z + .3, { s: .28, l: .3 }); }
@@ -78,13 +78,14 @@ export class Life {
   }
   // you shoot: at the nearest attacker, or straight ahead when there is nobody
   bow() {
-    const P = this.G.player; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
-    this.shoot(P.x + P.face * .9, P.y + 1.4, P.z + .2, t || { x: P.x + P.face * (P.inside ? 4 : 17), y: P.y + 1.2, z: P.z }); sfx.bow();
+    const P = this.G.player, T = this.G.train; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
+    let room = null; if (!t && P.inside && T.roof(P.x) !== null) { const c = centre(T.unitAt(P.x)); room = [c - 4.4, P.x > -6 ? -2.9 : c + 4.4]; }
+    this.shoot(P.x + P.face * (room ? .3 : .9), P.y + 1.4, room ? .66 : P.z + .2, t, 0, 0, { v: [P.face * 34, room ? 0 : 1.2, 0], room }); sfx.bow();
   }
   // nearest thing the crossbow or the cannon can hit
   targets(far) { const L = []; if (this.boss?.alive) L.push(this.boss.mark()); for (const c of this.cars) if (!c.leave && c.x > this.G.train.tail - 22) L.push({ x: c.x, y: c.pack ? .5 : c.h ? 1.5 : 1.3, z: c.z, car: c }); if (far && this.G.block && this.G.block.x < 95 && this.G.block.x > 9) L.push({ x: this.G.block.x, y: 1, z: 0, block: this.G.block }); return L; }
   aim(R) { const P = this.G.player, in_ = P.inside && this.G.train.roof(P.x) !== null, L = in_ ? [] : this.targets(false); for (const f of this.foes) if (!f.car && f.st !== 'dead' && f.st !== 'jump' && Math.abs(f.y - P.y) < 1.3) L.push({ x: f.x, y: f.y + 1.1, z: f.z, foe: f }); return L.filter((t) => Math.abs(t.x - P.x) < R).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; }
-  shoot(x, y, z, t, big, n) { const o = made(big ? 'ball' : 'bolt'); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, x, y, z, t, k: 0, a: [x, y, z], big, n, d: Math.hypot(t.x - x, t.y - y, t.z - z) }); }
+  shoot(x, y, z, t, big, n, free = {}) { const o = made(big ? 'ball' : 'bolt'); o.position.set(x, y, z); this.G.scene.add(o); this.bolts.push({ o, t, k: 0, a: [x, y, z], big, n, ...(t ? { d: Math.max(.1, Math.hypot(t.x - x, t.y - y, t.z - z)) } : free) }); }
   strike(t, n, big) {
     const G = this.G; if (t.foe) this.damage(t.foe, n, Math.sign(t.foe.x - G.player.x) || 1); else if (t.car) { const c = t.car; if (c.foes.length) this.damage(c.foes[c.foes.length - 1], n, -1); c.hp -= n; if (big && c.hp <= 0 && !c.leave) { for (const f of [...c.foes]) this.damage(f, 99, -1); c.leave = c.t; G.fx.boom(c.x, 1, c.z); sfx.boom(); } if (!c.foes.length) c.leave ||= c.t; }
     else if (t.boss) this.boss?.hurt(n * (big ? this.boss.K.cannon : .5)); else if (t.block && G.block) { G.breakBlock(true); } if (big) { G.fx.boom(t.x, t.y, t.z); sfx.boom(); }
@@ -106,11 +107,34 @@ export class Life {
       else { const w = b.owner, dead = !w || w.gone || w.st === 'dead' || w.alive === false, to = w?.mark ? w.mark() : dead ? { x: b.a[0] + 6, y: 1, z: 8 } : { x: w.x, y: w.y + 1, z: w.z }, k = clamp(b.t / .6); b.x = lerp(b.a[0], to.x, k); b.y = lerp(b.a[1], to.y, k) + Math.sin(k * 3.1416) * 2.4; b.z = lerp(b.a[2], to.z, k); if (k >= 1) { b.gone = true; G.fx.boom(b.x, b.y, b.z); sfx.boom(); if (w?.mark && !dead) w.hurt(w.K.back); else if (!dead) { const c = w.car; this.damage(w, 99, -1); if (c) c.leave ||= c.t; } } }
       b.o.position.set(b.x, b.y, b.z); b.o.rotation.z = b.st === 'lie' ? 0 : b.t * -7; if (b.kind === 'snow') { if (Math.random() < dt * 30) G.fx.snow(b.x, b.y, b.z, 1); } else if (Math.random() < dt * 40) G.fx.sparks(b.x + .15, b.y + .5, b.z, 1, { s: .13 });
     }
-    for (const q of this.bolts) { q.k += dt * (q.big ? 46 : 34) / q.d; const k = clamp(q.k), t = q.t, src = t.foe || t.car; if (src && !src.gone) { t.x = src.x; } q.o.position.set(lerp(q.a[0], t.x, k), lerp(q.a[1], t.y, k) + Math.sin(k * 3.14) * q.d * .03, lerp(q.a[2], t.z, k)); q.o.rotation.set(0, Math.atan2(-(t.z - q.a[2]), t.x - q.a[0]), Math.atan2(t.y - q.a[1], Math.hypot(t.x - q.a[0], t.z - q.a[2]))); if (k >= 1) { q.gone = true; this.strike(t, q.big || q.n || GEAR.bow.dmg[S.gear.bow], !!q.big); } }
+    for (const q of this.bolts) this.stepBolt(q, dt);
     for (const f of this.foes) if (f.gone) dropRig(f.r); for (const b of this.bombs) if (b.gone) { b.o.removeFromParent(); b.ring.removeFromParent(); b.ring.material.dispose(); } for (const b of this.bolts) if (b.gone) b.o.removeFromParent();
     for (const k of ['foes', 'cars', 'bombs', 'bolts']) if (this[k].some((q) => q.gone)) this[k] = this[k].filter((q) => !q.gone);
   }
+  // A bolt or a cannonball flies to its target. Without one, or when the target is gone, it flies on, falls and sticks in what it hits
+  stepBolt(q, dt) {
+    const G = this.G, T = G.train, t = q.t, o = q.o, turn = (x, y, z) => o.rotation.set(0, Math.atan2(-z, x), Math.atan2(y, Math.hypot(x, z)));
+    if (q.in) {                 // stuck: in somebody, in the train or in the ground
+      const a = q.in; if (a.o) { if (a.o.gone || a.o.alive === false) q.gone = true; o.position.set(a.o.x + a.x, (a.o.y || 0) + a.y, (a.o.z || 0) + a.z); } else if (a.ground) { o.position.x -= G.v * dt; if (o.position.x < Math.min(T.tail, G.player.x) - 30) q.gone = true; } return;
+    }
+    if (t) {
+      const c = t.car, f = t.foe || c?.foes[c.foes.length - 1], w = f || c; if (w && !w.gone) { t.x = w.x; if (c && f) { t.y = f.y + 1; t.z = f.z; } }
+      q.k += dt * (q.big ? 46 : 34) / q.d; const k = clamp(q.k), p = [o.position.x, o.position.y, o.position.z]; o.position.set(lerp(q.a[0], t.x, k), lerp(q.a[1], t.y, k) + Math.sin(k * 3.14) * q.d * .03, lerp(q.a[2], t.z, k)); turn(t.x - q.a[0], t.y - q.a[1], t.z - q.a[2]);
+      if (dt > 0 && k < 1) q.v = [(o.position.x - p[0]) / dt, (o.position.y - p[1]) / dt, (o.position.z - p[2]) / dt];
+      const lost = t.foe ? t.foe.gone || t.foe.st === 'dead' : c ? c.gone : t.boss ? !this.boss?.alive : t.block ? G.block !== t.block : false;
+      if (lost) { q.t = null; q.v ||= [t.x > q.a[0] ? 30 : -30, 0, 0]; } else if (k >= 1) { const s = Math.sign(t.x - q.a[0]) || 1, h = w || (t.boss && this.boss); this.strike(t, q.big || q.n || GEAR.bow.dmg[S.gear.bow], !!q.big); if (q.big || !h) q.gone = true; else this.stick(q, { o: h, x: t.x - h.x - s * .3, y: t.y - (h.y || 0), z: t.z - (h.z || 0) + .12 }); }
+      return;
+    }
+    const v = q.v; v[1] -= (q.big ? 24 : 13) * dt; let x = o.position.x + v[0] * dt, y = o.position.y + v[1] * dt, z = o.position.z + v[2] * dt; turn(...v);
+    if (q.room) { const e = q.room[v[0] > 0 ? 1 : 0]; if ((x - e) * v[0] >= 0) { o.position.set(e - Math.sign(v[0]) * .1, y, z); sfx.clunk(); return this.stick(q, {}); } }      // the end wall of the wagon
+    const wall = T.roof(x); if (q.a[1] > 3.5 && Math.abs(z) < 1.6 && wall !== null && T.roof(o.position.x) === null && y < wall - .1 && y > FLOOR) { o.position.set(o.position.x, y, z); return this.stick(q, {}); }      // it fell between two wagons and hits the next one
+    const r = Math.abs(z) < 1.6 && x < 5 && x > T.tail - .4 ? (y > 3 || o.position.y > 3 ? T.roof(x) ?? FLOOR : FLOOR) : null, low = r ?? -.28;
+    if (y <= low) { y = low; o.position.set(x, y + .06, z); if (q.big) { q.gone = true; G.fx.boom(x, y + .3, z); sfx.boom(); } else this.stick(q, r === null ? { ground: 1 } : {}); return; }
+    o.position.set(x, y, z);
+  }
+  // not more than 8 of them at a time
+  stick(q, a) { q.in = a; const L = this.bolts.filter((b) => b.in && !b.gone); if (L.length > 8) L[0].gone = true; }
   // the cannon on the roof
   cannonAim() { const c = centre(S.train.findIndex((u) => u.k === 'cannon')); return this.targets(true).sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || Math.abs(a.x - c) - Math.abs(b.x - c))[0]; }
-  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(-(t.z), t.x - c); T.gun.kick = 1; const a = T.gun.yaw; this.shoot(c + Math.cos(a) * 1.8, 4.95, -Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1]); this.G.fx.smoke(c + Math.cos(a) * 2, 5, -Math.sin(a) * 2, .3, { l: .9 }); this.G.fx.sparks(c + Math.cos(a) * 2, 5, -Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
+  cannon() { const i = S.train.findIndex((u) => u.k === 'cannon'), t = this.cannonAim(); if (!t) return false; const c = centre(i), T = this.G.train; T.gun.yaw = Math.atan2(GUN - t.z, t.x - c); T.gun.kick = 1; const a = T.gun.yaw; this.shoot(c + Math.cos(a) * 1.8, 4.95, GUN - Math.sin(a) * 1.8, t, UNITS.cannon.dmg[S.train[i].lv - 1]); this.G.fx.smoke(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, .3, { l: .9 }); this.G.fx.sparks(c + Math.cos(a) * 2, 5, GUN - Math.sin(a) * 2, 9); this.G.shake = Math.max(this.G.shake, .35); sfx.cannon(); return true; }
 }
