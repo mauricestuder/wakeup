@@ -18,7 +18,7 @@ const ROOT = path.join(__dirname, '..'), MT = { '.js': 'text/javascript', '.html
   });
   ok(!cut.length, 'no part of the train cuts through people' + (cut.length ? ': ' + cut.join(', ') : ''));
   // the game: everything that meets
-  for (const w of [0, 1, 2, 3]) {
+  for (const w of [0, 1, 2, 3, 4]) {
     const r = await p.evaluate(async (w) => {
       const { LANES: LN } = await import(new URL('js/data.js', location.href.split('?')[0])), hits = {}, kinds = new Set(); T.reset(0); Object.assign(T.S, { world: w, leg: 3, seed: 7 + w, fire: 50, v: 10, coal: 9, hp: 100, crew: ['mia', 'finn', 'otto', 'rosa'] }); T.S.train = ['engine', 'tender', 'sleeper', 'storage', 'cannon', 'lookout', 'crane'].map((k) => T.unit(k)); document.querySelector('#screen').hidden = true; T.begin(); T.G.state = 'play';
       const G = T.G, P = G.player, L = G.life; G.leg.events = [{ t: 'hooks', s: 120, n: 3 }]; G.leg.zeds = 0; T.begin({ leg: G.leg }); G.state = 'play'; const D0 = T.S.D;

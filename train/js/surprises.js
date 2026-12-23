@@ -75,15 +75,17 @@ export class Odds {
     }; return q;
   }
   // stars fall on the roofs. Do not stand in a ring; what has landed is hot, but worth something
-  stars() {
-    const G = this.G, T = G.train, q = { n: 0, L: [], next: 2, free: () => { for (const s of q.L) { s.o.removeFromParent(); s.ring.removeFromParent(); s.ring.material.dispose(); } } }; G.say('Falling stars! Stay out of the rings, then grab the pieces before they burn your roof.', 7); sfx.wisp();
+  // rain of embers on the Ash Coast: no treasure, but they burn. Run over them in time and you even get a bit of coal
+  embers() { return this.stars(true); }
+  stars(hot) {
+    const G = this.G, T = G.train, q = { n: 0, L: [], next: 2, free: () => { for (const s of q.L) { s.o.removeFromParent(); s.ring.removeFromParent(); s.ring.material.dispose(); } } }; G.say(hot ? 'Embers rain down! Stay out of the rings, then kick them off the roofs before they burn!' : 'Falling stars! Stay out of the rings, then grab the pieces before they burn your roof.', 7); hot ? sfx.warn() : sfx.wisp();
     q.step = (dt) => {
-      if (q.n < 9) this.want = .5; if ((q.next -= dt) < 0 && q.n < 9 && !G.crawl) { q.next = 1.5; q.n++; const P = G.player; let x = Math.random() < .45 && P.y > 3 && !P.inside ? P.x + R(-2.5, 2.5) : R(T.tail + 2, -7); for (let i = 0; i < 9 && (T.roof(x) === null || x > -4); i++) x = R(T.tail + 2, -7); const y = T.sky(x) ?? FLOOR, o = made('star'), ring = new THREE.Mesh(G.life.ringG, pixel(new THREE.MeshBasicMaterial({ color: '#fee761', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }), 'ring')); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, .1); G.scene.add(o, ring); q.L.push({ o, ring, x, y, t: 0 }); sfx.fall(); }
+      const N = hot ? 11 : 9; if (q.n < N && !hot) this.want = .5; if ((q.next -= dt) < 0 && q.n < N && !G.crawl) { q.next = hot ? 1.2 : 1.5; q.n++; const P = G.player; let x = Math.random() < .45 && P.y > 3 && !P.inside ? P.x + R(-2.5, 2.5) : R(T.tail + 2, -7); for (let i = 0; i < 9 && (T.roof(x) === null || x > -4); i++) x = R(T.tail + 2, -7); const y = T.sky(x) ?? FLOOR, o = made(hot ? 'ash_ember' : 'star'), ring = new THREE.Mesh(G.life.ringG, pixel(new THREE.MeshBasicMaterial({ color: '#fee761', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }), 'ring')); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, .1); G.scene.add(o, ring); q.L.push({ o, ring, x, y, t: 0 }); sfx.fall(); }
       const P = G.player; for (const s of q.L) { s.t += dt; const k = clamp(s.t / 1.5), on = P.on !== 'ground' && Math.abs(P.y - s.y) < 1.7; s.o.position.set(s.x + (1 - k) * 9, s.y + .25 + (1 - k) * 17, LANES.front); if (k < 1) { s.o.rotation.z = s.t * 9; if (Math.random() < dt * 60) G.fx.fire(s.o.position.x, s.o.position.y, LANES.front, { s: .5, l: .4 }); continue; }
         if (!s.hit) { s.hit = 1; s.ring.visible = false; s.o.rotation.z = 0; G.fx.sparks(s.x, s.y + .3, .3, 16); sfx.clang(); G.shake = Math.max(G.shake, .3); if (on && Math.abs(P.x - s.x) < 1.9) P.hurt(16, Math.sign(P.x - s.x) || 1); }
-        else if (on && Math.abs(P.x - s.x) < .95) { s.gone = 1; G.got(give(any([{ iron: 4 }, { iron: 4 }, { gears: 2 }, { gold: 1 }])), s.x, s.y + 2); sfx.take(); } if (Math.random() < dt * 7) G.fx.fire(s.x, s.y + .4, .2, { s: .3, l: .4 });
-        if (s.t > 11 && !s.gone) { s.gone = 1; const u = S.train[T.unitAt(s.x, s.y)]; if (u && u.hp > 0 && u.fire <= 0 && Math.random() < .4) { u.fire = 1; sfx.ignite(); G.alarm('fire', T.unitAt(s.x, s.y)); } } }
-      for (const s of q.L) if (s.gone) { s.o.removeFromParent(); s.ring.removeFromParent(); s.ring.material.dispose(); } q.L = q.L.filter((s) => !s.gone); if ((q.n > 8 || G.crawl) && !q.L.length) q.gone = true;
+        else if (on && Math.abs(P.x - s.x) < .95) { s.gone = 1; G.got(give(hot ? { coal: 1 } : any([{ iron: 4 }, { iron: 4 }, { gears: 2 }, { gold: 1 }])), s.x, s.y + 2); sfx.take(); } if (Math.random() < dt * 7) G.fx.fire(s.x, s.y + .4, .2, { s: .3, l: .4 });
+        if (s.t > (hot ? 8 : 11) && !s.gone) { s.gone = 1; const u = S.train[T.unitAt(s.x, s.y)]; if (u && u.hp > 0 && u.fire <= 0 && Math.random() < (hot ? .65 : .4)) { u.fire = 1; sfx.ignite(); G.alarm('fire', T.unitAt(s.x, s.y)); } } }
+      for (const s of q.L) if (s.gone) { s.o.removeFromParent(); s.ring.removeFromParent(); s.ring.material.dispose(); } q.L = q.L.filter((s) => !s.gone); if ((q.n >= N || G.crawl) && !q.L.length) q.gone = true;
     }; return q;
   }
   crows() { const G = this.G, L = flock(G.life, 'crow', Math.min(5, 2 + G.train.n - 2)); G.say('Crows! They steal your cargo from the roofs. Chase them away!', 6); return { step() { if (L.every((f) => f.gone || f.st === 'dead')) this.gone = true; } }; }

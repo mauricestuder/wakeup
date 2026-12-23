@@ -5,8 +5,8 @@ const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
   hard: false, seed: (Math.random() * 1e9) | 0, world: 0, leg: 0, track: 'main', task: null, side: 0, sides: 0, sw: 0, at: 'leg', push: 0, again: 0, train: [unit('engine'), unit('tender'), unit('sleeper')], mats: { wood: 0, iron: 0, gears: 0, gold: 0 }, fresh: {},
-  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, boiler: 0, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 0, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
-  stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0 }, end: false,
+  gear: { wrench: 1, bow: 0, shovel: 1, coat: 1, boots: 1 }, boiler: 0, hp: HEALTH, warm: 100, parts: WORLDS.length, tut: null, crew: [], food: 0, ripe: 0, fed: 0, clog: 0, charge: 0, coal: 24, fire: 55, gap: DRIVE.gapStart, D: 0, v: 0, done: {}, got: {}, home: 0, coalAt: 24, seen: {}, bossDead: false, haven: false,
+  stats: { legs: 0, foes: 0, coal: 0, falls: 0, wagons: 0, time: 0, out: 0 }, end: false,
 });
 export const load = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; } };
 export const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -67,7 +67,7 @@ export function restartLeg() { if (S.task) { S.task.c = 0; S.task.bad = 0; } S.D
 // returns 'station' (back to the last station), 'wagon' (the last wagon is gone) or 'haven' (nothing left, back to the start of this world)
 // out: the fire is dead, on Hard that takes you back to the last Haven, whatever you have
 export function lose(out) {
-  S.stats.falls++; if (!S.hard) S.again++;                       // on Calm the Dusk gets a little slower every time you fail a leg
+  S.stats.falls++; if (out) S.stats.out++; if (!S.hard) S.again++;                       // on Calm the Dusk gets a little slower every time you fail a leg
   if (!S.hard) { loseCargo(); restartLeg(); return { how: 'station' }; }
   if (S.train.length > 2 && !out) { const u = S.train.pop(); S.stats.wagons++; S.hp = stat.health(); S.warm = 100; S.gap = Math.max(S.gap, DRIVE.gapFail); S.fire = Math.max(S.fire, 60); for (const q of S.train) q.fire = 0; const e = has('engine'); e.hp = Math.max(e.hp, maxHp(e) * .4); for (const k in S.mats) S.mats[k] = Math.min(S.mats[k], stat.cap()); return { how: 'wagon', unit: u }; }
   loseCargo(); S.leg = 0; S.side = 0; S.track = 'main'; { const k = !out && ['tender', 'sleeper'].find((q) => !has(q)); if (k) S.train.push(unit(k)); } S.coalAt = 24; restartLeg(); return { how: 'haven' };

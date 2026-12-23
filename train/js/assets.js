@@ -6,7 +6,7 @@ import { pixel } from './look.js';
 
 const src = {}, base = (m) => m.name.replace(/[._]?\d+$/, '');
 const L = new GLTFLoader(), loaded = {};
-const file = (f) => (loaded[f] ||= L.loadAsync(`models/${f}.glb`).then((g) => { g.scene.updateMatrixWorld(true); const pre = ['hills', 'canyon', 'north', 'city'].includes(f) ? f + '_' : ''; for (const o of [...g.scene.children]) { o.position.set(0, 0, 0); src[pre + o.name] = o; } }));
+const file = (f) => (loaded[f] ||= L.loadAsync(`models/${f}.glb`).then((g) => { g.scene.updateMatrixWorld(true); const pre = ['hills', 'canyon', 'north', 'city', 'ash'].includes(f) ? f + '_' : ''; for (const o of [...g.scene.children]) { o.position.set(0, 0, 0); src[pre + o.name] = o; } }));
 export async function loadAll(names, onProgress = () => {}) { let n = 0; await Promise.all(names.map(async (f) => { await file(f); onProgress(++n / names.length); })); }
 export const has = (n) => !!src[n];
 export function model(name, own = 'thing') {
@@ -38,7 +38,7 @@ export function merge(group) {
   for (const L of by.values()) { const m = new THREE.Mesh(join(L.map((o) => [o.geometry, o.matrixWorld])), L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; out.add(m); } return out;
 }
 // the same, but made once: every copy shares the geometry. Small things are flat layers, so that nobody is ever half inside of them
-export const FLAT = new Set('coal wood iron gears gold crate chest load bomb tnt keg rubble snowball ball bolt star wisp balloon claw pump hay ore fruitcactus icebox fishing drinks cart apples bucket warmlamp bananas'.split(' '));
+export const FLAT = new Set('coal wood iron gears gold crate chest load bomb tnt keg rubble snowball ball bolt star wisp balloon claw pump hay ore fruitcactus icebox fishing drinks cart apples bucket warmlamp bananas ash_lifeboat ash_stove ash_oil ash_bowl ash_ember ash_duskhand'.split(' '));
 const once = {}; export const made = (name) => (once[name] ||= merge(model(name, FLAT.has(name) ? 'flat' : 'thing'))).clone();
 // a figure as one skinned mesh: every limb is a bone. rig.b.armL etc. are the joints
 const rigs = {};

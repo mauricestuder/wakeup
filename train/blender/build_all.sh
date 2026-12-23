@@ -6,4 +6,4 @@ cd "$(dirname "$0")"
 PY=${PY:-python3}
 "$PY" art.py
 "$PY" trainset.py engine & "$PY" trainset.py wagons & "$PY" people.py & "$PY" damage.py & "$PY" places.py & "$PY" things.py & "$PY" railway.py & "$PY" decay.py & wait
-"$PY" scenery.py hills & "$PY" scenery.py canyon & "$PY" scenery.py north & "$PY" scenery.py city & wait
+"$PY" scenery.py hills & "$PY" scenery.py canyon & "$PY" scenery.py north & "$PY" scenery.py city & "$PY" scenery.py ash & wait

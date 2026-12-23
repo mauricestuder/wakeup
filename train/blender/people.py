@@ -571,6 +571,7 @@ ape('ape', rgb('#6a4634'), rgb('#c49a78'), rgb('#4a2f26'))
 ape('kong', rgb('#3a4466'), rgb('#8b8f9a'), rgb('#262b44'), 2.5, True)
 bird('roc', rgb('#2f7a78'), rgb('#e8b05a'), rgb('#1c4a58'), rgb('#f0a03a'), rgb('#ffffff'), 2.1)
 man('gardener', rgb('#4f8a4a'), rgb('#356434'), rgb('#7a6248'), rgb('#33261e'), hat='brim', hatc=rgb('#d8b45a'), scarf=rgb('#e88ab0'), apron=rgb('#c8a878'), hair=rgb('#dcd8cc'))
+man('lightkeeper', rgb('#e8b43a'), rgb('#b8862a'), rgb('#3a4466'), rgb('#22242a'), hat='brim', hatc=rgb('#d89a2a'), beard=rgb('#e6e2d8'), scarf=rgb('#35688f'), hair=rgb('#e6e2d8'))
 rl = random.Random(12)
 for name, w, h in (('vinelow', 2.3, .95), ('vineroof', 2.3, .45)):     # they grow on the wagons, piece by piece
     b = MB()
