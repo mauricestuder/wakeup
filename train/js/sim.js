@@ -20,9 +20,9 @@ export function drive(d, o, dt) {
   return d;
 }
 // how the distance to the Dusk changes: at a station it comes closer slowly, and it does not gain while you pull out
-const station = (d, o) => { const q = d.v - (o.stop !== undefined ? K.duskCrawl : chase(d.gap, o, d.v)); return o.stop !== undefined ? Math.max(q, -1.2 * clamp(d.gap / 80)) : o.out ? Math.max(0, q) : q; };
+const station = (d, o) => { const q = d.v - (o.stop !== undefined ? K.duskCrawl : chase(d.gap, o, d.v, d.fire)); return o.stop !== undefined ? Math.max(q, -1.2 * clamp(d.gap / 80)) : o.out ? Math.max(0, q) : q; };
 // how fast the Dusk is
-export const chase = (gap, o, v = 0) => o.dusk * (1 + K.pullMax * clamp((gap - K.pull) / (K.gapMax - K.pull)) - (o.surge ? 0 : (o.slack ?? K.slack[0]) * clamp((K.hang - gap) / 80))) + (o.surge ? Math.max(STORM.base + gap * STORM.per, v - o.dusk + 3.5 + gap * .02) : 0);
+export const chase = (gap, o, v = 0, fire = 100) => o.dusk * (1 + K.pullMax * clamp((gap - K.pull) / (K.gapMax - K.pull)) - (o.surge ? 0 : (o.slack ?? K.slack[0]) * clamp((fire - K.lazy[0]) / (K.lazy[1] - K.lazy[0])) * clamp((K.hang - gap) / 80))) + (o.surge ? Math.max(STORM.base + gap * STORM.per, v - o.dusk + 3.5 + gap * .02) : 0);
 // the speed follows the fire in a straight line: twice the fire, twice as much faster
 export function target(fire, o) {
   const pull = UNITS.engine.pull[o.engine - 1], load = clamp(o.n / pull, 0, 1.6);
