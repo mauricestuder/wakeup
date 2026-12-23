@@ -5,9 +5,13 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 export const DRIVE = {
   shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
   v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 2.5, slow: 85,
-  gapStart: 260, gapMax: 520, gapFail: 230, duskCrawl: 4.1,
+  gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 3,
+  pull: 120, pullMax: .3,                                 // farther away than this the Dusk gets faster, up to 30 %, so you never lose it
+  hang: 110, slack: [.46, .32],                             // closer than this it gets slower (Calm, Hard): it hangs right behind you and only gets you if the fire dies
 };
 
+// a surge: for up to time seconds the Dusk is faster by base + gap * per, and always faster than you, until it is at stop. Below near lightning strikes, below dark the light goes
+export const STORM = { time: 30, base: 4, per: .035, stop: 45, near: 95, dark: 170, first: 2, every: [3.8, 6.5], warn: 1, hurt: 13, fire: .35, you: 22 };
 // coal is precious, and most of it hangs over the track. places: how often sacks hang there on a leg, row: how many in a row, hook: coal in each.
 // sacks: how many lie at a station, sack: coal in each, haven: what a Haven gives you
 export const COAL = { places: 2, row: 4, hook: 4, sacks: 2, sack: 3, haven: 22 };
@@ -47,22 +51,22 @@ export const GEAR = {
 };
 
 export const FOES = {
-  raider: { hp: 30, speed: 2.6, hit: 9, wreck: 6, every: 1.3, size: 1 },
-  torcher: { hp: 24, speed: 3, hit: 7, wreck: 3, every: 1.5, size: 1, fire: 3.2 },
-  trapper: { hp: 60, speed: 2.4, hit: 15, wreck: 10, every: 1.6, size: 1.05 },
-  wolf: { hp: 26, speed: 5.2, hit: 9, wreck: 2, every: 1.4, size: .92, beast: 1 },
-  bruiser: { hp: 85, speed: 1.7, hit: 20, wreck: 13, every: 2, size: 1.16 },
+  raider: { hp: 30, speed: 2.9, hit: 12, wreck: 8, every: 1.3, size: 1 },
+  torcher: { hp: 24, speed: 3.3, hit: 9, wreck: 4, every: 1.5, size: 1, fire: 3.2 },
+  trapper: { hp: 60, speed: 2.4, hit: 19, wreck: 13, every: 1.6, size: 1.05 },
+  wolf: { hp: 26, speed: 5.2, hit: 12, wreck: 3, every: 1.4, size: .92, beast: 1 },
+  bruiser: { hp: 85, speed: 1.7, hit: 26, wreck: 17, every: 2, size: 1.16 },
 };
 export const BOSS = {
-  chief: { name: 'The Raider Chief', hp: 130, back: 22, cannon: .8, every: 2.9, fuse: 3.4 },
-  iron: { name: 'Ironhead', hp: 230, back: 24, cannon: .8, every: 2.5, fuse: 3.2, tall: 1 },
-  plough: { name: 'The Snowbreaker', hp: 310, back: 28, cannon: .8, every: 1.9, fuse: 3.2, tall: 1 },
+  chief: { name: 'The Raider Chief', hp: 170, back: 22, cannon: .8, every: 2.9, fuse: 3.4 },
+  iron: { name: 'Ironhead', hp: 300, back: 24, cannon: .8, every: 2.5, fuse: 3.2, tall: 1 },
+  plough: { name: 'The Snowbreaker', hp: 400, back: 28, cannon: .8, every: 1.9, fuse: 3.2, tall: 1 },
 };
 
 export const WORLDS = [
   { id: 'hills', name: 'Green Hills', legs: 6, dusk: 10.2, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
-  { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.9, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
-  { id: 'north', name: 'White North', legs: 6, dusk: 11.1, rule: 'It is freezing. Roofs and stations make you cold. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
+  { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.5, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
+  { id: 'north', name: 'White North', legs: 6, dusk: 10.7, rule: 'It is freezing. On a roof you freeze in a quarter of a minute. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
 ];
 export const NAMES = {
   hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],
@@ -81,4 +85,4 @@ export const TRACKS = {
 export const SAFE_BRIDGE = 9;
 export const HEALTH = 100;
 // warmth 0..100, per second. Colder: outside, on a roof, at night. coat: how much of it gets through
-export const COLD = { roof: 2.7, ground: 2.3, open: 1.4, inside: .35, night: 1.2, coat: [1, .72, .5], firebox: 17, sleeper: 9, basket: 15, hurt: 4 };
+export const COLD = { roof: 6.5, ground: 5, open: 3.4, inside: 1.2, night: 1.25, coat: [1, .72, .5], firebox: 20, sleeper: 11, basket: 18, hurt: 7, slow: 30 };

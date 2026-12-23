@@ -17,7 +17,7 @@ export class Life {
   get danger() { return this.foes.some((f) => f.st !== 'dead') || this.cars.some((c) => !c.leave) || !!this.boss; }
   // ---- a raid
   raid(e) { if (e.by === 'horse') e.foes.forEach((k, i) => this.horse(k, i)); else if (e.by === 'wolves') { e.foes.forEach((k, i) => this.wolf(k, i)); sfx.howl(); return; } else if (e.by === 'sled') for (let i = 0; i < e.foes.length; i += 2) this.sled(e.foes.slice(i, i + 2), i / 2); else for (let i = 0; i < e.foes.length; i += 3) this.car(e.foes.slice(i, i + 3), i / 3); sfx.horn(); }
-  foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0 }; if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
+  foe(kind, x, y, z) { const f = { kind, ...FOES[kind], x, y, z, r: rig(kind), st: 'ride', t: 0, cd: 1, face: 1, vx: 0, wind: 0 }; { const l = this.G.leg?.lvl || 0, k = stat.foe(); f.hp *= k * (1 + .045 * l); f.hit *= k * (1 + .03 * l); f.wreck *= k * (1 + .035 * l); } if (lvl('lookout') > 2) f.hp *= .75; f.max = f.hp; f.r.o.scale.setScalar(f.size); this.G.scene.add(f.r.o); this.foes.push(f); return f; }
   car(kinds, n) {
     const o = new THREE.Group(); o.add(made('handcar')); const p = made('pump'); p.position.y = 1.5; o.add(p); this.G.scene.add(o); const T = this.G.train, i = 1 + ((Math.random() * (T.n - 1)) | 0), c = { o, p, x: T.tail - 34 - n * 7, z: 4.6, to: gapX(i) + rnd(-1, 1) + n * -5, t: 0, hp: 40, foes: [], next: 1.4, i };
     kinds.forEach((k, q) => { const f = this.foe(k, c.x, .8, 4.6); f.car = c; f.off = q === 0 ? -1.15 : q === 1 ? 1.15 : 0; f.r.o.rotation.y = q === 1 ? Math.PI : 0; c.foes.push(f); }); this.cars.push(c); return c;

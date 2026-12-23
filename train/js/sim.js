@@ -1,8 +1,8 @@
 // How the train drives: fire, coal, speed and the distance to the Dusk. No graphics here, so it also runs in Node.
-import { DRIVE as K, UNITS } from './data.js';
+import { DRIVE as K, STORM, UNITS } from './data.js';
 import { clamp } from './noise.js';
 
-// d: { fire, coal, v, gap, D, hot }   o: { n units, engine level, dead: broken wagons, brake, crawl, halt, dusk, engineHp 0..1 }
+// d: { fire, coal, v, gap, D, hot }   o: { n units, engine level, dead: broken wagons, brake, crawl, halt, dusk, surge, engineHp 0..1 }
 export function drive(d, o, dt) {
   const burn = K.decay + K.burnFull * (d.fire / 100);
   d.fire = clamp(d.fire - (burn + (o.brake ? (d.fire > K.vent ? K.cool : K.coolLow) : 0)) * dt, 0, K.max);
@@ -15,9 +15,11 @@ export function drive(d, o, dt) {
   const a = want > d.v || !(o.brake || o.crawl || o.halt) ? K.accel : K.brake;
   d.v += clamp(want - d.v, -a * dt, a * dt);
   d.D += d.v * dt;
-  if (!o.halt) d.gap = Math.min(K.gapMax, d.gap + (d.v - (o.crawl ? K.duskCrawl : o.dusk)) * dt);
+  if (!o.halt) d.gap = Math.min(K.gapMax, d.gap + (d.v - (o.crawl ? K.duskCrawl : chase(d.gap, o, d.v))) * dt);
   return d;
 }
+// how fast the Dusk is
+export const chase = (gap, o, v = 0) => o.dusk * (1 + K.pullMax * clamp((gap - K.pull) / (K.gapMax - K.pull)) - (o.surge ? 0 : (o.slack ?? K.slack[0]) * clamp((K.hang - gap) / 80))) + (o.surge ? Math.max(STORM.base + gap * STORM.per, v - o.dusk + 3.5 + gap * .02) : 0);
 // the speed follows the fire in a straight line: twice the fire, twice as much faster
 export function target(fire, o) {
   const pull = UNITS.engine.pull[o.engine - 1], load = clamp(o.n / pull, 0, 1.6);

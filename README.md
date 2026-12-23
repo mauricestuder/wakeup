@@ -299,6 +299,8 @@ Play it at https://mauricestuder.github.io/wakeup/train/
   moves (`TRAIN` in `js/look.js`). Trees, houses and things are drawn as if the camera stood right in front of them (`SPRITE`), so they keep their form while they pass.
   Dark lines: always all around the train, people, attackers and things to pick up, never around the land.
 - **Coal** is scarce, and most of it hangs over the track: jump for the sacks. All amounts are in `COAL` in `js/data.js`, `test/sim.mjs` checks that it still lasts. Going to another tab or window pauses the game.
+- **The Dusk** races up to the train about twice on every leg (`js/storm.js`, numbers in `STORM` and `DRIVE`). When it is close, it gets dark and lightning hits the last wagons.
+- **Settings** (title and pause menu, `js/settings.js`): loudness of everything, music, sounds, train and wind; pixels; graphics.
   Pause, Pixels: clean, big or with dots (or `?look=big`).
 - **Damage:** below 40 % a wagon gets a hole and a yellow sign, at 0 it has more holes, is darker, smokes and has a red sign (`HARM` in `js/train.js`, models
   from `blender/damage.py`). A broken wagon stops working and makes the train 5 % slower, a broken engine drives at 55 %. Too hot: the engine

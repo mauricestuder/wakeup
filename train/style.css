@@ -135,3 +135,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pixel #cars i { width: 42px; height: 21px; } .pixel #cars i.engine { width: 47px; } .pixel #cars .bad { border-color: #feae34; } .pixel #cars .dead { background: repeating-linear-gradient(45deg, #e43b44 0 6px, #3e2731 6px 12px); border-color: #e43b44; animation: blink .4s steps(2) infinite alternate; }
 @media (max-width: 760px), (max-height: 460px) { .pixel #cars i { width: 24px; height: 15px; } .pixel #cars i.engine { width: 27px; } }
 .card .hp.out { color: #a22633; }
+/* settings */
+.vol { display: grid; gap: 4px; margin: 4px 0 14px; } .vol label { display: grid; grid-template-columns: 8.2em 1fr 2.4em; align-items: center; gap: 12px; min-height: 44px; font-size: 22px; } .vol b { text-align: right; font-variant-numeric: tabular-nums; } .vol .off { opacity: .6; }
+.vol input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: none; }
+.vol input::-webkit-slider-runnable-track { height: 14px; background: linear-gradient(90deg, #f77622 var(--v), #181425 var(--v)); } .vol input::-moz-range-track { height: 14px; background: linear-gradient(90deg, #f77622 var(--v), #181425 var(--v)); }
+.vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 30px; margin-top: -8px; background: #fff; border: 3px solid #181425; } .vol input::-moz-range-thumb { width: 12px; height: 24px; background: #fff; border: 3px solid #181425; border-radius: 0; }
+.vol input:focus-visible { outline: 3px solid #181425; outline-offset: -4px; } .duo { grid-template-columns: 1fr 1fr; }
+#gap.surge { color: #ff9de6; animation: blink .4s infinite alternate; }
+#screen.set #btns { max-width: none; width: min(520px, 100%); } #screen.set :is(h1, #sub) { display: none; } #screen.set #btns .sheet { width: auto; margin: 0; }
+#screen.set #btns .sheet button { padding: 10px 16px; margin: 0; text-align: center; font-size: 20px; color: var(--ink); text-shadow: none; border-image: var(--f-btn) 6 fill / 18px; } #screen.set #btns .sheet button.big { border-image-source: var(--f-btnbig); color: #fff; } #screen.set:not(.tall) .title { width: min(620px, 100%); } #screen.set:not(.tall) #btns { width: 100%; }
+@media (max-height: 460px) { .vol { margin: 0 0 8px; gap: 0; grid-template-columns: 1fr 1fr; column-gap: 22px; } .vol label { min-height: 38px; font-size: 18px; grid-template-columns: 6.4em 1fr 1.8em; gap: 8px; } .vol input { height: 38px; } }
+@media (max-width: 420px) { .vol label { grid-template-columns: 6.4em 1fr 2em; gap: 8px; font-size: 19px; } }
+.set .sheet { width: min(620px, 100%); }
