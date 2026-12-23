@@ -1,5 +1,5 @@
 // What is saved, and the numbers that follow from it.
-import { UNITS, GEAR, BASECAP, DRIVE, HEALTH, WORLDS, WORN } from './data.js';
+import { UNITS, GEAR, BASECAP, DRIVE, COLD, HEALTH, WORLDS, WORN } from './data.js';
 const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
@@ -26,8 +26,8 @@ export const wear = (u) => { const p = u.hp / maxHp(u); return p <= 0 ? 2 : p < 
 export const stat = {
   pull: () => UNITS.engine.pull[has('engine').lv - 1], coal: () => UNITS.tender.coal[(has('tender')?.lv || 1) - 1],
   cap: () => { const u = has('storage'); return u ? UNITS.storage.cap[u.lv - 1] : BASECAP; }, health: () => { const u = has('sleeper'); return u ? UNITS.sleeper.health[u.lv - 1] : HEALTH; },
-  run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1] * (S.fed > 0 ? 1.15 : 1), hit: () => GEAR.wrench.dmg[S.gear.wrench - 1] * (S.fed > 0 ? 1.4 : 1), armour: () => GEAR.coat.armour[S.gear.coat - 1],
-  dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - .06 * Math.min(7, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
+  run: () => 5.4 * GEAR.boots.speed[S.gear.boots - 1] * (S.fed > 0 ? 1.15 : 1) * (S.warm < COLD.slow ? .8 : 1), hit: () => GEAR.wrench.dmg[S.gear.wrench - 1] * (S.fed > 0 ? 1.4 : 1), armour: () => GEAR.coat.armour[S.gear.coat - 1],
+  dusk: (base) => base * (lvl('lookout') > 1 ? .92 : 1) * (1 - .06 * Math.min(7, S.again)), foe: () => (S.hard ? 1.15 : 1) * (1 - .08 * Math.min(6, S.again)), sight: () => (lvl('lookout') ? 900 : 260),
 };
 export const canPay = (c) => Object.entries(c).every(([k, n]) => (S.mats[k] || 0) >= n);
 export const pay = (c) => { for (const k in c) { S.mats[k] -= c[k]; } for (const k in c) S.fresh[k] = Math.min(S.fresh[k] || 0, S.mats[k]); };

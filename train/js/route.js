@@ -23,7 +23,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   else {
     // places for events every 330 m or so, mixed
     const row = Math.round(COAL.row * clamp(T.coal, .75, 1.1)), slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
-    const raids = Math.max(1, Math.round((1.3 + lvl * .16) * T.foes)), kinds = [];
+    const raids = Math.max(1, Math.round((1.9 + lvl * .17) * T.foes)), kinds = [];
     for (let i = 0; i < Math.min(raids, slots.length - 1); i++) kinds.push('raid');
     const others = ['tunnel', ...(lvl > 0 ? ['block'] : []), ...(T.blocks ? ['block', 'block'] : []), ...(world === 1 ? ['bridge', 'bridge'] : ['bridge']), 'hooks', 'tunnel', 'hooks'];
     while (kinds.length < slots.length) kinds.push(others[(kinds.length * 7 + leg + ((r() * 3) | 0)) % others.length]);
@@ -31,7 +31,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
     for (let i = kinds.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     slots.forEach((s, i) => {
       const k = kinds[i];
-      if (k === 'raid') { const n = Math.min(5, 1 + Math.floor((.8 + lvl * .22) * T.foes + r() * .9)), foes = []; for (let q = 0; q < n; q++) { const x = r(); foes.push(lvl > 2 && x < .16 ? 'bruiser' : lvl > 0 && x < .42 ? 'torcher' : 'raider'); } add('raid', s, { foes, by: world === 1 && r() < .6 ? 'horse' : 'car' }); if (w.id === 'north') { const e = ev[ev.length - 1]; if (r() < .45) { e.by = 'wolves'; e.foes = Array(Math.min(5, n + 1)).fill('wolf'); } else { e.by = 'sled'; e.foes = foes.map((k) => (k === 'bruiser' ? 'trapper' : k)); } } }
+      if (k === 'raid') { const n = Math.min(6, 1 + Math.floor((1.1 + lvl * .24) * T.foes + r() * .9)), foes = []; for (let q = 0; q < n; q++) { const x = r(); foes.push(lvl > 2 && x < .16 ? 'bruiser' : lvl > 0 && x < .42 ? 'torcher' : 'raider'); } add('raid', s, { foes, by: world === 1 && r() < .6 ? 'horse' : 'car' }); if (w.id === 'north') { const e = ev[ev.length - 1]; if (r() < .45) { e.by = 'wolves'; e.foes = Array(Math.min(5, n + 1)).fill('wolf'); } else { e.by = 'sled'; e.foes = foes.map((k) => (k === 'bruiser' ? 'trapper' : k)); } } }
       else if (k === 'tunnel') add('tunnel', s, { len: 60 + ((r() * 5) | 0) * 10 });
       else if (k === 'bridge') add('bridge', s, { len: world === 1 ? 90 + ((r() * 5) | 0) * 10 : 60 });
       else if (k === 'block') add('block', s);
@@ -42,9 +42,11 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
     for (let n = Math.round(COAL.places * (T.coal > 1.3 ? 1.5 : 1)) - kinds.filter((k) => k === 'hooks').length; n > 0 && free.length; n--) add('hooks', slots[free.splice((r() * free.length) | 0, 1)[0]] + 150, { n: row });
   }
   if (boss) add('boss', len - 420, { boss: w.boss });
+  // when the Dusk races up to the train
+  const surge = first ? [] : boss ? [len * .3] : [len * (.24 + r() * .08), len * (.58 + r() * .08)];
   // the station
   const loot = []; const L = LOOT, put = (k, n) => loot.push({ k, n, x: 4 + r() * (L - 8), z: 2.3 + r() * 1.1 });
-  const m = T.loot * (1.22 + lvl * .055), more = (k) => (T.more === k ? 1.9 : 1);
+  const m = T.loot * (1.1 + lvl * .05), more = (k) => (T.more === k ? 1.9 : 1);
   for (let i = 0; i < Math.round(COAL.sacks * T.coal); i++) put('coal', COAL.sack);
   for (let i = 0; i < Math.round(3 * m * more('wood')); i++) put('wood', 2 + ((r() * 2) | 0));
   for (let i = 0; i < Math.round(4.2 * m * more('iron')); i++) put('iron', 2 + ((r() * 2) | 0));
@@ -53,7 +55,7 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   if (T.gold || r() < w.gold) put('chest', 0);
   // spread things out, so that nothing lies inside something else
   loot.sort((a, b) => a.x - b.x); loot.forEach((o, i) => { o.x = 3 + (L - 6) * (i + .5) / loot.length + (r() - .5) * 1.2; o.id = i; });
-  return { world, leg, track, len, events: ev.sort((a, b) => a.s - b.s), loot, haven: leg === w.legs - 1, boss, name: stationName(seed, world, leg + 1), seed: hash(seed, world, leg, track, hard), lvl, time: first ? 0 : w.id === 'north' ? [1, 3, 4, 3, 2, 3][leg] : (leg + world * 2) % 5 };
+  return { world, leg, track, len, events: ev.sort((a, b) => a.s - b.s), loot, surge, haven: leg === w.legs - 1, boss, name: stationName(seed, world, leg + 1), seed: hash(seed, world, leg, track, hard), lvl, time: first ? 0 : w.id === 'north' ? [1, 3, 4, 3, 2, 3][leg] : (leg + world * 2) % 5 };
 }
 // what is in crates and chests
 export function open(kind, id, seed, world) { const r = rng(hash(seed, kind, id)), o = {}; if (kind === 'crate') { o.wood = 1 + ((r() * 3) | 0); o.iron = 1 + ((r() * 3) | 0); if (r() < .5) o.gears = 1 + ((r() * 2) | 0); } else { o.gears = 2 + ((r() * 2) | 0); o.gold = 1 + world + ((r() * 2) | 0); } return o; }
