@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { pixel } from './look.js';
 import { parts, model, merge, has } from './assets.js';
 import { rng, noise3, clamp, lerp, smooth } from './noise.js';
-import { hash, LOOT } from './route.js';
+import { hash, LOOT, HALL } from './route.js';
 import { mat, snow } from './mats.js';
 import { WORLDS } from './data.js';
 import { View } from './view.js';
@@ -77,8 +77,8 @@ export class World {
     this.gm = pixel(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); { const m = this.sky.material; m.fragmentShader = m.fragmentShader.replace('smoothstep(.56, .8, f)', 'smoothstep(.58, .61, f)').replace('* .72);', '* .85);').replace('y * 2.6', 'y * 4.2').replace('.5 - uN * .5', '.8 - uN * .8'); pixel(m, 'sky'); }
   }
   // a new leg: which world, what time of day, where bridges and tunnels are
-  start(leg, trainLen) {
-    this.leg = leg; this.id = WORLDS[leg.world].id; this.L = LAND[this.id]; snow.value = this.L.snow || 0; this.rails = leg.events.some((e) => e.boss && !['chief', 'ape'].includes(e.boss)); this.r0 = hash(leg.seed, 'land') % 4000; this.shift = 0;
+  start(leg, trainLen, from) {
+    this.leg = leg; this.from = from; this.id = WORLDS[leg.world].id; this.L = LAND[this.id]; snow.value = this.L.snow || 0; this.rails = leg.events.some((e) => e.boss && !['chief', 'ape'].includes(e.boss)); this.r0 = hash(leg.seed, 'land') % 4000; this.shift = 0;
     for (const k in this.fields) this.fields[k].free(); this.fields = {}; this.drop(); if (this.fix) this.fix.removeFromParent(); this.g.add(this.fix = new THREE.Group()); this.things = [];
     this.pits = leg.events.filter((e) => e.t === 'bridge').map((e) => [e.s, e.s + e.len]); this.holes = leg.events.filter((e) => e.t === 'tunnel').map((e) => [e.s, e.s + e.len]); this.trainLen = trainLen;
     const S = this.S = SKY[leg.time % SKY.length], u = this.sky.material.uniforms, low = C(S.low); if (this.id === 'canyon' && !S.night) low.lerp(C('#ffc890'), .35); if (this.L.low && !S.night) low.lerp(C(this.L.low), .45); const aur = this.id === 'north' && S.night; u.uAur.value = aur ? 1 : 0; if (aur) low.set('#2f3f6e'); u.uA.value.set(S.top); u.uB.value.copy(low); u.uS.value.set(S.sun); u.uN.value = S.night ? 1 : 0; this.dir = new THREE.Vector3(.55, S.h, .62).normalize(); u.uD.value.set(.5, S.h * .55, -1).normalize();
@@ -95,7 +95,7 @@ export class World {
     if (z < -7) { const d = -z - 7, k = smooth(0, 26, d); y += k * (n(s * L.wave, z * L.wave, 1) * L.amp * (1 + d * .012) + d * .055) + smooth(0, 5, d) * n(s * .11, z * .11, 5) * .5; } else if (z > 6.4) y -= (Math.min(z, 20) - 6.4) * .13 - n(s * .13, z * .13, 5) * .3 * smooth(6.4, 9, z);
     for (const [a, b] of this.pits) { const k = smooth(a + 2, a + 11, s) * smooth(b - 2, b - 11, s); if (k > 0) y = lerp(y, -15 + n(s * .1, z * .1, 2) * 1.2, k) ; }
     for (const [a, b] of this.holes) { if (s < a - 14 || s > b + 14 || z > -2.4) continue; const k = smooth(a - 14, a + 1, s) * smooth(b + 14, b - 1, s); y += k * (z < -3.4 ? 1 : 0) * (9 + n(s * .08, z * .08, 4) * 3.5 + Math.min(5, -z * .16)) * smooth(-70, -14, z); }
-    if (this.flat && s > this.flat[0] - 12 && s < this.flat[1] + 12 && z < -6) { const k = smooth(this.flat[0] - 12, this.flat[0], s) * smooth(this.flat[1] + 12, this.flat[1], s) * smooth(-40, -20, z); y = lerp(y, -.32, k); }
+    if (z < -6) for (const [a, b] of this.flats) if (s > a - 12 && s < b + 12) y = lerp(y, -.32, smooth(a - 12, a, s) * smooth(b + 12, b, s) * smooth(-40, -20, z));
     return y;
   }
   chunk(i) {
@@ -107,7 +107,7 @@ export class World {
     const w = Z.length; for (let a = 0; a < N; a++) for (let b = 0; b < w - 1; b++) { const p = a * w + b, q = p + w; I.push(p, q, p + 1, q, q + 1, p + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); const m = new THREE.Mesh(g, this.gm); m.receiveShadow = true; this.g.add(m);
     // scenery of this piece
-    const r = rng(hash(this.r0, i)), put = [], near = (s, z, d) => this.holes.concat(this.pits).some(([a, b]) => s > a - d && s < b + d) || (this.flat && s > this.flat[0] - 4 && s < this.flat[1] + 4 && z < -4);
+    const r = rng(hash(this.r0, i)), put = [], near = (s, z, d) => this.holes.concat(this.pits).some(([a, b]) => s > a - d && s < b + d) || (z < -4 && this.flats.some(([a, b]) => s > a - 4 && s < b + 4));
     for (const [name, n, z0, z1, k0, k1] of L.kinds) { if (!n) continue; let c = Math.floor(n * (this.q ? 1 : .6) + r()); while (c-- > 0) { const s = (i + r()) * CH, u = r(), z = z0 + (z1 - z0) * (z0 < -10 ? u : u * u), k = k0 + r() * k1, yaw = FRONT.includes(name) ? (r() - .5) * .8 : r() * 6.28, big = BIG.includes(name); if (near(s, z, big ? 22 : z > 0 ? 3 : 10)) continue; const y = this.h(s, z); put.push([name, s, y - (big ? .7 * k : .06), z, yaw, k]); if (name === 'mill') put.push(['sail', s, y, z, yaw, k]); } }
     if ((this.id === 'hills' || this.id === 'city') && r() < .6) { const z = -9.5 - r() * 3, s0 = i * CH + r() * 14; for (let q = 0; q < 7; q++) if (!near(s0 + q * 3, z, 8)) put.push(['fence', s0 + q * 3, this.h(s0 + q * 3, z), z, 0, 1]); }
     if (this.id === 'hills' && r() < .3) { const s0 = i * CH + r() * 20, z0 = -16 - r() * 8; for (let q = 0; q < 90; q++) { const s = s0 + r() * 22, z = z0 - r() * 9; if (!near(s, z, 6)) put.push(['wheat', s, this.h(s, z), z, r() * 6, 1 + r() * .3]); } }
@@ -116,7 +116,7 @@ export class World {
     const s0 = i * CH, s1 = s0 + CH, here = (s) => s >= s0 && s < s1; for (let s = Math.ceil(s0 / 10) * 10; s < s1; s += 10) { put.push(['track', s, 0, 0, 0, 1], ['track', s, -.06, 4.6, 0, 1]); if (!this.pits.some(([p, q]) => s + 5 > p && s - 5 < q)) put.push(['ballast', s, 0, 0, 0, 1]); if (this.rails) put.push(['track', s, -.03, -5.4, 0, 1]); }
     for (const [p, q] of this.pits) { for (let s = p; s < q; s += 10) if (here(s + 5)) { put.push(['bridge', s + 5, 0, 0, 0, 1]); if (this.rails) put.push(['bridge2', s + 5, 0, -5.4, 0, 1]); } for (const s of [p - 5, q + 5]) if (here(s)) put.push(['ballast', s, -.01, 0, 0, 1]); }
     for (const [p, q] of this.holes) { for (let s = p; s < q; s += 10) if (here(s + 5)) put.push(['tunnel', s + 5, 0, 0, 0, 1]); if (here(p)) put.push(['portal', p, 0, 0, 0, 1]); if (here(q)) put.push(['portal', q, 0, 0, Math.PI, 1]); }
-    if (this.flat) for (let s = this.flat[0] + 6; s < this.flat[1]; s += 19) if (here(s)) put.push(['lamp', s, -.3, -4.6, 0, 1]);
+    for (const [a, b, h] of this.flats) for (let s = a + 6; s < b; s += 19) if (here(s) && !(h !== undefined && s > h - 8 && s < h + HALL - 4)) put.push(['lamp', s, -.3, -4.6, 0, 1]);
     return this.pack(m, put);
   }
   // places and balls of all things of a chunk, sorted by kind
@@ -144,15 +144,25 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flat = [s - 6, s + LOOT + 8]; this.st = s; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
-    if (this.leg.haven) { this.flat = [s - 30, s + 130]; put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + ({ hills: 'farm', canyon: 'saloon', north: 'cabin', city: 'shop' })[this.id], s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else if (this.id === 'north') { put('north_cabin', s + 80, -26, -.4, .2, 1.3); put('north_snowman', s + 55, -5.4); put('north_logs', s + 24, -6.4); } else if (this.id === 'city') { put('city_glasshouse', s + 80, -25, -.4, 0, 1.25); put('city_statue', s + 24, -7.4); put('city_bush', s + 50, -6); } else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
-    else { put('sign', s - 4, -6.4); put('station', s + 22 + (this.r0 % 18), -11); put('watertower', s + 56, -8.6); put('coalshed', s + 68, -9.4); if (this.id === 'canyon') put('canyon_saloon', s + 5, -16, -.3, .15); else if (this.id === 'north') { put('north_cabin', s + 3, -17, -.3, .2, 1.1); put('north_logs', s + 45, -8.4); } else if (this.id === 'city') { put('city_shop', s + 3, -17, -.3, .15, 1.05); put('city_bus', s + 45, -10, -.3, .1); } else put('hills_barn', s + 2, -19, -.3, .2); }
+    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flats = [[s - 26, s + LOOT + 38, s]]; this.st = s; this.sig = null; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' || n === 'paving' || /_(a|b|end)$/.test(n) ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    if (this.leg.haven) { this.flats = [[s - 30, s + 130]]; for (let x = 0; x < 11; x++) put('paving', s + 5 + x * 10, 0); put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + ({ hills: 'farm', canyon: 'saloon', north: 'cabin', city: 'shop' })[this.id], s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else if (this.id === 'north') { put('north_cabin', s + 80, -26, -.4, .2, 1.3); put('north_snowman', s + 55, -5.4); put('north_logs', s + 24, -6.4); } else if (this.id === 'city') { put('city_glasshouse', s + 80, -25, -.4, 0, 1.25); put('city_statue', s + 24, -7.4); put('city_bush', s + 50, -6); } else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
+    else {
+      this.hall(put, s); put('sign', s - 14, -6.4); put('watertower', s + 94, -8.6); put('coalshed', s + 104, -9.4);
+      if (this.id === 'canyon') put('canyon_saloon', s - 22, -16, -.3, .15); else if (this.id === 'north') { put('north_cabin', s - 21, -17, -.3, .2, 1.1); put('north_logs', s + 100, -15); } else if (this.id === 'city') { put('city_shop', s - 21, -17, -.3, .15, 1.05); put('city_bus', s + 100, -16, -.3, .1); } else put('hills_barn', s - 21, -19, -.3, .2);
+    }
+    if (this.from) { const f = this.from.s - this.shift; this.flats.push([f - 26, f + LOOT + 24, f]); this.hall(put, f); put('sign', f - 14, -6.4); }
     if (this.id === 'north') for (const x of this.leg.haven ? [30, 62, 96] : [20, 50]) { put('north_brazier', s + x, 1.98); this.fires.push(s + x); }
     // every house on its own, drawn from its own front; walls and gates in one piece
-    const w0 = new THREE.Group(); for (const c of [...g.children]) { let own = 0; c.traverse((q) => { if (q.isMesh && q.material.defines?.SPRITE !== undefined) own = 1; }); if (!own) { w0.add(c); continue; } const p = c.position.clone(); c.position.set(0, 0, 0); c.removeFromParent(); const m = merge(c); m.traverse((q) => { q.receiveShadow = false; }); m.position.copy(p); this.fix.add(m); } if (w0.children.length) this.fix.add(merge(w0));
+    const w0 = {}; for (const c of [...g.children]) { let own = 0; c.traverse((q) => { if (q.isMesh && q.material.defines?.SPRITE !== undefined) own = 1; }); if (!own) { (w0[Math.floor(c.position.x / 30)] ||= new THREE.Group()).add(c); continue; } const p = c.position.clone(); c.position.set(0, 0, 0); c.removeFromParent(); const m = merge(c); m.traverse((q) => { q.receiveShadow = false; }); m.position.copy(p); this.fix.add(m); } for (const q in w0) this.fix.add(merge(w0[q]));      // in pieces, so that only what is in the picture is drawn
     // the name of the place on its boards
-    const N = this.leg.name, w = this.leg.haven ? [s + 98, 4, -10.72, [s + 98, -14]] : [s + 22 + (this.r0 % 18), 4, -7.72, [s + 22 + (this.r0 % 18), -11]]; this.fix.add(board(N, 3.5, .74, ...w)); if (!this.leg.haven) this.fix.add(board(N, 3.5, .8, s - 4, 1.9, -6.25, [s - 4, -6.4])); if (!this.leg.haven && this.id === 'canyon') this.fix.add(board('SALOON', 4.9, 1, s + 5.5, 5.1, -12.7, [s + 5, -16], .15));
+    if (this.leg.haven) this.fix.add(board(this.leg.name, 3.5, .74, s + 98, 4, -10.72, [s + 98, -14])); else this.names(this.leg.name, s); if (this.from) this.names(this.from.name, this.from.s - this.shift);
+    if (!this.leg.haven && this.id === 'canyon') this.fix.add(board('SALOON', 4.9, 1, s - 21.5, 5.1, -12.7, [s - 22, -16], .15));
   }
+  // the hall that the train drives through: nine pieces and an arch at both ends
+  hall(put, s) { const id = this.id; for (let i = 0; i < HALL / 10; i++) { put(`${id}_${i % 4 === 2 ? 'b' : 'a'}`, s - 1 + i * 10, 0); put('paving', s - 1 + i * 10, 0); } put(id + '_end', s - 6.4, 0); put(id + '_end', s + HALL - 5.6, 0); }
+  names(N, s) { for (const x of [19, 59]) this.fix.add(board(N, 5, 1.1, s + x, 6.0, -6.7, [s + x, -6.7])); this.fix.add(board(N, 3.5, .8, s - 14, 1.9, -6.25, [s - 14, -6.4])); }
+  // the signal in front of the engine: red while the train stands, green when it goes
+  signal(s, go) { if (!this.sig) { this.sig = ['sigred', 'siggreen'].map((n) => { const m = merge(model(n, 'prop')); m.position.set(s, -.3, -2.3); this.fix.add(m); return m; }); } this.sig[0].visible = !go; this.sig[1].visible = go; }
   // moves the station further away (while a boss fight lasts)
   push(d) { this.shift += d; this.fix.position.x = this.shift; }
   settle() { if (!this.shift) return; const s = this.st + this.shift; this.shift = 0; this.fix.position.x = 0; this.station(s); this.drop(); }

@@ -5,6 +5,9 @@ import { rng, clamp } from './noise.js';
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const LOOT = 76;                              // length of a station
 
+// the hall of a station begins at s - 6 and is HALL long. The middle of the train stops in its middle. len: how long the train is
+export const HALL = 90, standAt = (s, len) => s + 38 + len / 2 - 5.5;
+
 export function stationName(seed, world, leg) { const w = WORLDS[world], L = NAMES[w.id]; return leg >= w.legs ? w.haven : L[(hash(seed, world) + leg * 3) % L.length]; }
 
 // two tracks to choose from

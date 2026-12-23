@@ -30,11 +30,11 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       const P = G.player, t = G.train, L = G.leg, ev = L.events.filter((e, i) => !S.done[i]).map((e) => ({ ...e, d: e.s - S.D })); 
       const foes = G.life.foes.filter((f) => !f.car && f.st === 'walk'), tun = L.events.some((e) => e.t === 'tunnel' && e.s - S.D < 170 && e.s + e.len > S.D + t.tail - 5);
       if (L.world === 1 && L.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 45 && e.s + e.len > S.D + t.tail) && G.v > 8.5) K.add('KeyQ'); if (G.block && G.block.x < 50 && G.v > 6) K.add('KeyQ'); if (S.fire > 97) K.add('KeyQ');
-      if (P.on === 'ground') { const s = S.D + P.x; if (P.x < t.tail + 14 && !G.halt || G.leaving) { if (go(gate(P.x + 2).x, .8)) K.add('KeyW'); return; } if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (go(G.npc.s - S.D, 1)) tap('use'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
+      if (P.on === 'ground') { const s = S.D + P.x; if (G.stand && G.stand < 6 || G.leaving) { if (go(gate(P.x + 2).x, .8)) K.add('KeyW'); return; } if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (go(G.npc.s - S.D, 1)) tap('use'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
         if (G.cold && S.warm < 42 || W.fireT) { W.fireT = S.warm < 85; const f = G.world.fires.map((q) => q + G.world.shift - S.D).sort((a, c) => Math.abs(a - P.x) - Math.abs(c - P.x))[0]; if (f !== undefined && f - P.x > -12 && f - P.x < 25) go(f, 1); else { W.fireT = 0; if (go(gate(P.x + 1).x, .8)) K.add('KeyW'); } return; }
         const gu = G.crew.guest; if (gu && gu.s > s - 4 && gu.s - s < 14) { if (go(gu.s - S.D, 1)) tap('use'); return; }
-        const sp = G.spots.here(5); if (sp && P.x > t.tail + 16) { if (go(G.spots.at(sp) - S.D, .7)) K.add('KeyE'); return; }
-        const l = T.props().filter((q) => q.loot && q.s > s - 3 && q.s - S.D < 6).sort((a, c) => a.s - c.s)[0]; if (l) { if (go(l.s - S.D, .7)) K.add('KeyE'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
+        const sp = G.spots.here(5); if (sp) { if (go(G.spots.at(sp) - S.D, .7)) K.add('KeyE'); return; }
+        const l = T.props().filter((q) => q.loot && true).sort((a, c) => Math.abs(a.s - s) - Math.abs(c.s - s))[0]; if (l) { if (go(l.s - S.D, .7)) K.add('KeyE'); } else if (go(gate(P.x).x, .8)) K.add('KeyW'); return; }
       if (G.cold && P.on === 'train') { if (S.warm < 25) W.chill = 1; if (S.warm > 85 || !W.chill) W.chill = 0; else if (!foes.some((f) => Math.abs(f.x - P.x) < 3 && Math.abs(f.y - P.y) < 1.5)) { if (level(false)) { const z = S.train.findIndex((u) => u.k === 'sleeper' && u.hp > 0), sx = -10 - (z - 1) * 8; if (z > 0 && Math.abs(sx - P.x) < Math.abs(-4 - P.x)) go(sx, 2); else go(-4.2, .8); } return; } }
       const bomb = G.life.bombs.filter((q) => q.st !== 'back' && Math.abs(q.x - P.x) < 9)[0];
       { const od = G.odd.L.find((q) => q.near && (q.there || q.k === 'bomb' || q.k === 'runaway' && q.x > t.tail && q.x < 2)); if (od && P.on === 'train' && !foes.length && !tun) { const at = od.k === 'bomb' ? od.x : gate(clampX(od.x)).x; if (level(false) && go(at, 1)) { if (G.near?.tap) tap('use'); else K.add('KeyE'); } return; } }
@@ -46,7 +46,7 @@ const hard = process.argv[2] === 'hard', seed = +process.argv[3] || 1, limit = (
       if (G.life.boss?.alive && !tun) { if (level(true)) { if (bomb) { go(bomb.x, 1.4); if (Math.abs(bomb.x - P.x) < 2.2) tap('hit'); } else go(-18.8, 2); } return; }
       const fi = S.train.findIndex((u) => u.fire > 0); if (fi >= 0) { if (level(false) && t.unitAt(P.x) !== fi) go(fi ? -10 - (fi - 1) * 8 : -4.8, 1); else if (P.y < 3 && P.on === 'train') K.add('KeyE'); return; }
       const vi = G.vines.on ? S.train.findIndex((u) => u.vine > .5) : -1; if (vi > 0 && !tun) { if (level(false) && t.unitAt(P.x) !== vi) go(-10 - (vi - 1) * 8, 2); else if (P.y < 3 && P.on === 'train') K.add('KeyE'); return; }
-      if (G.canLeave() && !G.leaving && !G.halt && S.gap > 60) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); return; }
+      if (G.canLeave() && !G.halt && (!G.stand || G.stand > 8)) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); return; }
       if (G.halt) { if (G.npc && !S.seen['gift' + S.world]) { if (level(false) && go(gate(P.x).x, .6)) pulse('KeyS'); } else if (level(false) && go(-3.8)) K.add('KeyE'); return; }
       if (!slow && S.fire < 70 && S.coal >= 1) { if (level(false) && go(-3.6, .5)) K.add('KeyE'); return; }
       const w = S.train.findIndex((u) => St.wear(u)); if (w >= 0) { if (level(false) && go(w ? -10 - (w - 1) * 8 + 2 : -4.8, .8)) K.add('KeyE'); return; } level(false);

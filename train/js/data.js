@@ -4,7 +4,7 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 // speeds in m/s, distances in m
 export const DRIVE = {
   shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
-  v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 4.5, slow: 85,
+  v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, slow: 85,
   gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 5,
   pull: 120, pullMax: .3,                                 // farther away than this the Dusk gets faster, up to 30 %, so you never lose it
   hang: 110, slack: [.46, .32],                             // closer than this it gets slower (Calm, Hard): it hangs right behind you and only gets you if the fire dies

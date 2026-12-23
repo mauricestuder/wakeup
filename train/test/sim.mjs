@@ -1,7 +1,7 @@
 // Plays the whole line many times without graphics: does the coal last, does the Dusk stay beatable, can you afford the wagons?
 // node train/test/sim.mjs
 import { drive, shovel, target } from '../js/sim.js';
-import { makeLeg, choices, open, LOOT } from '../js/route.js';
+import { makeLeg, choices, open, standAt } from '../js/route.js';
 import { WORLDS, UNITS, WAGONS, DRIVE, STORM, COLD, COAL } from '../js/data.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const { S, reset, stat, give, canPay, pay, nextCost, gearCost, gearNeeds, has, lvl, unit, checkpoint, lose, maxHp } = await import('../js/state.js');
@@ -11,10 +11,10 @@ let bad = 0, seen = 0; const is = (ok, t) => { console.log(ok ? '  ok  ' : ' FAI
 
 function leg(P, r) {
   const L = makeLeg(S.seed, S.world, S.leg, S.track), w = WORLDS[S.world], d = { fire: S.fire, coal: S.coal, v: S.v, gap: S.gap, D: 0 };
-  let t = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), tail = 5.5 + S.train.length * 8;
-  while (d.D < len + LOOT + 15 + tail) {
-    const dt = .1; t += dt; busy -= dt; look -= dt; if (t > 1500) return { fail: 'time', t };
-    const crawl = d.D > len - 14 - Math.max(0, d.v * d.v - DRIVE.crawl ** 2) / (2 * DRIVE.brake), e = todo[0]; let brake = false;
+  let t = 0, busy = 0, look = 0, stoke = false, danger = false, min = 1e9, dry = 0, bossHp = L.boss ? 90 : 0, surge = 0, surges = L.surge.slice(), bolt = 0, len = L.len; const todo = L.events.slice(), long = 5.5 + 6 + (S.train.length - 1) * 8; let stand = DRIVE.wait;
+  while (stand > 0) {
+    const dt = .1; t += dt; busy -= dt; look -= dt; if (d.v < .1 && d.D > len) stand -= dt; if (t > 1500) return { fail: 'time', t };
+    const at = standAt(len, long), crawl = d.D > at - 8 - d.v * d.v / (2 * DRIVE.halt), stop = crawl ? Math.max(0, at - d.D) : undefined, e = todo[0]; let brake = false;
     if (e && d.D > e.s) {
       todo.shift();
       if (e.t === 'raid') { busy = 5 + e.foes.length * 6 / P.fight; if (r() > P.fight) { const u = S.train[(r() * S.train.length) | 0]; u.hp = Math.max(0, u.hp - 24 * stat.foe() * e.foes.length); S.hp -= 13 * stat.foe() * e.foes.length; } S.stats.foes += e.foes.length; }
@@ -31,11 +31,11 @@ function leg(P, r) {
     if (busy < 0 && stoke) { if (d.fire > (danger ? 86 : P.high) - 8) stoke = false; else if (d.coal >= 1) { shovel(d, S.gear.shovel); busy = .75; S.stats.coal++; } else { dry += dt; } }
     // repairs in quiet moments, slower without wood
     if (busy < 0 && !stoke && r() < .3 + P.loot * .5) { const u = S.train.filter((q) => q.hp < maxHp(q) * .75).sort((a, b) => (a.k !== 'engine') - (b.k !== 'engine') || a.hp - b.hp)[0]; if (u) { u.hp = Math.max(0, u.hp) + 16 * dt / .7; if (r() < dt / 2.5 && S.mats.wood > 0) S.mats.wood--; } }
-    S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, crawl, halt: false, dusk: stat.dusk(w.dusk), surge: surge > 0, vines: w.vines ? (1 - P.fight) * 3 : 0, slack: DRIVE.slack[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
+    S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, stop, halt: false, out: d.D < 70, slow: d.D < 40, dusk: stat.dusk(w.dusk), surge: surge > 0, vines: w.vines ? (1 - P.fight) * 3 : 0, slack: DRIVE.slack[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
     min = Math.min(min, d.gap); if (d.gap <= 0) return { fail: 'dusk', t, min }; if (S.hp <= 0) return { fail: 'health', t, min }; S.hp = Math.min(stat.health(), S.hp + dt * .8);
   }
   for (const o of L.loot) if (r() < P.loot) give(o.k === 'crate' || o.k === 'chest' ? open(o.k, o.id, L.seed, S.world) : { [o.k]: o.n });
-  S.fire = d.fire; S.gap = Math.max(d.gap, 150); S.v = 10; return { t, min, dry };
+  S.fire = d.fire; S.gap = Math.max(d.gap, 150); S.v = 0; return { t, min, dry };
 }
 // an ordinary player buys what is cheapest and useful
 function shop() {
