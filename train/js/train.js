@@ -1,4 +1,5 @@
 // The train: wagons, wheels, where you can stand. The engine's middle is x = 0, everything else hangs on behind it.
+import { LANES } from './data.js';
 import * as THREE from 'three';
 import { model, merge, parts, made } from './assets.js';
 import { mat } from './mats.js';
@@ -30,8 +31,8 @@ const HARM = {
   // the last ones are what you see when you are inside: daylight through the wall and boards on the floor
   engine: [[1, 'dent', 0, 1.3, 2.75, 1.22, .55], [2, 'dent', 0, 3.1, 2.4, 1.24, .7]],
   tender: [[1, 'hole', 1, -1.8, 1.62, 1.56, .75], [1, 'gap', 0, 1.2, 2.2, -1.3, .75], [2, 'hole', 1, 2.1, 1.62, 1.56, .75], [2, 'beams', 0, 2.4, FLOOR, -.7, .5]],
-  greenhouse: [[1, 'hole', 1, -2.2, 1.5, 1.56, .7], [2, 'hole', 1, 2.2, 1.5, 1.56, .7], [2, 'spikes', 0, -1.9, 4.14, .1, .7], ...MESS.slice(0, 2)],
-  wagon: [[1, 'hole', 1, -.2, 2.6, 1.56, .95], [2, 'hole', 1, 2.2, 1.52, 1.56, .75], [2, 'spikes', 0, -1.9, 4.14, .1, .7], ...IN],
+  greenhouse: [[1, 'hole', 1, -2.2, 1.5, 1.56, .7], [2, 'hole', 1, 2.2, 1.5, 1.56, .7], [2, 'spikes', 0, -1.9, 4.14, -.8, .7], ...MESS.slice(0, 2)],
+  wagon: [[1, 'hole', 1, -.2, 2.6, 1.56, .95], [2, 'hole', 1, 2.2, 1.52, 1.56, .75], [2, 'spikes', 0, -1.9, 4.14, -.8, .7], ...IN],
 };
 // cuts a wagon to size: the one below loses what sticks out of its roof, the one on top its frame and the plate over the ladder
 const trim = (g, up) => { for (const m of g.children) { const p = m.geometry.attributes.position, ix = m.geometry.index; if (!up) { for (let i = 0; i < p.count; i++) if (p.getY(i) > ROOF) p.setY(i, ROOF); continue; } const I = []; for (let i = 0; i < ix.count; i += 3) { const T = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], y = Math.max(...T.map((q) => p.getY(q))), x = Math.max(...T.map((q) => p.getX(q))); if (y > 1.16 && !(y < 1.22 && x < -3.53)) I.push(...T); } m.geometry.setIndex(I); } };
@@ -83,7 +84,7 @@ export class Train {
   // for those who climb over everything
   over(x, y = 0) { let r = y > 6 ? this.sky(x) : this.roof(x); if (r !== null && x > -1.5) for (const [a, b, h] of this.solids()) if (h < 9 && x > a - WIDE && x < b + WIDE) r = Math.max(r, h); return r; }
   // how near to the camera you walk on the roof: in front of the cannon, else in the middle
-  lane(x, y = 5) { const i = this.gunAt ?? -1; return this.stacked(x) && y < 6.2 ? .42 : i > 0 && Math.abs(x - centre(i)) < 2.4 ? 1.2 : .1; }
+  lane(x, y = 5) { const i = this.gunAt ?? -1; return this.stacked(x) && y < 6.2 ? LANES.in : i > 0 && Math.abs(x - centre(i)) < 2.4 ? 1.2 : LANES.roof; }
   // y: how high your feet are. On a roof you are at the upper one of two wagons
   unitAt(x, y = 0) { const c = this.cols[clamp(this.col(x), 0, this.cols.length - 1)]; return c[y > 3 ? c.length - 1 : 0]; }
   // nearest platform between wagons

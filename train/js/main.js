@@ -1,7 +1,7 @@
 // Last Train: the loop, the camera, what happens on a leg.
 import * as THREE from 'three';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, wear, give, checkpoint, lose, unit, practice } from './state.js';
-import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW } from './data.js';
+import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW, LANES } from './data.js';
 import { drive, shovel, front } from './sim.js';
 import { makeLeg, open, LOOT, standAt, stationName } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
@@ -10,7 +10,7 @@ import { look, STYLES, PixelView } from './look.js';
 import { World } from './world.js';
 import { Train, FLOOR, UP, centre, lift, colX, gapX, PITCH } from './train.js';
 import { Puffs, Dusk, Snow } from './fx.js';
-import { Player, GROUND, LANE } from './player.js';
+import { Player, GROUND } from './player.js';
 import { Life } from './enemies.js';
 import { makeBoss } from './bosses.js';
 import { pose } from './pose.js';
@@ -51,14 +51,14 @@ function begin(at = {}) {
   G.sEnd = L.len; G.push = 0; G.hold = null;
   G.train.build(); hud.build(); G.world.tall = G.train.tall; G.world.start(L, G.train.len, at.leg ? null : { s: -standAt(0, G.train.len), name: side || S.leg || !w ? stationName(S.seed, w, side ? 3 : S.leg) : WORLDS[w - 1].haven }); G.folk.start(L, at.leg ? null : G.world.from); G.stand = 0; G.crawl = false; G.fx.mat.uniforms.uL.value.set(G.world.S.night ? '#6478a8' : '#ffffff').lerp(new THREE.Color(G.world.S.sun), .35); G.snow.u.uL.value.set(G.world.S.night ? '#b4cdf4' : '#ffffff'); G.life.clear(); G.storm.clear(); G.odd.clear(); clearProps(); L.events.forEach((e, i) => { if (e.t !== 'boss' && e.s < S.D - 60) S.done[i] = 1; }); G.block = null; G.halt = false; G.leaving = false; G.warned = {}; G.useP = 0; G.v = S.v; if (S.done.boss && !S.bossDead) delete S.done[L.events.findIndex((e) => e.t === 'boss')], delete S.done.boss;
   const P = G.player; P.place(-3.8); cx = P.x; lootG = new THREE.Group(); G.world.g.add(lootG);
-  for (const o of L.loot) if (!S.got[o.id]) { const m = made(o.k); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
+  for (const o of L.loot) if (!S.got[o.id]) { const m = made(o.k); m.position.set(L.len + o.x, GROUND - .02, o.z); m.rotation.y = o.id * 1.7; if (o.k === 'crate' || o.k === 'chest') m.rotation.y = (o.id % 5 - 2) * .15; if (o.k === 'chest') { const d = model('lid', 'flat'); d.position.set(0, .52, -.35); m.add(d); } lootG.add(m); props.push({ ...o, loot: true, s: L.len + o.x, o: m }); }
   L.events.forEach((e, i) => { if (S.done[i]) return; if (e.t === 'block') { const m = made(G.world.L.block || 'barricade'); m.position.set(e.s, 0, 0); if (L.world === 3) m.rotation.y = -.75; G.world.g.add(m); props.push({ block: true, s: e.s, o: m, i }); } if (e.t === 'hooks') G.addHooks(e.s, e.n); });
-  if (L.haven) { const h = HAVEN[WORLDS[L.world].id], r = rig(h.rig); r.o.position.set(L.len + 47, GROUND, LANE - .1); G.world.g.add(r.o); G.npc = { r, h, s: L.len + 47 }; }
+  if (L.haven) { const h = HAVEN[WORLDS[L.world].id], r = rig(h.rig); r.o.position.set(L.len + 47, GROUND, LANES.meet); G.world.g.add(r.o); G.npc = { r, h, s: L.len + 47 }; }
   G.crew.start(at.leg || L.haven || S.tut !== null || (S.world === 0 && !S.leg) ? null : waiting()); G.jobs.start();
   G.cold = !!WORLDS[L.world].cold; if (S.D < 5) sfx.whistle(); G.state = 'play'; hud.close(); document.body.classList.add('playing'); hud.last = {}; if (G.tut) { const i = S.tut; G.tut.end(); S.tut = i; } G.tut = null; if (S.tut !== null && !side && !at.leg) { if (G.sEnd - S.D > 60) { L.events.forEach((e, i) => { S.done[i] = 1; }); for (const p of props.filter((q) => q.hook)) { p.o.removeFromParent(); p.post.removeFromParent(); } props = props.filter((q) => !q.hook); $('#msg').classList.remove('on'); G.tut = new Tutor(G); } else S.tut = null; } G.vines.start(); G.spots.start(); at.leg ? G.job.clear() : G.job.start();
 }
 function clearProps() { for (const p of props) { p.o.removeFromParent(); p.post?.removeFromParent(); } props = []; lootG?.removeFromParent(); if (G.npc) { dropRig(G.npc.r); G.npc = null; } }
-G.addHooks = (at, n) => { for (let q = 0; q < n; q++) { const s = at + q * 30, a = made('hook'), c = made('coal'); a.position.set(s, -.1, 0); c.position.set(s, G.train.sack, .2); a.scale.y = (G.train.sack + .1) / 5.85; G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } };
+G.addHooks = (at, n) => { for (let q = 0; q < n; q++) { const s = at + q * 30, a = made('hook'), c = made('coal'); a.position.set(s, -.1, LANES.post); c.position.set(s, G.train.sack, LANES.hang); a.scale.y = (G.train.sack + .1) / 5.85; G.world.g.add(a, c); props.push({ hook: true, s, o: c, post: a }); } };
 G.props = () => props; G.unprop = (p) => { props = props.filter((q) => q !== p); };
 G.hooks = () => props.filter((p) => p.hook); G.loot = () => props.filter((p) => p.loot);
 G.tutEnd = () => { G.tut?.end(); G.tut = null; if (G.push) G.settle(); save(); };

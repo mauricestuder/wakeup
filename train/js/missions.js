@@ -1,5 +1,5 @@
 // Missions: every track comes with a job. If you do it, you get paid at the next station. If not, nothing happens.
-import { TRACKS, WORLDS, UNITS } from './data.js';
+import { TRACKS, WORLDS, UNITS, LANES } from './data.js';
 import { S, lvl, has, wear, give, stat } from './state.js';
 import { makeLeg, hash } from './route.js';
 import { centre, lift } from './train.js';
@@ -50,7 +50,7 @@ export class Mission {
   get state() { const m = S.task; if (!m || this.G.leg?.boss) return ''; if (m.bad) return 'x'; return { express: clock(m.n - (m.c || 0)), fighter: `${Math.min(m.n, m.c || 0)}/${m.n}`, sacks: `${Math.min(m.n, m.c || 0)}/${m.n}` }[m.k] ?? 'ok'; }
   step(dt) {
     const G = this.G, m = S.task; if (!m || G.leg.boss || G.tut) return; const i = this.at, way = S.D < G.sEnd - 52 && !G.leaving;
-    if (this.rig && i > 0) { const x = centre(i) + 1.9; pose(this.rig, 'idle', dt, { face: G.player.x < x ? -1 : 1 }); this.rig.o.position.set(x, 1.2 + lift(i), -.45); } if (this.box && i > 0) this.box.position.set(centre(i) + 1.9, 1.2 + lift(i), -.5);
+    if (this.rig && i > 0) { const x = centre(i) + 1.9; pose(this.rig, 'idle', dt, { face: G.player.x < x ? -1 : 1 }); this.rig.o.position.set(x, 1.2 + lift(i), LANES.crew - .17); } if (this.box && i > 0) this.box.position.set(centre(i) + 1.9, 1.2 + lift(i), -.6);
     if (m.bad) return; if (m.car && i < 0) return this.fail();
     if (m.k === 'fighter') { m.c = (m.c || 0) + S.stats.foes - this.foes; this.foes = S.stats.foes; }
     if (m.k === 'doctor' && S.train[i].hp <= 0) return this.fail();

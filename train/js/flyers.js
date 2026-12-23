@@ -1,4 +1,5 @@
 // Birds: they come from the sky, sit down on a roof, and steal or bite. Scare them away or hit them.
+import { LANES } from './data.js';
 import { S, give } from './state.js';
 import { centre } from './train.js';
 import { beat } from './pose.js';
@@ -18,7 +19,7 @@ export function flock(life, kind, n) {
   const T = life.G.train, out = []; for (let i = 0; i < n; i++) { const f = life.foe(kind, T.tail - 14 - i * 3, 10 + Math.random() * 3, -3 + Math.random() * 6); f.st = 'air'; f.jumps = 0; fly(life, f, spot(T, clamp(centre(1 + (i % Math.max(1, T.n - 1))) + (Math.random() - .5) * 6, T.tail + 2, -7)), 2 + i * .45); out.push(f); } sfx.caw(); return out;
 }
 // the nearest place on a roof
-const spot = (T, x) => { for (const d of [0, 2, -2, 4, -4, 6, -6, 9, -9]) if (T.roof(x + d) !== null && x + d < -3) return [x + d, T.sky(x + d), .1 + (Math.random() - .5) * .5]; return [-4.5, T.roof(-4.5) ?? 4.3, 0]; };
+const spot = (T, x) => { for (const d of [0, 2, -2, 4, -4, 6, -6, 9, -9]) if (T.roof(x + d) !== null && x + d < -3) return [x + d, T.sky(x + d), -.05 - Math.random() * .12]; return [-4.5, T.roof(-4.5) ?? 4.3, 0]; };
 function fly(life, f, to, dur) { f.st = 'air'; f.t = 0; f.from = [f.x, f.y, f.z]; f.to = to; f.dur = dur; f.face = Math.sign(to[0] - f.x) || 1; }
 const away = (life, f) => { fly(life, f, [f.x - 30, 17, -6], 2.6); f.leave = true; };
 export function stepBird(life, f, dt) {
@@ -36,7 +37,7 @@ export function stepBird(life, f, dt) {
     } else {              // a big one: dives at you when you are on a roof, else it tears at the wagon
       if (f.wind > 0) { f.wind -= dt; if (f.wind <= 0) { f.r.swing = 1; sfx.peck(); if (close && Math.abs(d) < 2) P.hurt(f.hit, Math.sign(d) || 1); f.cd = 1.1; } }
       else if (close && Math.abs(d) < 1.9) { if (f.cd < 0) f.wind = .45; }
-      else if (close && f.cd < 0 && f.t > 1.4 && T.roof(P.x) !== null) { fly(life, f, [P.x, T.sky(P.x), .1], clamp(Math.abs(d) / 9, .8, 1.7)); f.dive = 1; sfx.screech(); }
+      else if (close && f.cd < 0 && f.t > 1.4 && T.roof(P.x) !== null) { fly(life, f, [P.x, T.sky(P.x), 0], clamp(Math.abs(d) / 9, .8, 1.7)); f.dive = 1; sfx.screech(); }
       else if (f.cd < 0) { f.cd = f.every; f.r.swing = 1; T.hurt(f.goal, f.wreck); sfx.smash(); G.fx.sparks(f.x + f.face * .8, f.y + .3, .6, 4); if ((f.n = (f.n || 0) + 1) % 5 === 0) fly(life, f, spot(T, clamp(f.x + (Math.random() < .5 ? 10 : -10), T.tail + 2, -7)), 1.4); }
     }
   }

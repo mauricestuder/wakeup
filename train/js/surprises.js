@@ -5,7 +5,7 @@ import { mat } from './mats.js';
 import { made, model, merge, rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { S, give, stat, lvl, save } from './state.js';
-import { UNITS } from './data.js';
+import { UNITS, LANES } from './data.js';
 import { FLOOR, centre, colX, lift, gapX } from './train.js';
 import { flock } from './flyers.js';
 import { clamp, damp, lerp } from './noise.js';
@@ -56,8 +56,8 @@ export class Odds {
     const G = this.G, T = G.train, r = rig('stranger'), q = { r, s: S.D + 210, st: 'wait', good: Math.random() < .55, i: 1, free: () => dropRig(r) }; G.world.g.add(r.o); r.o.position.set(q.s, -.28, 3.3); G.say('Somebody waves! Slow down below 7 if you want to take them along.', 6);
     q.step = (dt) => {
       if (q.st === 'wait') { const x = q.s - S.D; pose(r, 'wave', dt, { face: 1 }); if (x < 2 && x > T.tail && G.v < 7) { q.st = 'jump'; q.t = 0; q.from = [x, -.28, 3.3]; q.i = T.gate(x + 1).i; q.to = gapX(q.i); G.scene.add(r.o); sfx.jump(); } else if (x < T.tail - 25) { q.gone = true; } else if (x < T.tail - 2 && !q.sad) { q.sad = 1; G.say('You leave them behind.', 3); } return; }
-      if (q.st === 'jump') { const k = clamp(q.t / .8); q.x = lerp(q.from[0], q.to, k); pose(r, 'air', dt, { face: 1 }); r.o.position.set(q.x, lerp(-.28, FLOOR, k) + Math.sin(k * 3.1416) * 1.5, lerp(3.3, -.25, k)); if (k >= 1) { q.st = 'sit'; q.t = 0; sfx.land(); G.say('“Thank you! I will pay you at the next station.”', 5); } return; }
-      q.i = Math.min(q.i, T.m - 1); const at = q.st === 'sit' ? gapX(q.i) - 1.6 : q.x; const d = at - q.x; q.x += clamp(d * 3, -3, 3) * dt; pose(r, Math.abs(d) > .2 ? 'run' : 'idle', dt, { face: Math.abs(d) > .2 ? Math.sign(d) : G.player.x < q.x ? -1 : 1, speed: 3 }); r.o.position.set(q.x, FLOOR, -.25);
+      if (q.st === 'jump') { const k = clamp(q.t / .8); q.x = lerp(q.from[0], q.to, k); pose(r, 'air', dt, { face: 1 }); r.o.position.set(q.x, lerp(-.28, FLOOR, k) + Math.sin(k * 3.1416) * 1.5, lerp(3.3, LANES.crew - .17, k)); if (k >= 1) { q.st = 'sit'; q.t = 0; sfx.land(); G.say('“Thank you! I will pay you at the next station.”', 5); } return; }
+      q.i = Math.min(q.i, T.m - 1); const at = q.st === 'sit' ? gapX(q.i) - 1.6 : q.x; const d = at - q.x; q.x += clamp(d * 3, -3, 3) * dt; pose(r, Math.abs(d) > .2 ? 'run' : 'idle', dt, { face: Math.abs(d) > .2 ? Math.sign(d) : G.player.x < q.x ? -1 : 1, speed: 3 }); r.o.position.set(q.x, FLOOR, LANES.crew - .17);
       if (!q.good && q.t > 8 && !G.crawl) { const f = G.life.foe(G.leg.lvl > 7 ? 'bruiser' : 'raider', q.x, FLOOR, .3); f.st = 'walk'; G.life.target(f); f.loot = {}; for (const k of Object.keys(S.mats)) { const n = take(k, Math.ceil(S.mats[k] * .3)); if (n) f.loot[k] = n; } f.loot.gears = (f.loot.gears || 0) + 3; for (let i = 0; i < 8; i++) G.fx.smoke(q.x, 2, .3, .7, { s: .5, l: .7 }); G.say('A raider in disguise! He took a part of your cargo. Get it back!', 6); sfx.warn(); this.L.push(this.thief(f)); q.gone = true; }
       if (q.good && G.crawl) { G.got(give({ gears: 4, gold: 1 + S.world }), q.x, 3); G.say('“Here is my stop. This is for you!”', 4); sfx.chest(); q.gone = true; for (let i = 0; i < 6; i++) G.fx.dust(q.x, 1.3, .5); }
     }; return q;
@@ -70,7 +70,7 @@ export class Odds {
     q.step = (dt) => {
       if (q.x > -95) { this.want = .95; q.x -= (G.v + 13) * dt; o.position.set(q.x, 0, 1.9); if (!q.hit && q.x < 6) { q.hit = 1; sfx.ghost(); S.fire *= .65; G.say('It drives right through you! It is so cold that your fire shrinks.', 4); } } else { o.visible = false; if (!q.said) { q.said = 1; G.say('It left lights over the roofs. Jump and catch them!', 5); } }
       if (q.hit && q.w.length < 6 && q.x < -12 - q.w.length * 6) { const c = centre(1 + (q.w.length % Math.max(1, T.n - 1))) + R(-3, 3), x = T.roof(c) === null ? centre(Math.min(2, T.n - 1)) + R(-3, 3) : c, w = made('wisp'); G.scene.add(w); q.w.push({ o: w, x, t: R(0, 6), n: q.w.length }); }
-      const P = G.player; for (const w of q.w) if (!w.got) { w.t += dt; const y = T.sky(w.x) + 2.23 + Math.round(Math.sin(w.t * 2) * 3) * .07; w.o.position.set(w.x, y, .2); if (P.on !== 'ground' && Math.abs(P.x - w.x) < 1 && P.y + 1.6 > y - .3 && P.y < y) { w.got = 1; w.o.removeFromParent(); G.got(give(w.n % 2 ? { gold: 1 } : { gears: 2 }), w.x, 6.5); sfx.wisp(); } }
+      const P = G.player; for (const w of q.w) if (!w.got) { w.t += dt; const y = T.sky(w.x) + 2.23 + Math.round(Math.sin(w.t * 2) * 3) * .07; w.o.position.set(w.x, y, LANES.hang); if (P.on !== 'ground' && Math.abs(P.x - w.x) < 1 && P.y + 1.6 > y - .3 && P.y < y) { w.got = 1; w.o.removeFromParent(); G.got(give(w.n % 2 ? { gold: 1 } : { gears: 2 }), w.x, 6.5); sfx.wisp(); } }
       if (q.x <= -95 && (q.t > 34 || G.crawl || (q.w.length > 5 && q.w.every((w) => w.got)))) q.gone = true;
     }; return q;
   }
@@ -79,7 +79,7 @@ export class Odds {
     const G = this.G, T = G.train, q = { n: 0, L: [], next: 2, free: () => { for (const s of q.L) { s.o.removeFromParent(); s.ring.removeFromParent(); s.ring.material.dispose(); } } }; G.say('Falling stars! Stay out of the rings, then grab the pieces before they burn your roof.', 7); sfx.wisp();
     q.step = (dt) => {
       if (q.n < 9) this.want = .5; if ((q.next -= dt) < 0 && q.n < 9 && !G.crawl) { q.next = 1.5; q.n++; const P = G.player; let x = Math.random() < .45 && P.y > 3 && !P.inside ? P.x + R(-2.5, 2.5) : R(T.tail + 2, -7); for (let i = 0; i < 9 && (T.roof(x) === null || x > -4); i++) x = R(T.tail + 2, -7); const y = T.sky(x) ?? FLOOR, o = made('star'), ring = new THREE.Mesh(G.life.ringG, pixel(new THREE.MeshBasicMaterial({ color: '#fee761', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }), 'ring')); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, .1); G.scene.add(o, ring); q.L.push({ o, ring, x, y, t: 0 }); sfx.fall(); }
-      const P = G.player; for (const s of q.L) { s.t += dt; const k = clamp(s.t / 1.5), on = P.on !== 'ground' && Math.abs(P.y - s.y) < 1.7; s.o.position.set(s.x + (1 - k) * 9, s.y + .25 + (1 - k) * 17, .1); if (k < 1) { s.o.rotation.z = s.t * 9; if (Math.random() < dt * 60) G.fx.fire(s.o.position.x, s.o.position.y, .1, { s: .5, l: .4 }); continue; }
+      const P = G.player; for (const s of q.L) { s.t += dt; const k = clamp(s.t / 1.5), on = P.on !== 'ground' && Math.abs(P.y - s.y) < 1.7; s.o.position.set(s.x + (1 - k) * 9, s.y + .25 + (1 - k) * 17, LANES.front); if (k < 1) { s.o.rotation.z = s.t * 9; if (Math.random() < dt * 60) G.fx.fire(s.o.position.x, s.o.position.y, LANES.front, { s: .5, l: .4 }); continue; }
         if (!s.hit) { s.hit = 1; s.ring.visible = false; s.o.rotation.z = 0; G.fx.sparks(s.x, s.y + .3, .3, 16); sfx.clang(); G.shake = Math.max(G.shake, .3); if (on && Math.abs(P.x - s.x) < 1.9) P.hurt(16, Math.sign(P.x - s.x) || 1); }
         else if (on && Math.abs(P.x - s.x) < .95) { s.gone = 1; G.got(give(any([{ iron: 4 }, { iron: 4 }, { gears: 2 }, { gold: 1 }])), s.x, s.y + 2); sfx.take(); } if (Math.random() < dt * 7) G.fx.fire(s.x, s.y + .4, .2, { s: .3, l: .4 });
         if (s.t > 11 && !s.gone) { s.gone = 1; const u = S.train[T.unitAt(s.x, s.y)]; if (u && u.hp > 0 && u.fire <= 0 && Math.random() < .4) { u.fire = 1; sfx.ignite(); G.alarm('fire', T.unitAt(s.x, s.y)); } } }
@@ -93,7 +93,7 @@ export class Odds {
     q.step = (dt) => {
       const n = S.train.findIndex((u) => u.k === k), P = G.player; if (n < 0) { q.gone = true; return; } q.i = n; const x = centre(n) + q.dx, F = FLOOR + lift(n);
       if (q.out) { q.fly += dt; o.position.set(q.out - q.fly * (4 + G.v), F + 1 + q.fly * 5 - q.fly * q.fly * 9, .5 + q.fly * 5); o.rotation.z = q.fly * 9; if (q.fly > .95) { G.fx.boom(o.position.x, .4, o.position.z); sfx.boom(); G.shake = Math.max(G.shake, .4); q.gone = true; } return; }
-      q.x = x; o.position.set(x, F + .25, .35); q.left -= dt; if (Math.random() < dt * 14) G.fx.sparks(x + .12, F + .7, .4, 1, { s: .1 }); q.y = F; const d = Math.abs(P.x - x); if ((q.tick -= dt) < 0) { q.tick = clamp(q.left / 20, .22, 1); sfx.tick(clamp(1 - d / 34, .12, 1)); }
+      q.x = x; o.position.set(x, F + .25, LANES.front); q.left -= dt; if (Math.random() < dt * 14) G.fx.sparks(x + .12, F + .7, .4, 1, { s: .1 }); q.y = F; const d = Math.abs(P.x - x); if ((q.tick -= dt) < 0) { q.tick = clamp(q.left / 20, .22, 1); sfx.tick(clamp(1 - d / 34, .12, 1)); }
       if (q.left < 12 && !q.w) { q.w = 1; G.say(`It is ticking in the ${UNITS[k].name.toLowerCase()} wagon!`, 4); }
       if (q.left <= 0) { for (const a of [-2, 0, 2]) G.fx.boom(centre(n) + a, F + 1.2, .5); sfx.boom(); G.shake = 1; T.hurt(n, 60); if (S.train[n].hp > 0) { S.train[n].fire = 1; G.alarm('fire', n); } if (P.on !== 'ground' && d < 5 && Math.abs(P.y - F) < 3.2) P.hurt(28, Math.sign(P.x - x) || 1); q.gone = true; }
     };
@@ -102,6 +102,6 @@ export class Odds {
   // a balloon that has lost its people. Its crate hangs just above the roofs
   balloon() {
     const G = this.G, T = G.train, o = made('balloon'), box = made('load'), q = { o, x: 26, y: T.sack - .3, free: () => { o.removeFromParent(); box.removeFromParent(); } }; box.scale.setScalar(.72); G.scene.add(o, box); G.say('A lost balloon! Climb onto a roof and jump for the crate.', 6); sfx.wisp();
-    q.step = (dt) => { q.x -= dt * (q.got ? 1 : T.roof(q.x) === null && q.x > 4 ? 5 : 2.4); if (q.got) q.y += dt * 4; const y = q.y + Math.sin(q.t * 1.3) * .12, P = G.player; o.position.set(q.x, y, .15); box.position.set(q.x, y - .1, .15); if (!q.got && P.on !== 'ground' && Math.abs(P.x - q.x) < 1.2 && P.y > T.sack - 1.75) { q.got = 1; box.visible = false; G.got(give({ gold: 2 + S.world, gears: 4 }), q.x, P.y + 2); sfx.chest(); } if (q.x < T.tail - 26 || q.y > 22 || (G.crawl && q.t > 30)) q.gone = true; }; return q;
+    q.step = (dt) => { q.x -= dt * (q.got ? 1 : T.roof(q.x) === null && q.x > 4 ? 5 : 2.4); if (q.got) q.y += dt * 4; const y = q.y + Math.sin(q.t * 1.3) * .12, P = G.player; o.position.set(q.x, y, LANES.hang - .1); box.position.set(q.x, y - .1, LANES.hang); if (!q.got && P.on !== 'ground' && Math.abs(P.x - q.x) < 1.2 && P.y > T.sack - 1.75) { q.got = 1; box.visible = false; G.got(give({ gold: 2 + S.world, gears: 4 }), q.x, P.y + 2); sfx.chest(); } if (q.x < T.tail - 26 || q.y > 22 || (G.crawl && q.t > 30)) q.gone = true; }; return q;
   }
 }

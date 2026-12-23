@@ -1,7 +1,7 @@
 // What the greenhouse, the kitchen, the crane and the generator do.
 import * as THREE from 'three';
 import { S, lvl, has, stat, give } from './state.js';
-import { COAL, UNITS, MATS } from './data.js';
+import { COAL, UNITS, MATS, LANES } from './data.js';
 import { made } from './assets.js';
 import { centre, lift as high } from './train.js';
 import { damp, clamp, lerp } from './noise.js';
@@ -36,7 +36,7 @@ export class Jobs {
     const i = this.i, l = i > 0 ? lvl('crane') : 0, u = this.G.train.u[i], arm = u?.arm; if (!arm) return; const H = high(i); const G = this.G, c = centre(i), D = S.D; if (G.crawl) dt *= 1.8; let yaw = 0, lift = -.46;      // there is less time at a station
     if (!this.item && l && (this.wait -= dt) < 0 && G.life.boss === null) {
       const p = G.props().filter((q) => (q.loot ? (q.k === 'crate' ? l > 1 : q.k === 'chest' ? l > 2 : true) && this.room(q.k) : q.hook && !q.got && l > 1 && this.room('coal')) && Math.abs(q.s - D - c) < (q.hook ? 3 : 5)).sort((a, b) => Math.abs(a.s - D - c - 1.5) - Math.abs(b.s - D - c - 1.5))[0];
-      if (p) { this.item = p; this.t = 0; if (p.hook) { p.got = 1; G.job.sack(); } else { S.got[p.id] = 1; G.unprop(p); } this.at = [p.s, p.hook ? G.train.sack : -.28, p.hook ? .2 : p.z]; }
+      if (p) { this.item = p; this.t = 0; if (p.hook) { p.got = 1; G.job.sack(); } else { S.got[p.id] = 1; G.unprop(p); } this.at = [p.s, p.hook ? G.train.sack : -.28, p.hook ? LANES.hang : p.z]; }
     }
     const it = this.item; if (it) {
       this.t += dt / 1.3; const k = this.t, [s, y, z] = this.at, tip = [c + Math.cos(arm.rotation.y) * 3.2, 6.3 + H, -.9 - Math.sin(arm.rotation.y) * 3.2]; let q; if (k < .5) { q = [lerp(tip[0], s - D, clamp(k * 2.4)), lerp(5.6 + H, y + .6, clamp(k * 2.4)), lerp(tip[2], z, clamp(k * 2.4))]; this.hold = q; yaw = Math.atan2(-(z + .9), clamp(s - D - c, -4, 4)); this.yaw = yaw; } else { const f = (k - .5) * 2; q = [lerp(this.hold[0], c, f), lerp(this.hold[1], 4.8 + H, Math.sqrt(clamp(f))), lerp(this.hold[2], -.4, f)]; yaw = lerp(this.yaw, 0, clamp(f * 1.4 - .4)); it.o.position.set(q[0] + D - (it.o.parent?.position.x && !it.hook ? it.o.parent.position.x : 0), q[1] - .75, q[2]); }
