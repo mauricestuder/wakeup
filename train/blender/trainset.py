@@ -1,4 +1,4 @@
-"""The engine and the wagons. Every wagon is 9 m long, its floor is at 1.2 and the roof walk at 4.1.
+"""The engine and the wagons. Every wagon is 7 m long, its floor is at 1.2 and the roof walk at 4.1.
 '<name>' is the wagon, '<name>_front' the wall towards the camera that folds away when you are inside."""
 from lib import *
 from lib import _out
@@ -10,7 +10,8 @@ BLACK, IRON, STEEL = rgb('#25282c', .5), rgb('#3c4147', .6), rgb('#8d969c', .8)
 BRASS, WOOD, WOOD2 = rgb('#d9a13c', .9), rgb('#9a6a3e'), rgb('#6f4a2b')
 BLUE, YEL, ORANGE, WHITE = rgb('#35688f'), rgb('#e0b040'), rgb('#d9742e'), rgb('#f3efe2')
 HOT, LAMP = rgb('#ff8a2a'), rgb('#ffdf9a')
-F, R0, L2, W2 = 1.2, 3.86, 4.5, 1.5
+F, R0, L2, W2 = 1.2, 3.86, 3.5, 1.5
+K, NF = 7 / 9, 19                               # the insides are drawn for 9 m and pushed together; boards of the floor
 rnd = random.Random(2)
 
 
@@ -58,15 +59,15 @@ def chassis(b, l=L2):
                 b.tube((x + q, y - .08, .52), (x + q, y + .08, .52), .16, col=STEEL, n=10)
             for k in range(3):
                 b.box((.5 - k * .1, .13, .05), (x, y, .72 + k * .05), col=STEEL)
-    b.box((1.7, .9, .4), (0, -.7, .62), col=BLACK)
-    b.tube((-.6, .6, .6), (.6, .6, .6), .24, col=IRON, n=12)
+    b.box((1.3, .9, .4), (0, -.7, .62), col=BLACK)
+    b.tube((-.5, .6, .6), (.5, .6, .6), .24, col=IRON, n=12)
 
 
 def shell(b, gl, col, trim, roof, wins, front):
     """Floor, back wall, ends with doorways, roof. Returns nothing; the front wall goes into `front`."""
     chassis(b)
-    for i in range(24):
-        b.box((.365, 2.9, .1), (-L2 + .1875 + i * .375, 0, F - .05), col=tint(WOOD, .15))
+    for i in range(NF):
+        b.box((2 * L2 / NF - .01, 2.9, .1), (-L2 + (i + .5) * 2 * L2 / NF, 0, F - .05), col=tint(WOOD, .15))
     planks(b, -L2, L2, W2 - .05, F, R0, col, holes=wins)
     planks(front[0], -L2, L2, -W2 + .05, F - .15, R0, col, holes=wins)
     for w in wins:
@@ -123,8 +124,13 @@ def wagon(name, col, trim, roof, wins, fill):
         return
     b, g, gl, fr, fg = MB(), MB(), MB(), MB(), MB()
     shell(b, gl, col, trim, roof, wins, (fr, fg))
-    lamp(b, g, -2.2), lamp(b, g, 2.2)
+    lamp(b, g, -1.75), lamp(b, g, 1.75)
+    old = [set(m.bm.verts) for m in (b, g, gl)]
     fill(b, g, gl, fr)
+    for m, o in zip((b, g, gl), old):
+        for v in m.bm.verts:
+            if v not in o:
+                v.co.x *= K
     ms = {'solid': b, 'glow': g, **({'glass': gl} if wins else {})}
     add(name, ao=1.1, strength=.8, ground=0, rays=16, **ms)
     add(name + '_front', ao=.6, strength=.6, ground=0, rays=14, **({'solid': fr, 'glass': fg} if wins else {'solid': fr}))
@@ -224,6 +230,7 @@ def engine():
     b.box((.1, .5, .5), (-5.2, .95, 2.0), col=RED)
     b.tube((-5.0, .95, F), (-5.0, .95, 1.7), .05, col=IRON)
     lamp(b, g, -4.0, .3, 3.85)
+    b.tube((-4.85, .5, 4.05), (-4.85, .5, 3.0), .03, col=CREAM, n=5), b.box((.3, .08, .1), (-4.85, .5, 2.98), col=RED)      # the rope of the whistle
     b.box((.62, 1.7, .07), (-5.78, 0, F - .05), col=STEEL)
     ladder(b, -5.78, F, 4.35)
     gl.box((1.7, .02, 1), (-3.85, 1.45, 3), col=(.75, .9, 1, 1))
@@ -283,30 +290,30 @@ if PART == 'engine':
 def tender():
     b, fr, g = MB(), MB(), MB()
     chassis(b)
-    for i in range(24):
-        b.box((.365, 2.9, .1), (-L2 + .1875 + i * .375, 0, F - .05), col=tint(WOOD2, .15))
+    for i in range(NF):
+        b.box((2 * L2 / NF - .01, 2.9, .1), (-L2 + (i + .5) * 2 * L2 / NF, 0, F - .05), col=tint(WOOD2, .15))
     planks(b, -L2, L2, 1.45, F, 2.9, GREEN)
     planks(fr, -L2, L2, -1.45, F - .15, 2.2, GREEN)
     for f, y, z in ((b, 1.47, 2.9), (fr, -1.47, 2.2)):
-        f.box((9.04, .16, .12), (0, y, z), col=BRASS)
-        f.box((9.04, .16, .12), (0, y, F), col=RED)
-        for x in (-4.4, -2.2, 0, 2.2, 4.4):
+        f.box((2 * L2 + .04, .16, .12), (0, y, z), col=BRASS)
+        f.box((2 * L2 + .04, .16, .12), (0, y, F), col=RED)
+        for x in (-3.4, -1.7, 0, 1.7, 3.4):
             f.box((.12, .16, z - F), (x, y, (z + F) / 2), col=GREEN2)
-    b.box((7.2, .1, .5), (0, .1, F + .25), col=WOOD2)          # the box that holds the coal back
-    for x in (-3.6, 3.6):
+    b.box((5.4, .1, .5), (0, .1, F + .25), col=WOOD2)          # the box that holds the coal back
+    for x in (-2.7, 2.7):
         b.box((.1, 1.3, .8), (x, .75, F + .4), col=WOOD2)
     b.box((.62, 1.7, .07), (-L2 - .28, 0, F - .05), col=STEEL)
     ladder(b, -L2 - .28, F, 4.35)
-    barrel(b, -4.0, .9, F)
-    b.tube((3.9, .9, F), (4.1, 1.3, 2.7), .03, col=WOOD)
-    b.box((.3, .05, .4), (3.88, .88, F + .2), (0, .1, 0), STEEL)
+    barrel(b, -3.07, .9, F)
+    b.tube((3.0, .9, F), (3.2, 1.3, 2.7), .03, col=WOOD)
+    b.box((.3, .05, .4), (2.98, .88, F + .2), (0, .1, 0), STEEL)
     add('tender', ao=1.1, strength=.8, ground=0, rays=16, solid=b)
     add('tender_front', ao=.6, strength=.6, ground=0, solid=fr)
     b = MB()
-    for i in range(95):
-        x = rnd.uniform(-3.4, 3.4)
+    for i in range(75):
+        x = rnd.uniform(-2.55, 2.55)
         y = rnd.uniform(.25, 1.3)
-        z = rnd.random() * (1 - (abs(x) / 3.9) ** 3)
+        z = rnd.random() * (1 - (abs(x) / 2.95) ** 3)
         k = rnd.uniform(.2, .34)
         b.ico(k, (x, y, z), 0 if z < .35 else 1, rgb('#1c1d22', .35) if i % 3 else rgb('#33353d', .5), False, rock_fn(i))
     add('coalheap', ao=.5, ground=None, rays=10, solid=b)
@@ -333,11 +340,17 @@ def sleeper(b, g, gl, fr):
     b.box((1.9, 1.3, .03), (-.1, -.3, F + .015), col=RED)
     b.box((1.6, 1.05, .035), (-.1, -.3, F + .02), col=CREAM)
     b.box((1.2, .3, .06), (-.2, 1.25, 3.1), col=WOOD2)
+    b.box((.8, .6, .07), (.82, 1.0, F + .8), col=WOOD), b.box((.12, .5, .8), (.82, 1.0, F + .4), col=WOOD2)      # table with the radio
+    b.box((.74, .36, .5), (.82, 1.0, F + 1.09), col=RED), b.box((.62, .04, .3), (.82, .81, F + 1.15), col=CREAM)
+    g.box((.5, .04, .07), (.82, .79, F + .94), col=LAMP)
+    for i in range(4):
+        b.box((.05, .05, .24), (.62 + i * .13, .79, F + 1.15), col=WOOD2)
+    b.tube((1.1, 1.05, F + 1.3), (1.3, 1.05, F + 1.95), .02, col=STEEL, n=4)
     for i in range(6):
         b.box((.1, .22, .28), (-.6 + i * .13, 1.25, 3.27), col=[RED, BLUE, YEL, GREEN, CREAM, ORANGE][i])
 
 
-wagon('sleeper', rgb('#a8412f'), CREAM, rgb('#4c5358'), [(-3.7, -2.1, 2.2, 3.2), (1.7, 3.3, 2.2, 3.2)], sleeper)
+wagon('sleeper', rgb('#a8412f'), CREAM, rgb('#4c5358'), [(-3.15, -2.0, 2.2, 3.2), (2.0, 3.15, 2.2, 3.2)], sleeper)
 
 
 def storage(b, g, gl, fr):
@@ -369,7 +382,13 @@ def workshop(b, g, gl, fr):
         x = -.95 + i * .36
         b.box((.05, .05, .46), (x, 1.33, F + 1.75), col=WOOD if i % 2 else STEEL)
         b.box((.2, .07, .11), (x, 1.32, F + 2.0), col=STEEL if i % 2 else RED)
-    b.cone(.55, .55, .12, (-3.1, .95, F + 1.0), (math.pi / 2, 0, 0), rgb('#8b8579'), 20)     # grindstone
+    vs = set(b.bm.verts)                                            # grindstone, with its crank
+    b.cone(.55, .55, .12, (0, .95, F + 1.0), (math.pi / 2, 0, 0), rgb('#a39d8f'), 20)
+    b.cone(.13, .13, .2, (0, .93, F + 1.0), (math.pi / 2, 0, 0), IRON, 10)
+    b.box((.08, .06, .5), (.14, .8, F + 1.1), (0, .6, 0), RED)
+    for v in b.bm.verts:
+        if v not in vs:
+            v.co.x = v.co.x / K - 3.1
     b.box((.7, .5, .6), (-3.1, .95, F + .3), col=WOOD2)
     b.box((1.1, .8, 1.1), (3.4, .95, F + .55), col=BLACK)            # forge
     g.box((.6, .04, .3), (3.4, .54, F + .7), col=HOT)
@@ -378,7 +397,7 @@ def workshop(b, g, gl, fr):
         b.cone(.2 - i * .04, .2 - i * .04, .06, (-2.2 + i * .28, 1.36, F + 1.9 - i * .2), (math.pi / 2, 0, 0), BRASS, 10)
 
 
-wagon('workshop', BLUE, BRASS, rgb('#3e4a52'), [(-3.6, -2.4, 2.4, 3.3)], workshop)
+wagon('workshop', BLUE, BRASS, rgb('#3e4a52'), [(-3.15, -2.0, 2.4, 3.3)], workshop)
 
 
 def cannon(b, g, gl, fr):
@@ -398,7 +417,7 @@ def cannon(b, g, gl, fr):
     b.cone(.25, .25, .05, (.8, .75, F + 1.22), col=BRASS, n=14)
 
 
-wagon('cannon', rgb('#555f3e'), IRON, rgb('#3b4034'), [(-3.8, -2.4, 2.6, 3.1), (2.4, 3.8, 2.6, 3.1)], cannon)
+wagon('cannon', rgb('#555f3e'), IRON, rgb('#3b4034'), [(-3.2, -2.3, 2.6, 3.1), (2.3, 3.2, 2.6, 3.1)], cannon)
 b = MB()                                                            # the gun on the roof, turns around its origin
 b.box((1.0, .16, .6), (-.1, -.42, .4), col=IRON)
 b.box((1.0, .16, .6), (-.1, .42, .4), col=IRON)
@@ -435,7 +454,7 @@ def lookout(b, g, gl, fr):
     g.ball(.16, (1.7, .5, 6.6), col=LAMP, n=8)
 
 
-wagon('lookout', rgb('#c98a35'), CREAM, rgb('#6a4a3a'), [(-3.8, -2.0, 2.3, 3.3), (1.6, 3.6, 2.3, 3.3)], lookout)
+wagon('lookout', rgb('#c98a35'), CREAM, rgb('#6a4a3a'), [(-3.2, -1.95, 2.3, 3.3), (1.95, 3.2, 2.3, 3.3)], lookout)
 
 
 def greenhouse(b, g, gl, fr):
@@ -462,7 +481,7 @@ def greenhouse(b, g, gl, fr):
     b.box((1.2, .5, .3), (0, -.2, F + .02 - .13), col=WOOD)
 
 
-wagon('greenhouse', rgb('#5f9a6a'), CREAM, rgb('#4a7a5a'), [(-4.1, -1.5, 1.95, 3.45), (-1.1, 1.1, 1.95, 3.45), (1.5, 4.1, 1.95, 3.45)], greenhouse)
+wagon('greenhouse', rgb('#5f9a6a'), CREAM, rgb('#4a7a5a'), [(-3.2, -1.2, 1.95, 3.45), (-.9, .9, 1.95, 3.45), (1.2, 3.2, 1.95, 3.45)], greenhouse)
 
 
 def kitchen(b, g, gl, fr):
@@ -493,7 +512,7 @@ def kitchen(b, g, gl, fr):
         b.cone(.1, .1, .24, (-3.3 + i * .4, 1.25, F + 2.0), col=[RED, CREAM, BLUE, YEL][i % 4], n=10)
 
 
-wagon('kitchen', rgb('#d8b45a'), RED, rgb('#7a4632'), [(-3.9, -2.0, 2.3, 3.3), (2.0, 3.8, 2.3, 3.3)], kitchen)
+wagon('kitchen', rgb('#d8b45a'), RED, rgb('#7a4632'), [(-3.15, -2.0, 2.3, 3.3), (2.0, 3.15, 2.3, 3.3)], kitchen)
 
 
 def crane(b, g, gl, fr):
@@ -510,7 +529,7 @@ def crane(b, g, gl, fr):
     b.path([(-2, 1.3, F + 1.9), (-1.7, 1.25, F + 1.4), (-1.4, 1.25, F + 1.4), (-1.1, 1.3, F + 1.9)], .05, IRON, 6)
 
 
-wagon('crane', rgb('#c9952f'), BLACK, rgb('#4c5358'), [(-3.9, -2.3, 2.5, 3.2), (2.3, 3.9, 2.5, 3.2)], crane)
+wagon('crane', rgb('#c9952f'), BLACK, rgb('#4c5358'), [(-3.2, -2.2, 2.5, 3.2), (2.2, 3.2, 2.5, 3.2)], crane)
 if PART == 'wagons':
     b = MB()                                                       # the arm on the roof: reaches along +x, turns around its origin
     b.cone(.55, .5, .22, (0, 0, .1), col=IRON, n=16)
@@ -558,5 +577,5 @@ def generator(b, g, gl, fr):
         g.ball(.12, (x, 1.2, 4.98), col=rgb('#8fe8ff'), n=10)
 
 
-wagon('generator', rgb('#3f5f7c'), rgb('#d97a3a', .8), rgb('#39424e'), [(-3.9, -2.2, 2.3, 3.3)], generator)
+wagon('generator', rgb('#3f5f7c'), rgb('#d97a3a', .8), rgb('#39424e'), [(-3.15, -2.0, 2.3, 3.3)], generator)
 done(PART)

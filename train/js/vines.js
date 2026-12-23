@@ -8,7 +8,7 @@ import { TIPS } from './story.js';
 import { sfx } from './audio.js';
 
 // [model, on the front wall that folds away?, x, y, z, size]. Below the windows and on the roof, so that no window is covered
-const LOW = [[-3.45, .7], [1.1, .7], [-1.15, .7], [3.45, .7]].map(([x, y]) => ['vinelow', 1, x, y, 1.6, 1]), TOP = [[-2.9, .95], [3.1, .95], [1, .95], [-.9, -.6]].map(([x, z]) => ['vineroof', 0, x, ROOF - .02, z, 1]), IN = [[2.9, -1], [-2.9, -1]].map(([x, z]) => ['vinelow', 0, x, FLOOR, z, .8]);
+const LOW = [[-2.5, .7], [.85, .7], [-.8, .7], [2.5, .7]].map(([x, y]) => ['vinelow', 1, x, y, 1.6, 1]), TOP = [[-2.3, .95], [2.4, .95], [.8, .95], [-.7, -.6]].map(([x, z]) => ['vineroof', 0, x, ROOF - .02, z, 1]), IN = [[2.2, -1], [-2.2, -1]].map(([x, z]) => ['vinelow', 0, x, FLOOR, z, .8]);
 const ORDER = [LOW[0], TOP[0], IN[0], LOW[1], TOP[1], LOW[2], IN[1], TOP[2], LOW[3], TOP[3]], OPEN = [LOW[0], LOW[1], IN[0], LOW[2], LOW[3]];
 export class Vines {
   constructor(G) { this.G = G; this.next = K.first; }
@@ -16,7 +16,7 @@ export class Vines {
   get on() { return !!WORLDS[this.G.leg?.world]?.vines; }
   // how much they hold the train back
   get sum() { return this.on ? S.train.reduce((a, u) => a + Math.max(0, (u.vine || 0) - .2), 0) : 0; }
-  cut(i, n) { const G = this.G, u = S.train[i], c = centre(i), up = G.player.y > 3; u.vine = Math.max(0, u.vine - n); if (u.vine < .12) u.vine = 0; sfx.cut(); for (let q = 0; q < 10; q++) G.fx.dust(clamp(G.player.x + (Math.random() - .5) * 4, c - 4.5, c + 4.5), up ? ROOF + .3 : 1.7, 1, Math.random() < .3 ? [.94, .5, .7] : [.3, .6, .22], { vy: 3 * Math.random(), vx: 4 * (Math.random() - .5), s: .16 }); }
+  cut(i, n) { const G = this.G, u = S.train[i], c = centre(i), up = G.player.y > 3; u.vine = Math.max(0, u.vine - n); if (u.vine < .12) u.vine = 0; sfx.cut(); for (let q = 0; q < 10; q++) G.fx.dust(clamp(G.player.x + (Math.random() - .5) * 4, c - 3.5, c + 3.5), up ? ROOF + .3 : 1.7, 1, Math.random() < .3 ? [.94, .5, .7] : [.3, .6, .22], { vy: 3 * Math.random(), vx: 4 * (Math.random() - .5), s: .16 }); }
   near() { const P = this.G.player, i = this.G.train.unitAt(P.x), u = S.train[i]; return this.on && i && u.vine > .2 ? { label: 'Cut the vines', word: 'Cut', hold: .5, act: 'work', done: () => this.cut(i, .5) } : null; }
   // a hit with the wrench tears a piece off
   hit() { const P = this.G.player, i = this.G.train.unitAt(P.x); if (!this.on || !i || P.on !== 'train' || !(S.train[i].vine > .12)) return false; this.cut(i, .3); return true; }

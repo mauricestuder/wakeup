@@ -293,6 +293,9 @@ Play it at https://mauricestuder.github.io/wakeup/train/
 - **Overgrown City:** vines grow on the wagons (`js/vines.js`, numbers in `VINES`), slow the train and crush a wagon: cut or hit them, fire burns them. Apes run beside the train or jump
   down from the houses, giant birds dive at you, and the King of the Zoo, a giant ape, stands on your own roof.
 - **Wagons:** engine, tender, sleeper, storage, workshop, cannon, lookout, crane, greenhouse, kitchen and generator, with 3 levels each. The engine pulls up to 10 units, and wagons can be sold. The cannon shoots by itself. Each wagon has a pixel painting outside (`blender/art.py` writes `js/art.js`).
+- **Things to use** (`js/spots.js`, models from `blender/things.py`): every wagon has something (whistle, coal to throw, radio, kegs, grindstone, heavy ball, look ahead, crane swing,
+  watering can, crank). Every world has two things beside the track at stations (such as a pump, ore, a fishing hole or a drinks machine) and one that hangs over the track.
+- **Wagons are 7 m long** (`PITCH` and `HALF` in `js/train.js`, `L2` in `blender/trainset.py`).
 - **Losing:** on Calm you go back to the last station without the cargo collected since. On Hard you go on, but the last wagon is gone.
 - **Controls:** WASD or arrows, Space jump, E use (hold to work), F or click hit, R or right click crossbow, Q brake, B train, Esc pause, M sound. On a
   phone: left thumb walks and climbs, buttons on the right.
@@ -330,6 +333,6 @@ The tutorial (`js/tutorial.js`) teaches by doing: a few words, the button and an
 
 Only what is in the picture is drawn (`js/view.js`): the land is built in chunks of 48 m, and every thing in them is checked against the camera with a 6 m edge, together with its shadow. `node train/test/view.cjs 1280 720` draws random moments with and without this and compares every pixel.
 
-Tests: `node train/test/odds.cjs` plays every surprise and mission well and badly, `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
+Tests: `node train/test/spots.cjs` uses everything that can be used, `node train/test/odds.cjs` plays every surprise and mission well and badly, `node train/test/sim.mjs` drives the line many times, `node train/test/play.cjs phone` (or `wide`, plus `a` or `b` for one half) plays the
 key moments in a browser, `node train/test/live.cjs [url]` plays the normal game without test mode,
 `node train/test/bot.cjs calm` (or `hard`) lets a bot play the whole game with the real keys and reports everything strange.
