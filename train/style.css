@@ -171,3 +171,4 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .car.free { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .16s; } .car.free:focus-visible { outline: 3px solid #feae34; } .car.held { cursor: grabbing; transition: none; z-index: 3; }
 .rail > i { position: absolute; border: 3px dashed #be4a2f; background: #feae3455; pointer-events: none; } .rail > i[hidden] { display: none; }
 @media (max-width: 560px) { .head { flex-direction: column; align-items: flex-start; } .head .scene { width: 100%; } }
+#speed.held b { color: #feae34; }

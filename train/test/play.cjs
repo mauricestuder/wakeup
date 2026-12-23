@@ -24,6 +24,7 @@ let bad = 0; const is = (ok, t, x = '') => { console.log(ok ? '  ok  ' : ' FAIL 
     await down('jump'); r = await ev(() => { let m = 0; P().place(-18.8, 4.2); run(.3); T.inp.pressed.add('jump'); for (let i = 0; i < 20; i++) { run(.04); m = Math.max(m, P().y); } return m; }); await up('jump'); is(r > 5.2, 'you can jump', r);
     // brake
     await ev(() => { T.G.v = 14; T.S.fire = 90; run(.1); }); await hold('brake', 2.5); r = await ev(() => [T.G.v, T.S.fire]); is(r[0] < 8 && r[1] < 62 && r[1] > 40, 'the brake slows down and vents steam, but keeps a fire', r);
+    r = await ev(() => { const a = T.G.v; run(4); return [a, T.G.v, T.S.fire]; }); is(r[1] <= r[0] + .01, 'and the train stays slow when you let go', r); await ev(() => { P().place(-3.8); run(.2); }); await hold('use', 1); await ev(() => run(4)); r = await ev(() => T.G.v); is(r > 8, 'until you shovel', r);
     // sacks of coal
     r = await ev(() => { leg(0, 1, null); T.S.coal = 5; const L = T.G.leg; L.events.push({ t: 'hooks', s: 150, n: 3 }); const s = T.S; T.begin({ leg: L }); s.D = 100; P().place(-20.4, 4.2); let got = 0; for (let i = 0; i < 600; i++) { const h = T.props().find((q) => q.hook && !q.got && q.s - s.D > P().x - 1.5); if (h && h.s - s.D - P().x < 3.2) T.inp.pressed.add('jump'); T.step(1 / 60); got = Math.max(got, s.coal); s.fire = 50; } return got; }); is(r >= 11, 'jumping catches the hanging sacks', r);
     // station: off, loot, crate, back on

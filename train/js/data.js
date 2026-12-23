@@ -4,7 +4,7 @@ export const MATS = { wood: 'Wood', iron: 'Iron', gears: 'Gears', gold: 'Gold' }
 // speeds in m/s, distances in m
 export const DRIVE = {
   shovel: [13, 17, 22], decay: .7, burnFull: .35, max: 115, hot: 92, cool: 26, coolLow: 6, vent: 60, hotDamage: 5,
-  v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, slow: 85,
+  v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, held: 5, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, slow: 85,
   gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 5,
   gapMin: -35, eat: 16,                                   // below 0 the Dusk creeps over the whole train, up to gapMin. Whoever stands in it loses this much health every second
   dusk: 9.8, more: .15,                                   // how fast the Dusk is on the first leg, and how much faster after every station
