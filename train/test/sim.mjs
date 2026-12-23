@@ -1,6 +1,6 @@
 // Plays the whole line many times without graphics: does the coal last, does the Dusk stay beatable, can you afford the wagons?
 // node train/test/sim.mjs
-import { drive, shovel, target } from '../js/sim.js';
+import { drive, shovel, target, inDark } from '../js/sim.js';
 import { makeLeg, choices, open, standAt } from '../js/route.js';
 import { WORLDS, UNITS, WAGONS, DRIVE, STORM, COLD, COAL } from '../js/data.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
@@ -35,7 +35,7 @@ function leg(P, r) {
     // repairs in quiet moments, slower without wood
     if (busy < 0 && !stoke && r() < .3 + P.loot * .5) { const u = S.train.filter((q) => q.hp < maxHp(q) * .75).sort((a, b) => (a.k !== 'engine') - (b.k !== 'engine') || a.hp - b.hp)[0]; if (u) { u.hp = Math.max(0, u.hp) + 16 * dt / .7; if (r() < dt / 2.5 && S.mats.wood > 0) S.mats.wood--; } }
     S.coal = d.coal; drive(d, { n: S.train.length, engine: lvl('engine') || 1, dead: S.train.filter((u) => u.hp <= 0).length, brake, stop, halt: false, out: d.D < 70, slow: d.D < 40, dusk: stat.dusk(w.dusk), surge: surge > 0, vines: w.vines ? (1 - P.fight) * 3 : 0, slack: DRIVE.slack[+S.hard], engineHp: has('engine').hp / maxHp(has('engine')) }, dt); d.coal = S.coal;
-    min = Math.min(min, d.gap); if (d.gap <= 0) return { fail: 'dusk', t, min }; if (S.hp <= 0) return { fail: 'health', t, min }; S.hp = Math.min(stat.health(), S.hp + dt * .8);
+    min = Math.min(min, d.gap); if (inDark(d.gap, 5.5 - long, -3.8)) { S.hp -= DRIVE.eat * dt; if (S.hp <= 0) return { fail: 'dusk', t, min }; } if (S.hp <= 0) return { fail: 'health', t, min }; S.hp = Math.min(stat.health(), S.hp + dt * .8);
   }
   for (const o of L.loot) if (r() < P.loot) give(o.k === 'crate' || o.k === 'chest' ? open(o.k, o.id, L.seed, S.world) : { [o.k]: o.n });
   S.fire = d.fire; S.gap = Math.max(d.gap, 150); S.v = 0; return { t, min, dry };

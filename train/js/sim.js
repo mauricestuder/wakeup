@@ -16,11 +16,14 @@ export function drive(d, o, dt) {
   const a = want > d.v || !(o.brake || o.stop !== undefined || o.halt) ? (o.slow ? K.pullOut : K.accel) : K.brake;
   d.v += clamp(want - d.v, -a * dt, a * dt);
   d.D += d.v * dt;
-  if (!o.halt) d.gap = Math.min(K.gapMax, d.gap + station(d, o) * dt);
+  if (!o.halt) d.gap = clamp(d.gap + station(d, o) * dt, K.gapMin, K.gapMax);
   return d;
 }
 // how the distance to the Dusk changes: at a station it comes closer slowly, and it does not gain while you pull out
 const station = (d, o) => { const q = d.v - (o.stop !== undefined ? K.duskCrawl : chase(d.gap, o, d.v, d.fire)); return o.stop !== undefined ? Math.max(q, -1.2 * clamp(d.gap / 80)) : o.out ? Math.max(0, q) : q; };
+// where the dark begins on the train: at the last wagon when it is close, in front of the engine at gapMin
+export const front = (gap, tail) => tail + 12 - (gap < 0 ? (tail + 4) * gap / K.gapMin : clamp(gap, 0, 120) * .22 + Math.max(0, gap - 120) * .05);
+export const inDark = (gap, tail, x) => x < front(gap, tail) - 1.5;
 // how fast the Dusk is
 export const chase = (gap, o, v = 0, fire = 100) => o.dusk * (1 + K.pullMax * clamp((gap - K.pull) / (K.gapMax - K.pull)) - (o.surge ? 0 : (o.slack ?? K.slack[0]) * clamp((fire - K.lazy[0]) / (K.lazy[1] - K.lazy[0])) * clamp((K.hang - gap) / 80))) + (o.surge ? Math.max(STORM.base + gap * STORM.per, v - o.dusk + 3.5 + gap * .02) : 0);
 // the speed follows the fire in a straight line: twice the fire, twice as much faster
