@@ -44,6 +44,7 @@ function board(text, w, h, x, y, z, at, yaw = 0) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w); g.fillStyle = '#efe2c2'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#181425'; g.textAlign = 'center'; g.textBaseline = 'middle'; let k = Math.round(c.height * 1.05); do g.font = `${k}px "Jersey 15", sans-serif`; while (g.measureText(text).width > 490 && (k -= 4) > 20); g.fillText(text, 256, c.height / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pixel(new THREE.MeshLambertMaterial({ map: t }), 'text', 'prop')); m.geometry.rotateY(yaw).translate(x - at[0], y + .3, z - at[1]); m.position.set(at[0], -.3, at[1]); m.userData.text = true; return m;
 }
+const TALL = 1.45;                                         // tunnels and gates are that much higher when a wagon stands on another one
 const OWN = { track: 'track', ballast: 'track', bridge: '', bridge2: '', tunnel: '', portal: '' };
 // shadows would crawl over the houses while they move past, so only the ground and the track show them
 class Field {   // instances of one model: first those that throw shadows into the picture, then the rest that is seen
@@ -97,7 +98,7 @@ export class World {
     const n = (x, y, q) => noise3(x, y, q + this.r0 * .13), L = this.L; let y = -.32;
     if (z < -7) { const d = -z - 7, k = smooth(0, 26, d); y += k * (n(s * L.wave, z * L.wave, 1) * L.amp * (1 + d * .012) + d * .055) + smooth(0, 5, d) * n(s * .11, z * .11, 5) * .5; } else if (z > 6.4) y -= (Math.min(z, 20) - 6.4) * .13 - n(s * .13, z * .13, 5) * .3 * smooth(6.4, 9, z);
     for (const [a, b] of this.pits) { const k = smooth(a + 2, a + 11, s) * smooth(b - 2, b - 11, s); if (k > 0) y = lerp(y, -15 + n(s * .1, z * .1, 2) * 1.2, k) ; }
-    for (const [a, b] of this.holes) { if (s < a - 14 || s > b + 14 || z > -2.4) continue; const k = smooth(a - 14, a + 1, s) * smooth(b + 14, b - 1, s); y += k * (z < -3.4 ? 1 : 0) * (9 + n(s * .08, z * .08, 4) * 3.5 + Math.min(5, -z * .16)) * smooth(-70, -14, z); }
+    for (const [a, b] of this.holes) { if (s < a - 14 || s > b + 14 || z > -2.4) continue; const k = smooth(a - 14, a + 1, s) * smooth(b + 14, b - 1, s); y += k * (z < -3.4 ? 1 : 0) * (9 * (this.tall ? TALL : 1) + n(s * .08, z * .08, 4) * 3.5 + Math.min(5, -z * .16)) * smooth(-70, -14, z); }
     if (z < -6) for (const [a, b] of this.flats) if (s > a - 12 && s < b + 12) y = lerp(y, -.32, smooth(a - 12, a, s) * smooth(b + 12, b, s) * smooth(-40, -20, z));
     return y;
   }
@@ -118,14 +119,14 @@ export class World {
     // the track, bridges, tunnels, lamps
     const s0 = i * CH, s1 = s0 + CH, here = (s) => s >= s0 && s < s1; for (let s = Math.ceil(s0 / 10) * 10; s < s1; s += 10) { put.push(['track', s, 0, 0, 0, 1], ['track', s, -.06, 4.6, 0, 1]); if (!this.pits.some(([p, q]) => s + 5 > p && s - 5 < q)) put.push(['ballast', s, 0, 0, 0, 1]); if (this.rails) put.push(['track', s, -.03, -5.4, 0, 1]); }
     for (const [p, q] of this.pits) { for (let s = p; s < q; s += 10) if (here(s + 5)) { put.push(['bridge', s + 5, 0, 0, 0, 1]); if (this.rails) put.push(['bridge2', s + 5, 0, -5.4, 0, 1]); } for (const s of [p - 5, q + 5]) if (here(s)) put.push(['ballast', s, -.01, 0, 0, 1]); }
-    for (const [p, q] of this.holes) { for (let s = p; s < q; s += 10) if (here(s + 5)) put.push(['tunnel', s + 5, 0, 0, 0, 1]); if (here(p)) put.push(['portal', p, 0, 0, 0, 1]); if (here(q)) put.push(['portal', q, 0, 0, Math.PI, 1]); }
+    const H = this.tall ? TALL : 1; for (const [p, q] of this.holes) { for (let s = p; s < q; s += 10) if (here(s + 5)) put.push(['tunnel', s + 5, 0, 0, 0, 1, H]); if (here(p)) put.push(['portal', p, 0, 0, 0, 1, H]); if (here(q)) put.push(['portal', q, 0, 0, Math.PI, 1, H]); }
     for (const [a, b, h] of this.flats) for (let s = a + 6; s < b; s += 19) if (here(s) && !(h !== undefined && s > h - 8 && s < h + HALL - 4)) put.push(['lamp', s, -.3, -4.6, 0, 1]);
     return this.pack(m, put);
   }
   // places and balls of all things of a chunk, sorted by kind
   pack(m, put) {
     const by = {}, o = this.o, k = { m, by: [], mills: [] }; for (const p of put) if (p[0] === 'sail') k.mills.push(this.sails(p)); else if (this.fields[p[0]]) (by[p[0]] ||= []).push(p);
-    for (const n in by) { const L = by[n], b = this.fields[n].ball, M = new Float32Array(L.length * 16), B = new Float32Array(L.length * 4), c = new THREE.Vector3(); L.forEach(([, x, y, z, yaw, s], i) => { o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); o.matrix.toArray(M, i * 16); c.copy(b.center).applyMatrix4(o.matrix).toArray(B, i * 4); B[i * 4 + 3] = b.radius * s; }); k.by.push([n, M, B]); } return k;
+    for (const n in by) { const L = by[n], b = this.fields[n].ball, M = new Float32Array(L.length * 16), B = new Float32Array(L.length * 4), c = new THREE.Vector3(); L.forEach(([, x, y, z, yaw, s, h = 1], i) => { o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.set(s, s * h, s); o.updateMatrix(); o.matrix.toArray(M, i * 16); c.copy(b.center).applyMatrix4(o.matrix).toArray(B, i * 4); B[i * 4 + 3] = b.radius * s * h; }); k.by.push([n, M, B]); } return k;
   }
   sails(p) { const m = model(this.id + '_sails', 'prop'); m.userData.at = [p[1], p[3]]; m.scale.setScalar(p[5]); m.position.set(p[1] - Math.sin(p[4]) * -2.3 * p[5], p[2] - .7 * p[5] + 6.9 * p[5], p[3] + Math.cos(p[4]) * 2.3 * p[5]); m.userData.off = m.position.x - p[1]; m.rotation.y = p[4]; m.rotation.order = 'YXZ'; this.g.add(m); return m; }
   // throws a chunk away, or all
@@ -147,7 +148,7 @@ export class World {
   }
   // the station at s (or the Haven)
   station(s) {
-    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flats = [[s - 26, s + LOOT + 38, s]]; this.st = s; this.sig = null; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' || n === 'paving' || /_(a|b|end)$/.test(n) ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); g.add(m); return m; };
+    this.fix.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.userData.text) { o.material.map.dispose(); o.material.dispose(); } }); this.fix.clear(); this.fires = []; this.flats = [[s - 26, s + LOOT + 38, s]]; this.st = s; this.sig = null; const g = new THREE.Group(), put = (n, x, z, y = -.3, yaw = 0, k = 1) => { const m = model(n, n === 'gate' || n === 'wall' || n === 'paving' || /_(a|b|end)$/.test(n) ? '' : 'prop'); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); if (n === 'gate' && this.tall) m.scale.y *= TALL; g.add(m); return m; };
     if (this.leg.haven) { this.flats = [[s - 30, s + 130]]; for (let x = 0; x < 11; x++) put('paving', s + 5 + x * 10, 0); put('gate', s - 10, 0); for (let i = 0; i < 12; i++) put('wall', s - 12 - (i % 2) * .2, -8.6 - i * 10.7, -.3, Math.PI / 2 * 1); put('hall', s + 34, -13.5); put('watertower', s + 60, -8.4); put('coalshed', s + 73, -9); put('station', s + 98, -14); for (const x of [4, 16, 52]) put(this.id + '_' + ({ hills: 'farm', canyon: 'saloon', north: 'cabin', city: 'shop' })[this.id], s + x, -27 - x % 7, -.4, (x % 3 - 1) * .2, 1.1); if (this.id === 'hills') put('hills_mill', s + 78, -30, -.4, 0, 1.6); else if (this.id === 'north') { put('north_cabin', s + 80, -26, -.4, .2, 1.3); put('north_snowman', s + 55, -5.4); put('north_logs', s + 24, -6.4); } else if (this.id === 'city') { put('city_glasshouse', s + 80, -25, -.4, 0, 1.25); put('city_statue', s + 24, -7.4); put('city_bush', s + 50, -6); } else put('canyon_mine', s + 80, -26, -.4, 0, 1.3); }
     else {
       const n = this.n + 1; this.hall(put, s, n); put('sign', s - 14, -6.4); put('watertower', s + 94, -8.6); put('coalshed', s + 104, -9.4);

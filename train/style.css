@@ -29,7 +29,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #you { width: 20px; height: 12px; border-radius: 3px 7px 3px 3px; background: #57b184; border: 2px solid #fff; z-index: 2; }
 #marks i { width: 11px; height: 11px; border-radius: 50%; background: #e8543c; } #marks .tunnel { background: #a9a193; border-radius: 6px 6px 0 0; } #marks .bridge { background: #c98d52; border-radius: 2px; height: 7px; width: 15px; } #marks .hooks { background: #15181d; border: 2px solid #b9c0ca; } #marks .block { background: #f0b43c; border-radius: 2px; } #marks .boss { width: 17px; height: 17px; background: #e8543c; border: 3px solid #1c0f12; } #marks .station, #marks .haven { background: var(--paper); border-radius: 3px; width: 13px; height: 13px; } #marks .haven { background: #ffd257; }
 #cars { display: flex; justify-content: center; gap: 4px; margin-top: 7px; }
-#cars i { position: relative; width: 34px; height: 17px; border-radius: 3px; background: #0e1318; overflow: hidden; border: 2px solid rgba(244, 234, 210, .55); } #cars i.engine { border-radius: 3px 9px 3px 3px; width: 38px; }
+#cars span { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; } #cars i { position: relative; width: 34px; height: 17px; border-radius: 3px; background: #0e1318; overflow: hidden; border: 2px solid rgba(244, 234, 210, .55); } #cars i.engine { border-radius: 3px 9px 3px 3px; width: 38px; }
 #cars s { position: absolute; left: 0; right: 0; bottom: 0; background: #5fb488; } #cars .bad s { background: #e2a63e; } #cars .dead { border-color: #e8543c; } #cars .burn { border-color: #ff8a2e; animation: blink .3s infinite alternate; } #cars .burn s { background: #ff8a2e; }
 #cars .me { border-color: #fff; box-shadow: 0 0 0 2px #fff; } #cars .me.up { box-shadow: 0 -4px 0 0 #fff; } #cars .foe::after { content: ""; position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff4a30; }
 #gap { font-size: 13px; margin-top: 4px; text-shadow: 0 1px 3px #000; font-variant-numeric: tabular-nums; }
@@ -165,3 +165,4 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px), (max-height: 460px) { #depart, .pixel #depart { font-size: 19px; top: calc(82px + env(safe-area-inset-top)); } }
 @media (max-width: 560px) { #depart, .pixel #depart { top: calc(196px + env(safe-area-inset-top)); } }
 #gap { display: table; margin: 4px auto 0; padding: 0 8px; background: #181425a8; }
+.race b { margin-right: 14px; white-space: nowrap; } .what svg { width: 56px; height: 56px; flex: none; } #signs .up :is(b, u) { display: none; }

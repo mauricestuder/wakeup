@@ -7,14 +7,14 @@ export const DRIVE = {
   v0: 5, v1: 14.5, load: .16, accel: 1.5, brake: 3.2, crawl: 4.5, halt: 2.4, pullOut: 1.1, wait: 20, slow: 85,
   gapStart: 170, gapMax: 300, gapFail: 150, duskCrawl: 5,
   gapMin: -35, eat: 16,                                   // below 0 the Dusk creeps over the whole train, up to gapMin. Whoever stands in it loses this much health every second
-  pull: 120, pullMax: .3,                                 // farther away than this the Dusk gets faster, up to 30 %, so you never lose it
-  hang: 110, slack: [.18, 0], lazy: [8, 30],              // closer than this it gets slower (Calm, Hard), but only if you keep a good fire: with less than lazy[0] it does not wait for you at all
+  dusk: 9.8, more: .15,                                   // how fast the Dusk is on the first leg, and how much faster after every station
+  hang: 110, slack: [.18, 0], lazy: [8, 30],              // closer than this it gets slower (only on Calm and in a boss fight), but only if you keep a good fire: with less than lazy[0] it does not wait for you at all
   mercy: .06, mercyMax: 6,                                // Calm: that much slower for every time you failed this leg
   foe: [1.5, 1.9],                                       // how hard attackers hit (Calm, Hard). Only a quarter of it goes into their health
 };
 
 // a surge: for up to time seconds the Dusk is faster by base + gap * per, and always faster than you, until it is at stop. Below near lightning strikes, below dark the light goes
-export const STORM = { time: 30, base: 4, per: .035, stop: 45, near: 95, dark: 170, first: 2, every: [3.8, 6.5], warn: 1, hurt: 13, fire: .35, you: 22 };
+export const STORM = { time: 30, base: 5.5, per: .035, stop: 45, near: 95, dark: 170, first: 2, every: [3.8, 6.5], warn: 1, hurt: 13, fire: .35, you: 22 };
 // coal is precious, and most of it hangs over the track. places: how often sacks hang there on a leg, row: how many in a row, hook: coal in each.
 // sacks: how many lie at a station, sack: coal in each, haven: what a Haven gives you
 export const COAL = { places: 2, row: 4, hook: 4, sacks: 2, sack: 3, haven: 22 };
@@ -33,6 +33,10 @@ export const UNITS = {
   kitchen: { name: 'Kitchen', hp: 100, broken: 'You cannot cook, and it slows the train.', text: ['Cook soup: you and your crew are faster and stronger for 90 seconds.', 'Soup lasts 130 seconds.', 'Soup lasts 3 minutes.'], cost: [{ wood: 14, iron: 8 }, { wood: 20, iron: 16, gears: 4 }, { wood: 26, iron: 26, gears: 9 }], last: [90, 130, 180] },
   generator: { name: 'Generator', hp: 110, broken: 'No power, and it slows the train.', text: ['Full power: very fast for 7 seconds. Then it has to charge.', 'Lasts 9 seconds and charges faster.', 'Lasts 11 seconds. Attackers aboard get a shock.'], cost: [{ iron: 20, gears: 6 }, { iron: 30, gears: 11 }, { iron: 42, gears: 16, gold: 5 }], last: [7, 9, 11], load: [55, 42, 32] },
 };
+// the boiler: every level makes the train faster by v at full fire. It never ends
+export const BOILER = { v: .7, cost: (n) => ({ iron: Math.min(8 + n * 2, 34), gears: Math.min(2 + (n >> 1), 12) }) };
+// wagons on top of each other: from which world on, and which ones are strong enough to carry another one
+export const STACK = { from: 1, base: ['sleeper', 'storage', 'workshop', 'kitchen', 'generator'] };
 export const WAGONS = ['sleeper', 'storage', 'workshop', 'cannon', 'lookout', 'crane', 'greenhouse', 'kitchen', 'generator'];
 // below this part of its health a wagon is damaged: it looks like it, has a yellow sign and can be repaired. It stays so until it is whole again
 export const WORN = .75;
@@ -74,10 +78,10 @@ export const BOSS = {
 };
 
 export const WORLDS = [
-  { id: 'hills', name: 'Green Hills', legs: 6, dusk: 10.2, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
-  { id: 'canyon', name: 'Red Canyon', legs: 6, dusk: 10.5, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
-  { id: 'north', name: 'White North', legs: 6, dusk: 10.7, rule: 'It is freezing. On a roof you freeze in a quarter of a minute. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
-  { id: 'city', name: 'Overgrown City', legs: 6, dusk: 10.8, rule: 'Vines grow on your wagons, hold the train back and crush it. Cut them off.', haven: 'The Glasshouse', boss: 'ape', gold: .8, vines: 1 },
+  { id: 'hills', name: 'Green Hills', legs: 6, rule: 'Raiders come on handcars. Do not let them wreck your wagons.', haven: 'Millgate', boss: 'chief', gold: .25 },
+  { id: 'canyon', name: 'Red Canyon', legs: 6, rule: 'The bridges are old. Cross them at 9 or slower, or your wagons shake to pieces.', haven: 'Copper Wall', boss: 'iron', gold: .6 },
+  { id: 'north', name: 'White North', legs: 6, rule: 'It is freezing. On a roof you freeze in a quarter of a minute. Warm up at the firebox, in the sleeper or at a fire basket.', haven: 'Hearthhold', boss: 'plough', gold: .7, cold: 1 },
+  { id: 'city', name: 'Overgrown City', legs: 6, rule: 'Vines grow on your wagons, hold the train back and crush it. Cut them off.', haven: 'The Glasshouse', boss: 'ape', gold: .8, vines: 1 },
 ];
 export const NAMES = {
   hills: ['Appleton', 'Two Barns', 'Oakfield', 'Miller\'s Halt', 'Long Meadow', 'Sheepwash', 'Haywick', 'Larkhill', 'Greenbank', 'Old Orchard'],

@@ -4,7 +4,7 @@ import { WORLDS } from './data.js';
 import { made } from './assets.js';
 import { rng } from './noise.js';
 import { hash } from './route.js';
-import { centre, SACK } from './train.js';
+import { centre } from './train.js';
 import { GROUND } from './player.js';
 import { TIPS } from './story.js';
 import { sfx } from './audio.js';
@@ -40,10 +40,11 @@ export class Spots {
     const G = this.G; this.clear(); this.wet = this.blown = this.swung = 0; if (S.tut !== null) return;
     for (const p of places(G.leg)) {
       if (p.over && S.got[p.id]) continue; const o = made(p.k), q = { ...p, o, p: 0, used: !!S.got[p.id], K: p.over ? OVER[WORLDS[G.leg.world].id][1] : SPOTS[p.k] }; G.world.g.add(o);
-      if (p.over) { q.post = made('hook'); q.post.scale.y = (SACK + .1) / 5.85; q.post.position.set(p.s, -.1, 0); o.position.set(p.s, SACK, .2); G.world.g.add(q.post); } else { const g = G.crew.guest; if (g && Math.abs(G.sEnd + q.x - g.s) < 3) q.x = g.s - G.sEnd + 4; o.position.set(0, GROUND - .03, 1.95); if (q.used) this.low(q); }
+      if (p.over) { q.post = made('hook'); q.post.scale.y = (this.G.train.sack + .1) / 5.85; q.post.position.set(p.s, -.1, 0); o.position.set(p.s, this.G.train.sack, .2); G.world.g.add(q.post); } else { const g = G.crew.guest; if (g && Math.abs(G.sEnd + q.x - g.s) < 3) q.x = g.s - G.sEnd + 4; o.position.set(0, GROUND - .03, 1.95); if (q.used) this.low(q); }
       this.L.push(q);
     }
   }
+  hang() { const y = this.G.train.sack; for (const q of this.L) if (q.over && !q.used) { q.o.position.y = y; q.post.scale.y = (y + .1) / 5.85; } }
   low(q) { if (q.K.small) q.o.scale.y = q.K.small; }
   at(q) { return q.over ? q.s : this.G.sEnd + q.x; }
   // what you get. Good food when you are healthy makes you strong for a while
@@ -69,12 +70,12 @@ export class Spots {
     if (u.k === 'tender') { if (S.coal < 1 || !G.life.aim(17)) return null; return { label: 'Throw a lump of coal', word: 'Throw', tap: () => { S.coal--; this.toss('coal', 16); } }; }
     if (u.k === 'sleeper' && near(.7) && S.hp >= stat.health() - 1) return { label: 'Turn on the radio', word: 'Radio', tap: () => { this.radio = (this.radio + 1) % 4; sfx.clunk(); G.say(this.radio ? 'A new song!' : 'The old song again.', 2); } };
     if (u.k === 'storage' && near(2.3)) return S.mats.wood < 1 ? null : { label: 'Take a keg to throw (1 wood)', word: 'Take', hold: .35, act: 'work', done: () => { S.mats.wood--; this.lift(); } };
-    if (u.k === 'workshop' && near(-2.4)) return S.sharp > 20 ? null : S.mats.iron < 1 ? { label: 'Sharpening needs 1 iron', word: 'Sharpen', tap: () => sfx.no() } : { label: 'Sharpen the wrench (1 iron)', word: 'Sharpen', hold: 1.2, act: 'work', work: () => G.fx.sparks(centre(i) - 2.4, 2.3, .1, 1, { vx: 2 }), done: () => { S.mats.iron--; S.sharp = 60; sfx.clang(); G.hud.pop(...G.screen(P.x, P.y + 2), 'Sharp!'); } };
+    if (u.k === 'workshop' && near(-2.4)) return S.sharp > 20 ? null : S.mats.iron < 1 ? { label: 'Sharpening needs 1 iron', word: 'Sharpen', tap: () => sfx.no() } : { label: 'Sharpen the wrench (1 iron)', word: 'Sharpen', hold: 1.2, act: 'work', work: () => G.fx.sparks(centre(i) - 2.4, P.y + 1.1, .1, 1, { vx: 2 }), done: () => { S.mats.iron--; S.sharp = 60; sfx.clang(); G.hud.pop(...G.screen(P.x, P.y + 2), 'Sharp!'); } };
     if (u.k === 'cannon' && Math.abs(d) < 1.7) return this.heavy ? { label: 'A heavy ball is loaded', word: 'Loaded', soft: 1, hold: 1 } : S.mats.iron < 2 ? { label: 'A heavy ball needs 2 iron', word: 'Load', tap: () => sfx.no() } : { label: 'Load a heavy ball (2 iron)', word: 'Load', hold: 1, act: 'work', done: () => { S.mats.iron -= 2; this.heavy = true; sfx.clang(); } };
     if (u.k === 'lookout' && Math.abs(d) < 1.7) return { label: 'Look ahead', word: 'Look', tap: () => this.look() };
     if (u.k === 'crane' && Math.abs(d) < 1.7) { const c = this.car(i); return this.swung > 0 || !c ? null : { label: 'Swing the crane at them', word: 'Swing', tap: () => { this.swung = 4; sfx.creak(); G.life.strike({ car: c }, 30); sfx.crash(); G.shake = Math.max(G.shake, .4); G.fx.sparks(c.x, 1.6, c.z, 10); } }; }
-    if (u.k === 'greenhouse' && Math.abs(d) < 1.7 && S.food < 1 && G.jobs.driving && this.wet <= 0) return { label: `Water the plants (${Math.floor(S.ripe * 100)} % grown)`, word: 'Water', hold: .8, act: 'work', done: () => { this.wet = 9; S.ripe += .2; sfx.splash(); for (let n = 0; n < 12; n++) G.fx.dust(centre(i) + (Math.random() - .5) * 5, 2.6, 0, [.5, .75, .95], { vy: Math.random(), s: .13 }); } };
-    if (u.k === 'generator' && Math.abs(d) < 1.7 && S.charge < 1 && G.jobs.boost <= 0 && G.jobs.driving) return { label: `Turn the crank (${Math.floor(S.charge * 100)} % charged)`, word: 'Crank', hold: .5, act: 'work', done: () => { S.charge = Math.min(1, S.charge + .04); sfx.clunk(); G.fx.sparks(P.x + P.face * .5, 2, .3, 3); } };
+    if (u.k === 'greenhouse' && Math.abs(d) < 1.7 && S.food < 1 && G.jobs.driving && this.wet <= 0) return { label: `Water the plants (${Math.floor(S.ripe * 100)} % grown)`, word: 'Water', hold: .8, act: 'work', done: () => { this.wet = 9; S.ripe += .2; sfx.splash(); for (let n = 0; n < 12; n++) G.fx.dust(centre(i) + (Math.random() - .5) * 5, P.y + 1.4, 0, [.5, .75, .95], { vy: Math.random(), s: .13 }); } };
+    if (u.k === 'generator' && Math.abs(d) < 1.7 && S.charge < 1 && G.jobs.boost <= 0 && G.jobs.driving) return { label: `Turn the crank (${Math.floor(S.charge * 100)} % charged)`, word: 'Crank', hold: .5, act: 'work', done: () => { S.charge = Math.min(1, S.charge + .04); sfx.clunk(); G.fx.sparks(P.x + P.face * .5, P.y + .8, .3, 3); } };
     return null;
   }
   car(i) { return this.G.life.cars.find((c) => !c.leave && c.foes.length && Math.abs(c.x - centre(i)) < 7); }
@@ -98,7 +99,7 @@ export class Spots {
     for (const q of this.L) {
       if (!q.over) { q.o.position.x = this.at(q); continue; } if (q.used) continue; const x = q.s - D;
       if (x < 150 && x > 0 && !S.seen.over) { S.seen.over = 1; G.say(TIPS.over, 6); }
-      if (Math.abs(x - P.x) < 1.25 && P.y > SACK - 1.6 && P.on !== 'ground') this.take(q, P.x, P.y + 2);
+      if (Math.abs(x - P.x) < 1.25 && P.y > G.train.sack - 1.6 && P.on !== 'ground') this.take(q, P.x, P.y + 2);
     }
     if (P.on === 'ground' && !S.seen.spot && this.here(6)) { S.seen.spot = 1; G.say(TIPS.spot, 5); }
     if (this.keg) { if (P.on === 'climb') this.keg.position.set(P.x, P.y + .9, P.z - .4); else this.keg.position.set(P.x + P.face * .42, P.y + 1.05, P.z + .28); }

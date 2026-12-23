@@ -23,14 +23,14 @@ export class Storm {
     if (this.on) { this.left -= dt; if (S.gap <= K.stop || this.left <= 0 || G.crawl) { this.left = 0; G.say(S.gap < 100 ? TIPS.surgeEnd : 'The Dusk falls back.', 4); } }
     // lightning: first sparks on the roof, then the strike
     if (this.hit) { const h = this.hit; h.t -= dt; if (Math.random() < dt * 40) G.fx.sparks(h.x + (Math.random() - .5) * 1.6, h.y + .1, .6, 1, { r: 1.6, g: 1.3, b: 3 }); if (h.t <= 0) { this.hit = null; this.strike(h); } }
-    else if (S.gap < K.near && !G.crawl && !G.life.boss && (this.next -= dt) < 0) { this.next = K.every[0] + Math.random() * (K.every[1] - K.every[0]); const n = S.train.length, i = Math.max(1, n - 1 - (Math.random() < .35 ? 1 : 0)), x = centre(i) + (Math.random() - .5) * 6; this.hit = { i, x, y: T.roof(x) ?? 2.9, t: K.warn }; }
+    else if (S.gap < K.near && !G.crawl && !G.life.boss && (this.next -= dt) < 0) { this.next = K.every[0] + Math.random() * (K.every[1] - K.every[0]); const n = S.train.length, i = Math.max(1, n - 1 - (Math.random() < .35 ? 1 : 0)), x = centre(i) + (Math.random() - .5) * 6; this.hit = { i: T.unitAt(x, 9), x, y: T.sky(x) ?? 2.9, t: K.warn }; }
   }
   strike({ i, x, y }) {
     const G = this.G, u = S.train[i], P = G.player; this.lit = 1; this.o.position.set(x, 0, .3); let a = 0, h = y; const n = this.parts.length;
     this.parts.forEach((q) => { const b = (Math.random() - .5) * 2.4 + a * .5, d = (24 - y) / n, l = Math.hypot(b - a, d); q.position.set((a + b) / 2, h + d / 2, 0); q.scale.set(.16, l + .1, .16); q.rotation.z = -Math.atan2(b - a, d); a = b; h += d; });
     sfx.strike(); G.fx.sparks(x, y, .6, 16, { r: 1.8, g: 1.5, b: 3 }); for (let q = 0; q < 5; q++) G.fx.smoke(x, y, .5, .9, { s: .5, l: 1 });
     if (u) { G.train.hurt(i, K.hurt); if (u.hp > 0 && u.fire <= 0 && Math.random() < K.fire) { u.fire = 1; sfx.ignite(); G.alarm('fire', i); } }
-    if (P.on !== 'ground' && P.y > 3 && Math.abs(P.x - x) < 2.2) P.hurt(K.you, Math.sign(P.x - x) || 1);
+    if (P.on !== 'ground' && P.y > 3 && P.y > y - .8 && Math.abs(P.x - x) < 2.2) P.hurt(K.you, Math.sign(P.x - x) || 1);
   }
   // how dark it gets, and what the wind carries past the train
   look(dt) { const G = this.G, play = G.state === 'play'; this.near = damp(this.near, G.state === 'title' || G.halt ? 0 : clamp((K.dark - S.gap) / (K.dark - 40)), 2, dt); this.lit = Math.max(0, this.lit - dt * 3.4); this.o.visible = this.lit > .35 && (this.lit > .75 || this.lit < .62);
