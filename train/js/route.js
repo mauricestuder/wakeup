@@ -1,6 +1,6 @@
 // The line: which tracks you can choose, and what waits on every leg. The same seed always gives the same line.
 import { COAL, WORLDS, TRACKS, NAMES } from './data.js';
-import { rng } from './noise.js';
+import { rng, clamp } from './noise.js';
 
 export const hash = (...a) => { let h = 2166136261; for (const v of a) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const LOOT = 76;                              // length of a station
@@ -19,10 +19,10 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
   const w = WORLDS[world], T = TRACKS[track], r = rng(hash(seed, 'l', world, leg, track, hard)), first = world === 0 && leg === 0, boss = leg === w.legs - 1;
   const lvl = world * 5 + leg + hard * 3, len = Math.round((first ? 1250 : 2150 + r() * 350 + Math.min(4, leg) * 40) * T.len);
   const ev = []; const add = (t, s, o = {}) => ev.push({ t, s: Math.round(s), ...o });
-  if (first) { add('raid', 760, { foes: ['raider'] }); add('hooks', 420, { n: 2 }); }
+  if (first) { add('raid', 760, { foes: ['raider'] }); add('hooks', 420, { n: 3 }); }
   else {
     // places for events every 330 m or so, mixed
-    const slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
+    const row = Math.round(COAL.row * clamp(T.coal, .75, 1.1)), slots = []; for (let s = 340; s < len - (boss ? 560 : 330); s += 300 + r() * 60) slots.push(s);
     const raids = Math.max(1, Math.round((1.3 + lvl * .16) * T.foes)), kinds = [];
     for (let i = 0; i < Math.min(raids, slots.length - 1); i++) kinds.push('raid');
     const others = ['tunnel', ...(lvl > 0 ? ['block'] : []), ...(T.blocks ? ['block', 'block'] : []), ...(world === 1 ? ['bridge', 'bridge'] : ['bridge']), 'hooks', 'tunnel', 'hooks'];
@@ -35,8 +35,11 @@ export function makeLeg(seed, world, leg, track, hard = 0) {
       else if (k === 'tunnel') add('tunnel', s, { len: 60 + ((r() * 5) | 0) * 10 });
       else if (k === 'bridge') add('bridge', s, { len: world === 1 ? 90 + ((r() * 5) | 0) * 10 : 60 });
       else if (k === 'block') add('block', s);
-      else add('hooks', s, { n: 3 });
+      else add('hooks', s, { n: row });
     });
+    // more sacks between the other things, never right before a tunnel
+    const free = slots.map((s, i) => i).filter((i) => kinds[i] !== 'hooks' && kinds[i + 1] !== 'tunnel' && kinds[i + 1] !== 'hooks' && !(boss && i === slots.length - 1));
+    for (let n = Math.round(COAL.places * (T.coal > 1.3 ? 1.5 : 1)) - kinds.filter((k) => k === 'hooks').length; n > 0 && free.length; n--) add('hooks', slots[free.splice((r() * free.length) | 0, 1)[0]] + 150, { n: row });
   }
   if (boss) add('boss', len - 420, { boss: w.boss });
   // the station

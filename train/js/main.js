@@ -1,14 +1,14 @@
 // Last Train: the loop, the camera, what happens on a leg.
 import * as THREE from 'three';
-import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, give, checkpoint, lose, unit, practice } from './state.js';
-import { COAL, WORLDS, UNITS, SAFE_BRIDGE, WORN, MATS, COLD, CREW } from './data.js';
+import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, wear, give, checkpoint, lose, unit, practice } from './state.js';
+import { COAL, WORLDS, UNITS, SAFE_BRIDGE, MATS, COLD, CREW } from './data.js';
 import { drive, shovel } from './sim.js';
 import { makeLeg, open, LOOT } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
 import { time, wind } from './mats.js';
 import { look, STYLES, PixelView } from './look.js';
 import { World } from './world.js';
-import { Train, FLOOR, SACK, centre } from './train.js';
+import { Train, FLOOR, SACK, centre, gapX } from './train.js';
 import { Puffs, Dusk, Snow } from './fx.js';
 import { Player, GROUND, LANE } from './player.js';
 import { Life } from './enemies.js';
@@ -70,6 +70,12 @@ function endLeg() {
 }
 G.depart = (track, w) => { S.track = track; S.sw = w; S.at = 'leg'; S.D = 0; S.push = 0; S.done = {}; S.got = {}; S.v = 10; S.fire = Math.max(S.fire, 48); S.warm = 100; checkpoint(); save(); fade(() => begin()); };
 G.rebuilt = () => { G.train.build(); hud.build(); G.jobs.start(); };
+// a wagon was sold: everything behind it moves up
+G.sold = (i) => {
+  const T = G.train, P = G.player, L = G.life, a = gapX(i - 1), b = gapX(i), up = (x) => (x > a ? x : x > b ? a : x + 10); G.useP = 0;
+  if (P.on !== 'ground') { P.x = up(P.x); P.i = T.gate(P.x).i; } for (const c of G.crew.m) { c.x = up(c.x); c.fix = undefined; if (c.to) c.to = up(c.to); }
+  for (const f of L.foes) if (!f.car && f.st !== 'dead') { f.x = up(f.x); if (f.to) f.to[0] = up(f.to[0]); L.target(f); } for (const c of L.cars) { c.to = up(c.to); c.i = Math.min(c.i, T.n - 1); } for (const q of L.bombs) { q.x = up(q.x); q.to[0] = up(q.to[0]); q.ring.position.x = q.to[0]; }
+};
 G.keep = () => { if (G.state === 'title' || G.state === 'load' || S.at !== 'leg') return; S.v = Math.max(3, G.v); save(); };
 
 // ---------- things other files call
@@ -104,14 +110,14 @@ function interact(dt) {
     const gu = G.crew.guest; if (gu && Math.abs(gu.s - s) < 1.7) n = { label: `Take ${CREW[gu.k].name} aboard (${CREW[gu.k].job})`, word: 'Come!', tap: () => { G.crew.join(); save(); } };
     const g = T.gate(P.x); if (!n && g.d < 1 && P.y < .8) n = { label: 'Get on the train', word: 'Get on', tap: () => P.board(g) };
   } else if (P.on === 'train' && P.air < .15 && !foeNear) {
-    const g = T.gate(P.x), i = T.unitAt(P.x), u = S.train[i], c = centre(i), lost = maxHp(u) - u.hp, low = P.y < 3;
+    const g = T.gate(P.x), i = T.unitAt(P.x), u = S.train[i], c = centre(i), low = P.y < 3;
     if (low && g.d < .75 && (G.canLeave() || G.halt)) n = { label: 'Get off', word: 'Get off', tap: () => P.leave(g) };
     else if (u.fire > 0) n = { label: 'Put out the fire', word: 'Put out', hold: 1.3, act: 'work', done: () => { u.fire = 0; sfx.douse(); for (let q = 0; q < 14; q++) G.fx.steam(c + (Math.random() - .5) * 7, P.y + .5, .5, { vy: 2 }); } };
     else if (low) {
-      if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Get some at the next station', word: 'Empty', tap: () => sfx.no() }; } }
+      if (i === 0) { if (G.halt && G.leg.haven) n = { label: 'Pull the whistle and leave', word: 'Leave', hold: .8, done: () => { sfx.whistle(1); endLeg(); } }; else if (P.x > -4.35) { if (S.coal >= 1) n = { label: S.fire > 100 ? 'Hot enough' : 'Shovel coal', word: 'Shovel', hold: .62, act: 'shovel', soft: S.fire > 100, done: () => { S.coal = Math.floor(S.coal); const d = { coal: S.coal, fire: S.fire }; shovel(d, S.gear.shovel); S.coal = d.coal; S.fire = d.fire; S.stats.coal++; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 7, { vx: -3 }); for (let q = 0; q < 3; q++) G.fx.fire(-2.85, 1.7, .3); } }; else n = { label: 'No coal left. Jump for the sacks over the track', word: 'Empty', tap: () => sfx.no() }; } }
       if (!n && u.hp > 0 && Math.abs(P.x - c) < 1.7) { if (u.k === 'cannon') { const t = G.life.cannonAim(), k = clamp(1 - (G.cannonT || 0) / UNITS.cannon.load[u.lv - 1]); if (t) n = { label: k < 1 ? 'Loading' : 'Fire the cannon', word: 'Fire', act: 'work', wait: k, hold: .12, soft: k < 1, done: () => { if (G.life.cannon()) G.cannonT = UNITS.cannon.load[u.lv - 1]; } }; } else if (u.k === 'workshop' && G.halt) n = { label: 'Make gear', word: 'Make', tap: () => { G.state = 'menu'; hud.train('gear', 'rest'); } }; else if (u.k === 'storage') n = { label: 'Look at the train and the cargo', word: 'Look', tap: () => { G.state = 'menu'; hud.train('wagons', G.halt ? 'rest' : null); } }; else if (u.k === 'sleeper' && S.hp < stat.health() - 1) n = { label: 'Rest', word: 'Rest', hold: 99, rest: 1 }; else n = G.jobs.near(u); }
-      if ((!n || (n.soft && u.k === 'engine' && lost > 50)) && lost > 1) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
-    } else if (lost > 1 && T.roof(P.x) !== null) n = null;
+      if ((!n || (n.soft && u.k !== 'cannon')) && wear(u)) { const cost = lvl('workshop') ? .5 : 1, slow = S.mats.wood < 1; n = { label: `Repair the ${UNITS[u.k].name.toLowerCase()}${slow ? ' (slow, no wood)' : ''}`, word: 'Repair', hold: slow ? .9 : .45, act: 'work', done: () => { u.hp = Math.min(maxHp(u), u.hp + 13); G.woodDebt = (G.woodDebt || 0) + (slow ? 0 : cost * .5); while (G.woodDebt >= 1) { G.woodDebt--; S.mats.wood = Math.max(0, S.mats.wood - 1); } sfx.repair(); G.fx.sparks(P.x + P.face * .5, P.y + 1, .9, 4); } }; }
+    }
   }
   G.near = n; P.act = ''; if (!n) { G.useP = 0; return; }
   if (n.tap) { G.useP = 0; if (hit('use')) { sfx.ui(); n.tap(); } return; }
@@ -157,8 +163,8 @@ function cold(dt) {
 // says it when something breaks, and what that means
 function worn() {
   S.train.forEach((u, i) => {
-    const p = u.hp / maxHp(u), k = p <= 0 ? 2 : p < WORN ? 1 : 0, old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4.3, .5, .9, { s: .6, l: 1.2, grow: .7 }); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is badly damaged. Repair it before it breaks!` : 'The engine is badly damaged. Repair it at the back of the cab!', 4); }
-    if (k !== old && !(k < old && p < WORN + .08 && k === 0)) u.w = k;
+    const k = wear(u), old = u.w || 0; if (k > old) { const n = UNITS[u.k].name.toLowerCase(); if (k > 1) { sfx.crash(); sfx.warn(); G.shake = Math.max(G.shake, .7); G.warned['worn' + i] = G.t; hud.say(i ? `The ${n} is broken! ${UNITS[u.k].broken} Repair it with {use}.` : TIPS.engine, 6); G.fx.smoke(centre(i), 4.3, .5, .9, { s: .6, l: 1.2, grow: .7 }); for (let q = 0; q < 10; q++) G.fx.sparks(centre(i) + (Math.random() - .5) * 6, 2.5, 1.6, 2); } else warn('worn' + i, i ? `The ${n} is damaged. Repair it before it breaks!` : 'The engine is damaged. Repair it at the back of the cab!', 4); }
+    u.w = k;
   });
 }
 let saveT = 0, autoT = 0;

@@ -73,13 +73,13 @@ export class Life {
     const G = this.G, P = G.player; if (P.cd > 0 || P.on === 'climb') return; let did = false;
     const reach = (x, y) => Math.abs(y - P.y) < 1.5 && (x - P.x) * P.face > -.7 && Math.abs(x - P.x) < 2.15, near = this.foes.some((f) => free(f) && Math.abs(f.y - P.y) < 1.5 && Math.abs(f.x - P.x) < 2.6), nb = this.bombs.some((b) => b.st !== 'back' && Math.abs(b.x - P.x) < 2.6 && Math.abs(b.y - P.y) < 2.4);
     if (near) { const f = this.foes.filter((q) => free(q) && Math.abs(q.y - P.y) < 1.5).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; if (Math.abs(f.x - P.x) > .2) P.face = Math.sign(f.x - P.x); } else if (nb) { const b = this.bombs.filter((q) => q.st !== 'back').sort((a, q) => Math.abs(a.x - P.x) - Math.abs(q.x - P.x))[0]; P.face = Math.sign(b.x - P.x) || 1; }
-    P.cd = .36; P.r.swing = 1; sfx.swing(); for (const f of this.foes) if (free(f) && reach(f.x, f.y)) { this.damage(f, stat.hit(), P.face); did = true; }
+    P.cd = .36; P.aimT = 0; P.r.swing = 1; sfx.swing(); for (const f of this.foes) if (free(f) && reach(f.x, f.y)) { this.damage(f, stat.hit(), P.face); did = true; }
     for (const b of this.bombs) if (b.st !== 'back' && Math.abs(b.x - P.x) < 2.3 && Math.abs(b.y - P.y) < 2.4) { this.back(b); did = true; } if (did) { sfx.hit(); G.shake = Math.max(G.shake, .18); }
   }
   // you shoot: at the nearest attacker, or straight ahead when there is nobody
   bow() {
-    const P = this.G.player; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .3; if (t) P.face = Math.sign(t.x - P.x) || P.face;
-    this.shoot(P.x + P.face * .5, P.y + 1.35, P.z + .2, t || { x: P.x + P.face * (P.inside ? 4 : 17), y: P.y + 1.2, z: P.z }); sfx.bow();
+    const P = this.G.player; if (!S.gear.bow || P.bow > 0 || P.cd > 0 || P.on === 'climb') return; const t = this.aim(17); P.bow = GEAR.bow.load[S.gear.bow]; P.cd = .25; P.aimT = .9; P.r.swing = 0; if (t) P.face = Math.sign(t.x - P.x) || P.face;
+    this.shoot(P.x + P.face * .9, P.y + 1.4, P.z + .2, t || { x: P.x + P.face * (P.inside ? 4 : 17), y: P.y + 1.2, z: P.z }); sfx.bow();
   }
   // nearest thing the crossbow or the cannon can hit
   targets(far) { const L = []; if (this.boss?.alive) L.push(this.boss.mark()); for (const c of this.cars) if (!c.leave && c.x > this.G.train.tail - 22) L.push({ x: c.x, y: c.pack ? .5 : c.h ? 1.5 : 1.3, z: c.z, car: c }); if (far && this.G.block && this.G.block.x < 95 && this.G.block.x > 9) L.push({ x: this.G.block.x, y: 1, z: 0, block: this.G.block }); return L; }

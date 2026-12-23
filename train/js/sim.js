@@ -12,15 +12,16 @@ export function drive(d, o, dt) {
   if (o.crawl) want = K.crawl; else want = line;
   if (o.halt) want = 0;
   if (o.boost && !o.crawl && !o.halt && !o.brake) { want += 6; d.v += clamp(want - d.v, 0, 3 * dt); }
-  const a = want > d.v ? K.accel : o.brake || o.crawl || o.halt ? K.brake : K.accel * .55;
+  const a = want > d.v || !(o.brake || o.crawl || o.halt) ? K.accel : K.brake;
   d.v += clamp(want - d.v, -a * dt, a * dt);
   d.D += d.v * dt;
   if (!o.halt) d.gap = Math.min(K.gapMax, d.gap + (d.v - (o.crawl ? K.duskCrawl : o.dusk)) * dt);
   return d;
 }
+// the speed follows the fire in a straight line: twice the fire, twice as much faster
 export function target(fire, o) {
   const pull = UNITS.engine.pull[o.engine - 1], load = clamp(o.n / pull, 0, 1.6);
-  let v = K.v0 + (K.v1 + UNITS.engine.v[o.engine - 1]) * clamp(fire / 88) ** .8;
+  let v = K.v0 + (K.v1 + UNITS.engine.v[o.engine - 1]) * fire / 88;
   v *= 1 - K.load * load - .05 * (o.dead || 0);
   return Math.max(2, v * (.55 + .45 * clamp((o.engineHp ?? 1) * 2.5)));
 }

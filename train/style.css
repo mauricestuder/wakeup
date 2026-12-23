@@ -122,12 +122,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-height: 330px) { .text .sheet:has(.boss) { grid-template-columns: 162px 1fr; } .text .pic.boss { width: 162px; height: 168px; } }
 .head small { white-space: nowrap; } @media (max-width: 560px) { .head small { display: block; margin: 2px 0 0 !important; } }
 
-/* signs over what burns or is broken */
+/* signs at the wagons: green works, yellow damaged, red broken */
 #signs { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } #signs div { position: absolute; left: 0; top: 0; } #signs svg { position: absolute; width: 36px !important; height: 36px !important; left: -26px; top: -26px; padding: 8px; background: #feae34; box-sizing: content-box; clip-path: var(--cut3); }
 #signs b { position: absolute; left: -50px; width: 100px; top: 28px; text-align: center; font-weight: 400; font-size: 20px; color: #fee761; text-shadow: 2px 2px 0 #181425, -2px 0 0 #181425, 0 -2px 0 #181425, 0 2px 0 #181425; }
 #signs :is(.k2, .k3) svg { background: #e43b44; animation: sign .5s steps(1) infinite; } #signs .k3 svg { background: #3e2731; animation-duration: .3s; } #signs :is(.k2, .k3) b { color: #fff; } @keyframes sign { 50% { background: #fff; } }
 #signs :is(.left, .right)::before { content: ""; position: absolute; top: -10px; border: 10px solid transparent; } #signs .left::before { left: -36px; border-right-color: #fff; border-left: 0; } #signs .right::before { left: 27px; border-left-color: #fff; border-right: 0; } #signs :is(.left, .right) b { display: none; }
 @media (max-width: 760px), (max-height: 460px) { #signs svg { width: 24px !important; height: 24px !important; left: -18px; top: -18px; padding: 6px; } #signs b { top: 18px; font-size: 17px; } #signs .left::before { left: -28px; } #signs .right::before { left: 19px; } }
+#signs u { position: absolute; left: -36px; top: 52px; width: 72px; height: 12px; background: #181425; } #signs u i { position: absolute; left: 3px; top: 3px; bottom: 3px; max-width: 66px; background: #feae34; } #signs :is(.k2, .k3) u i { background: #e43b44; } #signs :is(.left, .right) u { display: none; }
+#signs .k0 svg { width: 24px !important; height: 24px !important; left: -16px; top: -16px; padding: 4px; background: #265c42; }
+@media (max-width: 760px), (max-height: 460px) { #signs u { left: -26px; top: 38px; width: 52px; height: 9px; } #signs u i { max-width: 46px; } #signs .k0 svg { width: 18px !important; height: 18px !important; left: -12px; top: -12px; padding: 3px; } }
 /* the wagons at the top: yellow is damaged, red and blinking is broken */
 .pixel #cars i { width: 42px; height: 21px; } .pixel #cars i.engine { width: 47px; } .pixel #cars .bad { border-color: #feae34; } .pixel #cars .dead { background: repeating-linear-gradient(45deg, #e43b44 0 6px, #3e2731 6px 12px); border-color: #e43b44; animation: blink .4s steps(2) infinite alternate; }
 @media (max-width: 760px), (max-height: 460px) { .pixel #cars i { width: 24px; height: 15px; } .pixel #cars i.engine { width: 27px; } }

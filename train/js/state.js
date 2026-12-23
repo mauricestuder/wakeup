@@ -1,5 +1,5 @@
 // What is saved, and the numbers that follow from it.
-import { UNITS, GEAR, BASECAP, DRIVE, HEALTH, WORLDS } from './data.js';
+import { UNITS, GEAR, BASECAP, DRIVE, HEALTH, WORLDS, WORN } from './data.js';
 const KEY = 'lasttrain_v1';
 export const unit = (k, lv = 1) => ({ k, lv, hp: UNITS[k].hp, fire: 0 });
 const fresh = () => ({
@@ -21,6 +21,8 @@ export function reset(hard) { for (const k in S) delete S[k]; Object.assign(S, f
 export const has = (k) => S.train.find((u) => u.k === k);
 export const lvl = (k) => { const u = has(k); return u && u.hp > 0 ? u.lv : 0; };
 export const maxHp = (u) => Math.round(UNITS[u.k].hp * (1 + (u.lv - 1) * .4));
+// 0 works fully, 1 damaged, 2 broken. u.w is what it was before: damaged ends only when it is whole again
+export const wear = (u) => { const p = u.hp / maxHp(u); return p <= 0 ? 2 : p < WORN || (u.w && p < .995) ? 1 : 0; };
 export const stat = {
   pull: () => UNITS.engine.pull[has('engine').lv - 1], coal: () => UNITS.tender.coal[(has('tender')?.lv || 1) - 1],
   cap: () => { const u = has('storage'); return u ? UNITS.storage.cap[u.lv - 1] : BASECAP; }, health: () => { const u = has('sleeper'); return u ? UNITS.sleeper.health[u.lv - 1] : HEALTH; },
@@ -38,7 +40,7 @@ export const gearNeeds = (k) => { const next = S.gear[k] + 1; return next <= 1 ?
 
 // what you get back for a wagon: half of what it cost
 export const worth = (u) => { const o = {}; for (let i = 0; i < u.lv; i++) for (const [k, n] of Object.entries(UNITS[u.k].cost[i])) o[k] = (o[k] || 0) + n; for (const k in o) { o[k] = Math.floor(o[k] / 2); if (!o[k]) delete o[k]; } return o; };
-export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i < 1) return null; const o = worth(S.train[i]); S.train.splice(i, 1); for (const q in S.mats) S.mats[q] = Math.min(S.mats[q], stat.cap()); S.hp = Math.min(S.hp, stat.health()); if (k === 'greenhouse') S.food = 0; return give(o); }
+export function sell(k) { const i = S.train.findIndex((u) => u.k === k); if (i < 1) return null; const o = worth(S.train[i]); S.train.splice(i, 1); for (const q in S.mats) S.mats[q] = Math.min(S.mats[q], stat.cap()); S.hp = Math.min(S.hp, stat.health()); if (k === 'greenhouse') S.food = 0; const got = give(o); for (const q in got) S.fresh[q] -= got[q]; return got; }      // not cargo from this leg: you keep it when you fail
 
 // ---- losing
 export function checkpoint() {  S.fresh = {}; S.coalAt = S.coal; }
