@@ -10,9 +10,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #ui svg { width: 22px; height: 22px; display: block; }
 #left, #mats { background: var(--glass); border-radius: 12px; padding: 10px 12px; }
 #fire { position: relative; height: 26px; border-radius: 7px; background: #0e1318; overflow: hidden; }
-#fire i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a8341c, #ff9a2e 70%, #ffd257); background-size: 166px 100%; }
-#fire u { position: absolute; left: 80%; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(115deg, rgba(255, 60, 30, .55) 0 5px, transparent 5px 10px); }
-#fire span { position: absolute; inset: 0; padding: 2px 9px; text-shadow: 0 1px 3px #000; }
+/* the last fifth is too hot: pink, dark while empty and bright when the fire is in it */
+#fire i { position: absolute; z-index: 1; inset: 0; clip-path: inset(0 100% 0 0); background: linear-gradient(90deg, #a8341c, #ff9a2e 60%, #ffd257 80%, #ff4fa3 80%); }
+#fire u { position: absolute; left: 80%; top: 0; bottom: 0; right: 0; background: #7a2358; border-left: 2px solid #181425; }
+#fire span { position: absolute; z-index: 2; inset: 0; padding: 2px 9px; text-shadow: 0 1px 3px #000; }
 #fire.hot, #fire.low, #hp.low, #coal.low { animation: blink .5s infinite alternate; }
 @keyframes blink { to { filter: brightness(1.7); } }
 .nums { display: flex; justify-content: space-between; margin: 7px 0 6px; font-variant-numeric: tabular-nums; }
@@ -65,7 +66,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pixel { --ink: #181425; --paper: #ead4aa; --line: #c28569; --rust: #a22633; --brass: #feae34; --glass: rgba(24, 20, 37, .82); }
 .pixel body { background: #181425; font-family: "Jersey 15", "Trebuchet MS", system-ui, sans-serif; font-weight: 400; font-size: 20px; line-height: 1.25; font-synthesis: none; } .pixel #gl { inset: 0 auto auto 0; image-rendering: pixelated; }
 .pixel :is(h1, h2, h2 small, kbd) { font-family: "Jersey 15", "Trebuchet MS", sans-serif !important; }
-.pixel #fire i { background: linear-gradient(90deg, #a22633 0 40%, #f77622 40% 72%, #feae34 72%); background-size: 166px 100%; } .pixel #dusk { background: linear-gradient(90deg, #181425 0 50%, #262b44 50% 80%, #68386c 80%); }
+.pixel #fire i { background: linear-gradient(90deg, #a22633 0 32%, #f77622 32% 58%, #feae34 58% 80%, #ff4fa3 80%); } .pixel #dusk { background: linear-gradient(90deg, #181425 0 50%, #262b44 50% 80%, #68386c 80%); }
 .pixel #warm i { background: #0099db; box-shadow: inset 0 3px 0 #2ce8f5; } .pixel #frost { background: repeating-conic-gradient(#c0cbdc 0 25%, transparent 0 50%) 0 0 / 8px 8px; -webkit-mask: radial-gradient(ellipse at center, transparent 58%, #000 100%); mask: radial-gradient(ellipse at center, transparent 58%, #000 100%); }
 .pixel :is(#hp i, #boss i) { background: #e43b44; box-shadow: inset 0 3px 0 #f6757a; } .pixel :is(#cars s, #you) { background: #63c74d; } .pixel #cars .bad s { background: #feae34; }
 .pixel :is(#fire span, #gap, #boss, .title p) { text-shadow: 2px 2px 0 #181425; } .pixel .pop { text-shadow: 2px 2px 0 #181425, -2px 0 0 #181425, 0 -2px 0 #181425; }
