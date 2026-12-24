@@ -71,7 +71,7 @@ def steps(u, q):
 
 V = {
     'panel': frame(8, '#181425d8', '#3a4466'), 'panel6': frame(6, '#181425d8', '#3a4466'),
-    'sheet': frame(8, '#ead4aa', '#733e39'), 'tut': frame(6, '#181425', '#feae34'),
+    'sheet': frame(8, '#ead4aa', '#733e39'),
     'btn': frame(6, '#c28569', None, '#8f5a4a'), 'btnbig': frame(6, '#a22633', None, '#5e1a28'), 'btndark': frame(6, '#262b44', None, '#181425'), 'btntab': frame(6, '#181425'), 'btnskip': frame(4, '#3a4466', None, '#262b44'),
     'card': frame(6, '#e4c496', '#c28569'), 'cardown': frame(6, '#c9c98a', '#8f9a5a'),
     'keyp': frame(4, '#ead4aa', None, '#c28569'), 'keyg': frame(4, '#feae34', None, '#f77622'), 'chip': frame(4, '#181425'), 'chipg': frame(4, '#265c42'),

@@ -84,27 +84,27 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-height: 640px) { .title:has([data-d]) h1 { display: none; } } /* no room for logo and both choices */
 /* phones: messages never lie over you or the roof you stand on */
 
-/* tutorial */
-#tut { position: absolute; border-radius: 12px; left: 50%; top: 25%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 14px 16px; background: #181425; color: #ead4aa; font-size: 24px; white-space: nowrap; box-shadow: 0 0 0 3px #feae34; } #tut[hidden] { display: none; }
+/* tutorial: the same beige note at the same place as #msg */
+#tut { position: absolute; border-radius: 12px; left: calc(12px + env(safe-area-inset-left)); top: var(--msgy, 134px); max-width: min(440px, 94%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 16px 16px; background: var(--paper); color: var(--ink); font-size: 24px; line-height: 1.1; } #tut[hidden] { display: none; }
 #tut kbd { padding: 2px 12px; font-size: 26px; background: #feae34; color: #181425; animation: tap .8s infinite; } @keyframes tap { 50% { transform: translateY(4px); filter: brightness(1.25); } }
-#tut button { pointer-events: auto; font-size: 17px; padding: 6px 10px; min-height: 36px; background: #3a4466; color: #ead4aa; border: 0; } #tut s { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #3a4466; } #tut i { display: block; height: 100%; background: #63c74d; transition: width .3s; }
+#tut button { pointer-events: auto; font-size: 17px; padding: 6px 10px; min-height: 36px; background: #3a4466; color: #ead4aa; border: 0; } #tut s { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #c28569; } #tut i { display: block; height: 100%; background: #3e8948; transition: width .3s; }
 #arrow { position: fixed; left: 0; top: 0; } #arrow b { position: absolute; left: -17px; top: -34px; width: 34px; height: 34px; background: #feae34; clip-path: polygon(33% 0, 67% 0, 67% 50%, 100% 50%, 50% 100%, 0 50%, 33% 50%); animation: point .7s infinite alternate; } @keyframes point { to { margin-top: -12px; } }
 #arrow.left b { rotate: 90deg; } #arrow.right b { rotate: -90deg; }
 .teach { animation: glow .6s infinite alternate; } @keyframes glow { to { filter: brightness(1.7); } } #arrow.up b { rotate: 180deg; top: 14px; }
 #stick { background: var(--f-round) center / 100% 100%; display: none; position: fixed; left: calc(26px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 104px; height: 104px; } #stick.walk, #stick.up, #stick.down { display: block; } #stick b { position: absolute; left: 28px; top: 28px; width: 40px; height: 40px; background: var(--f-roundteach) center / 100% 100%; } #stick.walk b { animation: sx 1.2s infinite alternate ease-in-out; } #stick.up b { animation: su .8s infinite; } #stick.down b { animation: sd .8s infinite; } @keyframes sx { from { translate: -34px 0; } to { translate: 34px 0; } } @keyframes su { to { translate: 0 -36px; } } @keyframes sd { to { translate: 0 36px; } }
 #btns .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-height: 460px) { #tut { top: auto; bottom: calc(58px + env(safe-area-inset-bottom)); left: calc(50% - 90px); font-size: 19px; padding: 5px 8px 9px 10px; gap: 8px; } #tut kbd { font-size: 20px; padding: 0 9px; } #stick { bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(8px + env(safe-area-inset-left)); scale: .8; } }
-@media (max-width: 560px) { #tut { top: calc(214px + env(safe-area-inset-top)); font-size: 19px; padding: 6px 8px 11px 10px; gap: 8px; } #tut kbd { font-size: 20px; padding: 0 9px; } }
+@media (max-height: 460px) { #tut { font-size: 19px; padding: 6px 9px 13px 11px; gap: 8px; max-width: 290px; } #tut kbd { font-size: 20px; padding: 0 9px; } #stick { bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(8px + env(safe-area-inset-left)); scale: .8; } }
+@media (max-width: 560px) { #tut { font-size: 19px; padding: 6px 9px 13px 11px; gap: 8px; max-width: 94%; } #tut kbd { font-size: 20px; padding: 0 9px; } }
 @media (prefers-reduced-motion: reduce) { #tut kbd, #arrow b, .teach { animation: none; } }
 
 /* round, but made of pixels: the frames are in frames.css (made by art/frames.py) */
 .pixel :is(#left, #mats, .sheet, #msg, #prompt, #tut, .corner button, .sheet button, .card, kbd, .keys b, #tutskip) { background: none; border-radius: 0; box-shadow: none; border: 1px solid transparent; border-image: var(--f) 6 fill / 18px; }
 .pixel :is(#left, #mats) { --f: var(--f-panel); border-image-slice: 8 fill; border-image-width: 24px; } .pixel .sheet { --f: var(--f-sheet); border-image-slice: 8 fill; border-image-width: 32px; }
-.pixel :is(#prompt, .corner button) { --f: var(--f-panel6); } .pixel #msg { --f: var(--f-sheet); border-image-slice: 8 fill; border-image-width: 24px; } .pixel #tut { --f: var(--f-tut); } .pixel .card { --f: var(--f-card); } .pixel .card.own { --f: var(--f-cardown); }
+.pixel :is(#prompt, .corner button) { --f: var(--f-panel6); } .pixel :is(#msg, #tut) { --f: var(--f-sheet); border-image-slice: 8 fill; border-image-width: 24px; } .pixel .card { --f: var(--f-card); } .pixel .card.own { --f: var(--f-cardown); }
 .pixel .sheet button { --f: var(--f-btn); } .pixel .sheet button.big { --f: var(--f-btnbig); background: none !important; } .pixel .card button { --f: var(--f-btndark); } .pixel .tabs [aria-selected=true] { --f: var(--f-btntab); }
 .pixel :is(kbd, .keys b, #tutskip) { border-image-slice: 4 fill; border-image-width: 8px; } .pixel :is(kbd, .keys b) { --f: var(--f-keyp); } .pixel #tut kbd { --f: var(--f-keyg); } .pixel #tutskip { --f: var(--f-btnskip); }
 .pixel :is(#fire, #line, #tut s, #load s) { border-radius: 0; clip-path: var(--cut3); } .pixel :is(#hp s, #warm s, #boss s, #cars i, #you, #marks i) { border-radius: 0; clip-path: var(--cut2); } .pixel .pic { clip-path: var(--cut4); } .pixel :is(#dusk) { border-radius: 0; }
-.pixel #line { background: #181425d8; } .pixel #cars .me { box-shadow: none; border: 3px solid #fff; } .pixel #cars .me.up { box-shadow: none; transform: translateY(-4px); } .pixel #prompt i { left: 9px; right: 9px; bottom: 3px; max-width: calc(100% - 18px); } .pixel #tut s { left: 12px; right: 12px; bottom: 4px; }
+.pixel #line { background: #181425d8; } .pixel #cars .me { box-shadow: none; border: 3px solid #fff; } .pixel #cars .me.up { box-shadow: none; transform: translateY(-4px); } .pixel #prompt i { left: 9px; right: 9px; bottom: 3px; max-width: calc(100% - 18px); } .pixel #tut s { left: 14px; right: 14px; bottom: 7px; }
 .pixel #touch button { border: 0; border-radius: 0; background: var(--f-round) center / 100% 100%; } .pixel #touch .hot { background-image: var(--f-roundhot); } .pixel #touch .teach { background-image: var(--f-roundteach); } .pixel #touch .on { background-image: var(--f-roundon); }
 #ui:has(#tut:not([hidden])) #prompt { display: none; } /* one text at a time */
 .pixel button:focus-visible { outline: 0; filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff); }
@@ -161,7 +161,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #depart { position: absolute; left: 50%; top: calc(104px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 4px 16px; background: #181425; color: #ffe9a0; font-size: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; clip-path: var(--cut2); }
 #depart.soon { background: #a22633; color: #fff; } .pixel #depart { font-size: 27px; }
 @media (max-width: 760px), (max-height: 460px) { #depart, .pixel #depart { font-size: 19px; top: calc(82px + env(safe-area-inset-top)); } }
-@media (max-width: 560px) { #depart, .pixel #depart { top: calc(196px + env(safe-area-inset-top)); } }
+@media (max-width: 560px) { #depart, .pixel #depart { top: calc(196px + env(safe-area-inset-top)); } #ui:has(#depart:not([hidden])) :is(#msg, #tut) { top: calc(var(--msgy, 134px) + 34px); } }
 #gap { display: table; margin: 4px auto 0; padding: 0 8px; background: #181425a8; }
 .race b { margin-right: 14px; white-space: nowrap; } .what svg { width: 56px; height: 56px; flex: none; } #signs .up :is(b, u) { display: none; }
 .yard { margin: 0 0 16px; overflow: visible; } .rail { position: relative; margin: 0 auto; }
