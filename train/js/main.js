@@ -1,7 +1,7 @@
 // Last Train: the loop, the camera, what happens on a leg.
 import * as THREE from 'three';
 import { S, save, restore, reset, load, store, stat, lvl, has, maxHp, wear, give, checkpoint, lose, unit, practice } from './state.js';
-import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW, LANES } from './data.js';
+import { COAL, DRIVE, WORLDS, UNITS, SAFE_BRIDGE, FAST_BRIDGE, MATS, COLD, CREW, LANES, DIG } from './data.js';
 import { drive, shovel, logs, slowing, front } from './sim.js';
 import { makeLeg, open, LOOT, MARK, ROLL, stationName } from './route.js';
 import { loadAll, model, made, rig, dropRig } from './assets.js';
@@ -145,7 +145,7 @@ function interact(dt) {
   }
   G.near = n; P.act = ''; if (!n) { G.useP = 0; return; }
   if (n.tap) { G.useP = 0; if (hit('use')) { sfx.ui(); n.tap(); } return; }
-  if (inp.use && !n.soft) { P.act = n.act || ''; n.work?.(); if (n.act === 'shovel') { P.face = 1; P.x = damp(P.x, -3.5, 8, dt); } if (n.rest) { if (G.dark > 0) return; S.hp = Math.min(stat.health(), S.hp + UNITS.sleeper.rest[lvl('sleeper') - 1] * dt); G.useP = S.hp / stat.health(); if ((G.restT = (G.restT || 0) - dt) < 0) { G.restT = .9; sfx.rest(); } return; } G.useP += dt / n.hold; if (G.useP >= 1) { G.useP = 0; n.done(); } } else { G.useP = n.wait ?? 0; if (n.wait === 1) G.useP = 0; }
+  if (inp.use && !n.soft) { P.act = n.act || ''; n.work?.(); if (n.act === 'shovel') { P.face = 1; P.x = damp(P.x, DIG, 8, dt); } if (n.rest) { if (G.dark > 0) return; S.hp = Math.min(stat.health(), S.hp + UNITS.sleeper.rest[lvl('sleeper') - 1] * dt); G.useP = S.hp / stat.health(); if ((G.restT = (G.restT || 0) - dt) < 0) { G.restT = .9; sfx.rest(); } return; } G.useP += dt / n.hold; if (G.useP >= 1) { G.useP = 0; n.done(); } } else { G.useP = n.wait ?? 0; if (n.wait === 1) G.useP = 0; }
 }
 function openBox(p) { const o = open(p.k, p.id, G.leg.seed, G.leg.world), g = give(o); S.got[p.id] = 1; props = props.filter((q) => q !== p); p.o.removeFromParent(); (p.k === 'crate' ? sfx.crate : sfx.chest)(); for (let i = 0; i < 9; i++) G.fx.dust(p.s - S.D, .4, p.z, [.62, .44, .27], { vy: 3 * Math.random(), vx: 4 * (Math.random() - .5) }); G.got(g, p.s - S.D, 1.3); if (!Object.keys(g).length) hud.say(TIPS.full); }
 

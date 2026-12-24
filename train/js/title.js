@@ -19,7 +19,6 @@ function fit() {
 const rgb = (h) => parseInt(h.slice(5, 7) + h.slice(3, 5) + h.slice(1, 3), 16) | 0xff000000, ramp = (t) => t.split(' ').map(rgb);
 // from dark to light. Near the chimney the sun shines on the smoke, far behind it is in the storm
 const SMOKE = [ramp('#6b4656 #9a6d70 #c99380 #e8b48c #fbd9a4'), ramp('#5a3e54 #86606c #b1827e #d29d87 #edc096'), ramp('#46324a #6b4d64 #8d6875 #a87f82 #bd9389'), ramp('#38283f #533c57 #6d5069 #836376 #93727f'), ramp('#241a2f #30233c #3d2d48 #4a3854 #56425e')];
-const STEAM = [ramp('#8a6470 #b98a84 #dba98f #f0c4a0 #fbe3bd'), ramp('#6b4d64 #97717a #bd9088 #d8ab93 #ecc7a4'), ramp('#46324a #634860 #806070 #987681 #aa868b')];
 const SCARF = ramp('#3a0f1e #8f1c2c #c92a35 #ec4a45'), N = W * H, depth = new Float32Array(N), tone = new Int8Array(N), who = new Uint8Array(N);
 const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 // a heap of balls, lit from the right and above. Where two meet, the nearer one is in front: that makes clouds
@@ -48,12 +47,6 @@ function smoke(o32, t) {
   }
   paint(o32, SMOKE, EDGE);
 }
-// steam at the wheels: comes out low, rolls back along the rails and is gone
-const JETS = [[341, 191, 5.5, 34], [309, 191, 6, 40], [272, 191, 7.5, 60], [244, 190, 9, 66], [214, 190, 8, 64], [184, 189, 6, 54]];
-function steam(o32, t) {
-  clear(); JETS.forEach(([x, y, r, far], j) => { const every = .2, life = 1.5; for (let n = Math.ceil((t - life) / every - j * .37); (n + j * .37) * every <= t; n++) { const a = (t - (n + j * .37) * every) / life, k = n * 9 + j * 57, s = r * Math.sin(Math.PI * Math.min(1, a * .82 + .16)) * (.6 + rnd(k) * .45), px = x - a * far * (.8 + rnd(k + 1) * .4), py = y - 1 - s * .35 - a * 6 * rnd(k + 2), d = px > 225 ? 0 : px > 170 ? 1 : 2; ball(px, py, s, rnd(k + 3) * 4, d, 150, 192); ball(px + s * .7, py + s * .3, s * .6, 2 + rnd(k + 4) * 4, d, 150, 192); } });
-  paint(o32, STEAM, null);
-}
 // the scarf: a strip of cloth, tied at the neck, the wave runs to its two ends
 function scarf(o32, t) {
   const put = (x, y, c) => { o32[y * W + x] = SCARF[c]; };
@@ -79,7 +72,7 @@ function draw(t, dt) {
   if (!still && t - 20 > next) { flash = strike(); next = t - 20 + 3 + Math.random() * 5; }
   if (flash) { flash.t += dt; const k = flash.t, f = k < .09 ? 1 : k < .17 ? .3 : k < .26 ? .9 : Math.max(0, .8 * (1 - (k - .26) / .55)), c = src.data, { list, near } = flash; if (f <= 0) flash = null; else { const lv = Math.ceil(f * 6) / 6; for (let n = 0; n < near.length; n += 2) { const q = near[n] * 4, s = near[n + 1] * lv; light(o, near[n], Math.max(0, c[q] - 22) * 1.8 * s, Math.max(0, c[q + 1] - 18) * 1.7 * s, Math.max(0, c[q + 2] - 32) * 1.9 * s); } if (k < .5) for (const [i, s] of list) o32[i] = s > .5 ? (k < .26 ? 0xfffff0fb : 0xfff58be0) : (k < .26 ? 0xfff58be0 : 0xffb0488f); } }
   const heat = Math.round(Math.sin(t * 5) * 2 + Math.sin(t * 13.7) * 2) * 6; for (const i of fire) light(o, i, heat, heat * .8, heat * .2); // the fire only gets brighter and darker
-  smoke(o32, t); steam(o32, t); scarf(o32, t);
+  smoke(o32, t); scarf(o32, t);
   if (!still && Math.random() < dt * 5) sparks.push({ x: 332 + Math.random() * 12, y: 79, vx: -24 - Math.random() * 34, vy: -12 - Math.random() * 16, l: 1 + Math.random() * 1.6 });
   for (const s of sparks) { s.l -= dt; s.x += s.vx * dt; s.y += (s.vy + Math.sin(t * 6 + s.x * .2) * 9) * dt; const x = s.x | 0, y = s.y | 0; if (x > 0 && y > 0 && x < W && y < H) o32[y * W + x] = s.l > .9 ? 0xff61e7fe : s.l > .4 ? 0xff2276f7 : 0xff3326a2; }
   sparks = sparks.filter((s) => s.l > 0); sc.putImageData(out, 0, 0);
