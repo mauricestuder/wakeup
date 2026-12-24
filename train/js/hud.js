@@ -30,7 +30,10 @@ const price = (c) => Object.entries(c).map(([k, n]) => `<span class="${(S.mats[k
 export const key = (t) => t.replace(/\{(\w+)\}/g, (_, k) => (inp.touch ? { use: 'Use', hit: 'Hit', brake: 'Brake', bow: 'Shoot' }[k] : { use: 'E', hit: 'F', brake: 'Q', bow: 'R' }[k]));
 
 export class Hud {
-  constructor(G) { this.G = G; this.last = {}; this.msgT = 0; $('#mats').innerHTML = ['wood', 'iron', 'gears', 'gold'].map((k) => `<div data-m="${k}">${icon(k)}<b>0</b></div>`).join(''); $('#coalicon').innerHTML = icon('coal'); $('#hpicon').innerHTML = icon('heart'); $('#warmicon').innerHTML = icon('flake'); this.pops = $('#pops'); new ResizeObserver(() => $('#ui').style.setProperty('--msgy', $('#left').offsetTop + $('#left').offsetHeight + 8 + 'px')).observe($('#left')); }
+  constructor(G) { this.G = G; this.last = {}; this.msgT = 0; $('#mats').innerHTML = ['wood', 'iron', 'gears', 'gold'].map((k) => `<div data-m="${k}">${icon(k)}<b>0</b></div>`).join(''); $('#coalicon').innerHTML = icon('coal'); $('#hpicon').innerHTML = icon('heart'); $('#warmicon').innerHTML = icon('flake'); this.pops = $('#pops'); 
+    // where the beige notes stand: right under the box with the fire, on a narrow phone also under the two buttons next to it
+    const low = (q) => $(q).getBoundingClientRect().bottom, place = () => $('#ui').style.setProperty('--msgy', Math.round((innerWidth <= 560 ? Math.max(low('#left'), low('.corner')) : low('#left')) + 8) + 'px'), eye = new ResizeObserver(place); for (const q of ['#ui', '#left', '#mid', '#right', '.corner']) eye.observe($(q));
+  }
   set(id, v, f) { if (this.last[id] === v) return; this.last[id] = v; f(v); }
   say(t, s = 4, face) { if (this.G.tut) return; const m = $('#msg'); m.innerHTML = face ? ico(face) + '<span></span>' : '<span></span>'; m.lastChild.textContent = key(t); m.classList.add('on'); this.msgT = s; }
   pop(x, y, t, c = '') { const p = el(`<div class="pop ${c}">${t}</div>`); p.style.left = x + 'px'; p.style.top = y + 'px'; this.pops.append(p); setTimeout(() => p.remove(), 1100); if (this.pops.children.length > 8) this.pops.firstChild.remove(); }
