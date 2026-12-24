@@ -6,7 +6,7 @@ export const BRAIN = [{ see: 27, wits: .28, rest: 26, combo: .15, special: .25 }
 // 0 to 2, and everything in between
 const between = (v) => { const i = Math.min(1, Math.floor(v)), a = BRAIN[i], b = BRAIN[i + 1], t = v - i, o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.see = Math.round(o.see); return o; };
 // habits: how much somebody likes to come near, jump, throw, kick, wait
-const LIKE = { nico: { near: 1.2, jump: .5, th: .6, wait: .5, far: .85 }, yara: { near: .9, jump: 1, th: .4, wait: .6, far: 1.1 }, bruno: { near: 1.5, jump: .35, th: 2.4, wait: .4, far: .7 }, kenji: { near: .7, jump: .5, th: .5, wait: 1.3, far: 1.15 } };
+const LIKE = { nico: { near: 1.2, jump: .5, th: .6, wait: .5, far: .85 }, yara: { near: .9, jump: 1, th: .4, wait: .6, far: 1.1 }, bruno: { near: 1.5, jump: .35, th: 2.4, wait: .4, far: .7 }, kenji: { near: .7, jump: .5, th: .5, wait: 1.3, far: 1.15 }, zoe: { near: .95, jump: 1.2, th: .4, wait: .8, far: 1.1 }, viktor: { near: 1.4, jump: .4, th: .9, wait: .4, far: .9 }, mei: { near: 1.3, jump: .5, th: .5, wait: .7, far: 1 }, mayor: { near: 1, jump: .5, th: 1, wait: 1, far: 1.1 } };
 const any = { near: 1, jump: .6, th: .7, wait: .7, far: 1 };
 export class Brain {
   constructor(i, level = 1, rnd = Math.random, o = {}) { this.i = i; this.b = { ...between(level), ...o }; this.rnd = rnd; this.seen = []; this.plan = null; this.wait = 0; this.mem = { low: 1, over: .6, high: 2, throw: .8, jump: .8, n: 0 }; this.last = -1; this.tapped = 0; this.rep = 0; this.repId = ''; }
@@ -36,7 +36,7 @@ export class Brain {
     if (you.st === 'lie' || you.st === 'rise') { if (d < 1.15) out.x = -fwd; else if (d > 1.7) out.x = fwd; return out; }
     if (this.wait > 0) { this.wait--; if (this.plan) this.move(out, fwd, d, f); return out; }
     this.wait = Math.round(B.rest * (.4 + rnd() * 1.2)); const close = 1.18, m = this.mem, sum = m.low + m.over + m.high + m.throw + m.jump;
-    if (d > 2.1) this.plan = this.pick({ go: 2.2 * L.near, dash: .8 * L.near * B.wits, stay: .5 * L.wait, jump: .25 * L.jump, far: me.meter >= 33 && d < 2.35 && ['yara', 'kenji'].includes(me.who) ? B.special * .5 : 0 });
+    if (d > 2.1) this.plan = this.pick({ go: 2.2 * L.near, dash: .8 * L.near * B.wits, stay: .5 * L.wait, jump: .25 * L.jump, far: me.meter >= 33 && d < 2.35 && ['yara', 'kenji', 'zoe', 'mayor'].includes(me.who) ? B.special * .5 : 0 });
     else if (d > close + .12) this.plan = this.pick({ go: 1.3 * L.near, stay: .6 * L.wait, back: .35 * L.wait, hit: 1.4 * L.far, jump: .4 * L.jump, special: me.meter >= 33 ? .55 * B.special : 0, dash: .4 * L.near });
     else this.plan = this.pick({ hit: 2.6, low: .8 + (s.block && !s.sq ? 1.2 * B.wits : 0), over: s.sq ? 1.6 * B.wits : .25, throw: L.th * (s.block ? 1.6 * B.wits + .5 : .4) * (d < .95 ? 1.4 : .3), back: .5 * L.wait, guard: .7 * (m.high + m.low) / sum + .2, special: me.meter >= 33 ? .5 * B.special : 0, wait: .5 * L.wait });
     if (this.plan === 'hit') { const id = this.fits(me, d, 99); if (id) return this.press(me, id, out); this.plan = 'go'; }

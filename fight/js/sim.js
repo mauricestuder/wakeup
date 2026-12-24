@@ -34,7 +34,7 @@ export function meaning(p, b, inp) {
   if (b === 'th') return 'th'; if (inp.y < 0) return 'c' + b; if (fwd > 0 && (b === 'hp' || b === 'hk') && know('f' + b)) return 'f' + b; return b;
 }
 const RANK = { light: 1, heavy: 2, special: 3, super: 4 };
-function mayChain(p, id) { const m = p.mv, n = p.M[id]; if (!m || !p.touch || p.st !== 'attack') return false; if (!m.chain || !n.chain || n.air) return false; if (p.seg < m.seq.length - 1 && !n.super) return false; const b = blowOf(p); if (b.grab || p.t > b.s + b.a + 9) return false; return n.chain === 'light' ? m.chain === 'light' && p.chain < 3 : RANK[n.chain] > RANK[m.chain]; }
+function mayChain(p, id) { const m = p.mv, n = p.M[id]; if (!m || !p.touch || p.st !== 'attack') return false; if (!m.chain || !n.chain || n.air) return false; if (p.seg < m.seq.length - 1 && !n.super) return false; const b = blowOf(p); if (b.grab || p.t > b.s + b.a + 9) return false; return n.chain === 'light' ? m.chain === 'light' && p.chain < (p.d.links || 3) : RANK[n.chain] > RANK[m.chain]; }
 function control(f, p, o, inp) {
   p.tap = p.tap.map((t) => Math.max(0, t - 1)); for (const b of inp.press) p.buf.push({ b, t: R.buffer, x: inp.x, y: inp.y }); p.buf = p.buf.filter((q) => q.t-- > 0); if (inp.x !== p.lastX && inp.x) { const k = inp.x + 1; if (p.tap[k] && canAct(p) && grounded(p) && p.st === 'free' && !inp.block) dash(f, p, inp.x); p.tap[k] = 13; } p.lastX = inp.x;
   // the oldest press first; quick fingers can be up to three presses ahead
