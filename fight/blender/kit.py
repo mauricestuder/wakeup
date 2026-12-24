@@ -10,6 +10,7 @@ from mathutils import Matrix, Vector as V
 
 import lib
 from lib import MB, rgb, mix, noise
+from slim import slim
 
 SIZE = dict(asphalt=2.4, concrete=2.6, brick=1.5, tile=.62, slab=1.8, metal=1.6, corr=1.4, wood=1.1, plaster=3.0, ground=2.4)
 OWN = ('window', 'decal', 'fence')
@@ -286,4 +287,5 @@ def export(name, groups, ao=1.6, strength=.7):
     path = os.path.join(OUT, f'place_{name}.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=False, export_vertex_color='ACTIVE', export_texcoords=True,
                               export_animations=False, export_materials='EXPORT', export_lights=False, export_cameras=False)
+    slim(path)
     print(f'{name}  {os.path.getsize(path) / 1024:.0f} KB  {lib.tris(objs)} triangles', {o.name: lib.tris([o]) for o in objs})
