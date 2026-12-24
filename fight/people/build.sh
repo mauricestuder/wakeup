@@ -6,4 +6,4 @@ cd "$(dirname "$0")" || exit 1
 PY=${PY:-python3} P=("$@")
 [ ${#P[@]} = 0 ] && P=(nico yara bruno kenji dario lena otto jun zoe viktor mei mayor)
 export PYTHONDONTWRITEBYTECODE=1
-printf '%s\n' "${P[@]}" | xargs -P 4 -n 1 "$PY" build.py
+printf '%s\n' "${P[@]}" | xargs -P 4 -n 1 "$PY" build.py && "$PY" ../blender/slim.py $(printf '../models/%s.glb ' "${P[@]}")
