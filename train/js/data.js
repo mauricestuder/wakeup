@@ -117,4 +117,5 @@ export const HEALTH = 100;
 export const COLD = { roof: 6.5, ground: 5, open: 3.4, inside: 1.2, night: 1.25, coat: [1, .72, .5], firebox: 20, sleeper: 11, basket: 18, hurt: 7, slow: 30 };
 // how near everything is to the camera (z). People and small things are flat layers there (look.js), so two of them never cut through each other.
 // foe: how far attackers are behind you. in: inside the wagons. front: what lies on the roof and must be seen
+export const DIG = -3.85;      // here you stand to shovel: the coal on the floor and the fire are just in front
 export const LANES = { ground: 2.75, meet: 2.32, spot: 1.95, climb: .66, front: .6, in: .42, crew: .11, roof: .1, foe: .1, giant: -.3, hang: -.55, post: -.75 };

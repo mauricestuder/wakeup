@@ -117,4 +117,9 @@ for q in range(3):
         b.path([(r * .5 * math.cos(a), r * .5 * math.sin(a), .3 - q * .2), (r * 1.5 * math.cos(a), r * 1.5 * math.sin(a), .18 - q * .2), (r * 1.4 * math.cos(a), r * 1.4 * math.sin(a), .36 - q * .2 - .3)], .058, YEL, 6)
 b.tube((0, 0, -.3), (0, 0, .5), .05, col=LEAF, n=6)
 add('bananas', ao=.1, ground=None, solid=b)
+b = MB()                                        # coal on the floor of the cab, in front of the fire (thin: people walk behind it)
+for i in range(34):
+    x = rnd.uniform(-.62, .62)
+    b.ico(rnd.uniform(.075, .125), (x, rnd.uniform(-.12, .12), .05 + rnd.random() * .3 * (1 - (abs(x) / .66) ** 1.5)), 0, rgb('#1c1d22', .35) if i % 3 else rgb('#4a4e5a', .5), False, rock_fn(i))
+add('coalpile', ao=.3, ground=0, solid=b)
 done('things')

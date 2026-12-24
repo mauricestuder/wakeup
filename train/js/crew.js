@@ -2,7 +2,7 @@
 import { rig, dropRig } from './assets.js';
 import { pose } from './pose.js';
 import { S, lvl, maxHp, stat, wear } from './state.js';
-import { CREW, DRIVE, LANES } from './data.js';
+import { CREW, DRIVE, LANES, DIG } from './data.js';
 import { FLOOR, UP, PITCH, centre, lift } from './train.js';
 import { shovel, logs } from './sim.js';
 import { clamp, damp, lerp } from './noise.js';
@@ -60,7 +60,7 @@ export class Crew {
   // only keeps the fire from going out: how fast the train is, is your job. Where you have to be slow, only at the very last moment
   otto(c, dt) {
     const G = this.G, slow = G.block || G.leg.world === 1 && G.leg.events.some((e) => e.t === 'bridge' && !e.burn && e.s - S.D < 260 && e.s + e.len > S.D + G.train.tail), low = S.fire > 0 && S.fire < (slow ? 6 : c.busy ? 22 : 9); c.busy = low; if (!low || (S.coal < 1 && S.mats.wood < DRIVE.log[0]) || G.halt) { c.job = 0; return null; }
-    if (c.there) { c.job += dt / (S.fed > 0 ? 1.5 : 2.1); if (c.job > 1) { c.job = 0; const d = { coal: S.coal, fire: S.fire }; if (shovel(d, S.gear.shovel, G.ash.heat) || logs(d, S.mats)) { S.coal = d.coal; S.fire = d.fire; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 5, { vx: -3 }); } } } return { x: -4.2, how: 'shovel', face: 1, p: c.job };
+    if (c.there) { c.job += dt / (S.fed > 0 ? 1.5 : 2.1); if (c.job > 1) { c.job = 0; const d = { coal: S.coal, fire: S.fire }; if (shovel(d, S.gear.shovel, G.ash.heat) || logs(d, S.mats)) { S.coal = d.coal; S.fire = d.fire; sfx.shovel(); G.fx.sparks(-2.9, 1.9, .5, 5, { vx: -3 }); } } } return { x: DIG, how: 'shovel', face: 1, p: c.job };
   }
   // brings you something to eat when you are hurt
   rosa(c, dt) {
