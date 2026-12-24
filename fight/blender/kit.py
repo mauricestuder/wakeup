@@ -36,7 +36,7 @@ class K:
 
     def box(s, mat, size, loc, col='#ffffff', rot=(0, 0, 0), a=0.0):
         """loc is the middle of the underside"""
-        s[mat].box(size, (loc[0], loc[1], loc[2] + size[2] / 2) if not any(rot) else loc, rot, rgb(col, a))
+        s[mat].box(size, (loc[0], loc[1], loc[2] + size[2] / 2) if not any(rot) else loc, rot, rgb(col, a) if isinstance(col, str) else col)
 
     def pipe(s, mat, pts, r, col='#ffffff', n=8, a=0.0):
         s[mat].path(pts, r, rgb(col, a), n)

@@ -10,7 +10,7 @@ export const ACT = {
   front: { reach: 1.2, y: [.85, 1.25], at: 'body', limb: 'footR' }, side: { reach: 1.18, y: [.9, 1.3], at: 'body', limb: 'footL' }, round: { reach: 1.12, y: [1.25, 1.75], at: 'head', limb: 'footR' }, middle: { reach: 1.1, y: [.9, 1.25], at: 'body', limb: 'footR' }, lowkick: { reach: 1.0, y: [.25, .65], at: 'legs', limb: 'footR' }, knee: { reach: .66, y: [.8, 1.25], at: 'body', limb: 'shinR' },
   axe: { reach: .98, y: [.9, 1.8], at: 'head', limb: 'footR' }, spin: { reach: 1.2, y: [1.2, 1.7], at: 'head', limb: 'footL' }, flyknee: { reach: .72, y: [.9, 1.6], at: 'body', limb: 'shinR' },
   cjab: { reach: .98, y: [.8, 1.1], at: 'body', limb: 'handL' }, ckick: { reach: 1.05, y: [.05, .4], at: 'legs', limb: 'footL' }, sweep: { reach: 1.2, y: [0, .35], at: 'legs', limb: 'footR' }, stomp: { reach: .8, y: [0, .5], at: 'legs', limb: 'footR' },
-  jpunch: { reach: .85, y: [.7, 1.4], at: 'head', limb: 'handR' }, jkick: { reach: 1.0, y: [.4, 1.1], at: 'head', limb: 'footR' }, grab: { reach: .82, y: [.8, 1.5], at: 'body', limb: 'handL' }, guard: { reach: 0, y: [0, 0], at: 'body' }, power: { reach: 0, y: [0, 0], at: 'body' },
+  jpunch: { reach: .85, y: [.7, 1.4], at: 'head', limb: 'handR' }, jkick: { reach: 1.0, y: [.4, 1.1], at: 'head', limb: 'footR' }, grab: { reach: .82, y: [.8, 1.5], at: 'body', limb: 'handL' }, compass: { reach: 1.12, y: [1.1, 1.65], at: 'head', limb: 'footL' }, cartw: { reach: .98, y: [.9, 1.85], at: 'head', limb: 'footR' }, heli: { reach: 1.0, y: [.85, 1.45], at: 'body', limb: 'footR' }, hay: { reach: 1.06, y: [1.25, 1.62], at: 'head', limb: 'handR' }, dbl: { reach: .9, y: [.9, 1.75], at: 'head', limb: 'handR' }, dpalm: { reach: 1.08, y: [1.0, 1.4], at: 'body', limb: 'handL' }, crescent: { reach: 1.04, y: [1.2, 1.7], at: 'head', limb: 'footR' }, slap: { reach: 1.02, y: [1.35, 1.65], at: 'head', limb: 'handR' }, guard: { reach: 0, y: [0, 0], at: 'body' }, power: { reach: 0, y: [0, 0], at: 'body' },
 };
 
 // A blow: act, s(tart), a(ctive), r(ecovery), dmg, hit: how long the other one is helpless, gives: advantage after a block (negative: you can be punished),
@@ -74,6 +74,51 @@ export const WHO = {
       su: mv([blow('chop', 8, 3, 6, 8, { go: .8, plus: 18, gives: 9, push: .02 }), blow('side', 9, 4, 8, 10, { go: .1, plus: 24, gives: 9, push: .03 }), blow('reverse', 20, 5, 32, 23, { go: .6, down: 1, gives: -18, push: .2, w: 3 })], { ...SU, name: 'Last Train Home' }),
       fhp: mv(blow('backfist', 12, 4, 17, 10, { plus: 5, gives: -4, go: .35 }), { ...H, name: 'Backfist', learn: 1 }), fhk: mv(blow('axe', 19, 4, 18, 12, { over: 1, plus: 5, gives: -4, go: .3 }), { ...H, name: 'Falling Axe', learn: 2 }),
       dsp: mv(blow('spin', 14, 5, 24, 17, { go: .6, down: 1, gives: -9, push: .14, w: 3 }), { ...SP, name: 'Turning Wheel', learn: 3 }), bsp: mv([blow('guard', 3, 26, 12, 0, { counter: 26 }), blow('reverse', 5, 4, 20, 21, { down: 1, go: .5, push: .15, w: 3 })], { ...SP, name: 'Still Water', learn: 4 }),
+    },
+  },
+  zoe: {
+    name: 'Zoe', style: 'Capoeira', stance: 'capoeira', hp: 100, pow: 1.02, walk: .053, place: 'roof', color: '#ffc23a', size: 1.75,
+    say: ['It is a dance. You are the floor.', 'You were looking at my hands, right?', 'Listen to the music next time.'],
+    moves: {
+      lp: mv(blow('jab', 5, 3, 9, 4, { plus: 5, gives: 0, go: .08 }), L), hp: mv(blow('elbow', 9, 3, 17, 9, { plus: 5, gives: -4, go: .32 }), H), lk: mv(blow('front', 8, 3, 13, 5, { plus: 3, gives: -2, push: .05, w: 1 }), L), hk: mv(blow('spin', 15, 4, 20, 13, { plus: 5, gives: -7, push: .11, go: .25 }), H),
+      chp: mv(blow('cartw', 9, 6, 26, 11, { up: .19, gives: -17, go: .15 }), { ...H, low: 1 }), chk: mv(blow('sweep', 11, 5, 22, 9, { down: 1, gives: -11, low: 1, go: .2, w: 2 }), { ...H, low: 1 }),
+      sp: mv(blow('compass', 12, 5, 24, 17, { go: .55, down: 1, gives: -10, push: .14, w: 3 }), { ...SP, name: 'Half Moon' }),
+      su: mv([blow('sweep', 8, 3, 6, 6, { go: .6, plus: 18, gives: 9, push: .02, low: 1 }), blow('spin', 11, 3, 6, 7, { go: .2, plus: 20, gives: 9, push: .02 }), blow('compass', 12, 3, 8, 8, { go: .3, plus: 24, gives: 9, push: .02 }), blow('cartw', 14, 6, 32, 18, { go: .5, down: 1, gives: -18, push: .16, w: 3 })], { ...SU, name: 'Carnival' }),
+      fhp: mv(blow('headbutt', 14, 4, 18, 11, { plus: 6, gives: -4, go: .55, w: 2 }), { ...H, name: 'Head First', learn: 1 }), fhk: mv(blow('cartw', 18, 6, 18, 12, { over: 1, plus: 5, gives: -4, go: .5 }), { ...H, name: 'Cartwheel', learn: 2 }),
+      dsp: mv([blow('heli', 14, 18, 4, 9, { go: .35, plus: 14, gives: 4, push: .02 }), blow('compass', 13, 4, 26, 12, { down: 1, gives: -12, go: .2, push: .13, w: 3 })], { ...SP, name: 'Helicopter', learn: 3 }), bsp: mv([blow('guard', 4, 22, 14, 0, { counter: 22 }), blow('spin', 7, 4, 20, 19, { down: 1, go: .4, push: .14, w: 3 })], { ...SP, name: 'Bad Idea', learn: 4 }),
+    },
+  },
+  viktor: {
+    name: 'Viktor', style: 'Brawler', stance: 'brawl', hp: 100, pow: .94, walk: .04, place: 'park', color: '#c23b3b', size: 1.87,
+    say: ['No style. No rules. No dentist.', 'You hit like the rain.', 'Go home. It is wet out here.'],
+    moves: {
+      hp: mv(blow('hookr', 13, 4, 20, 12, { plus: 4, gives: -7, push: .09, go: .24 }), H), lk: mv(blow('knee', 8, 3, 13, 6, { plus: 4, gives: -2, go: .22 }), L), hk: mv(blow('dbl', 19, 4, 24, 14, { arm: 1, plus: 6, gives: -8, push: .1, go: .3 }), H),
+      sp: mv(blow('hay', 20, 5, 26, 21, { arm: 1, go: .7, down: 1, gives: -11, push: .17, w: 3 }), { ...SP, name: 'Goodnight' }),
+      su: mv([blow('headbutt', 9, 3, 6, 9, { go: .8, plus: 18, gives: 9, push: .02, arm: 1 }), blow('hook', 8, 3, 6, 7, { go: .15, plus: 18, gives: 9, push: .02 }), blow('hookr', 9, 3, 7, 8, { go: .15, plus: 22, gives: 9, push: .02 }), blow('hay', 20, 5, 34, 20, { go: .3, down: 1, gives: -18, push: .2, w: 3 })], { ...SU, name: 'Closing Time' }),
+      fhp: mv(blow('headbutt', 13, 4, 18, 12, { plus: 6, gives: -4, go: .45, w: 2 }), { ...H, name: 'Nose First', learn: 1 }), fhk: mv(blow('stomp', 15, 4, 18, 11, { low: 1, plus: 8, gives: -6, go: .3, w: 2 }), { ...H, name: 'Toe Breaker', learn: 2 }),
+      dsp: mv([blow('shoulder', 12, 5, 6, 9, { arm: 1, go: .9, plus: 16, gives: 4, push: .03 }), blow('upper', 9, 5, 30, 14, { up: .22, gives: -20, go: .2, w: 3 })], { ...SP, name: 'Second Gear', learn: 3 }), bsp: mv([blow('guard', 4, 20, 14, 0, { counter: 20 }), blow('dbl', 7, 4, 22, 20, { down: 1, go: .4, w: 3 })], { ...SP, name: 'Try Me', learn: 4 }),
+    },
+  },
+  mei: {
+    name: 'Mei', style: 'Kung Fu', stance: 'kungfu', hp: 98, pow: 1.03, walk: .05, place: 'site', color: '#ff6a4a', size: 1.76, links: 4,
+    say: ['Count with me. You will get to seven.', 'Seven. As I said.', 'Drink water. Stretch. Never come back.'],
+    moves: {
+      lp: mv(blow('chop', 5, 3, 8, 4, { plus: 6, gives: 1, go: .1 }), L), hp: mv(blow('palm', 10, 4, 17, 10, { plus: 4, gives: -5, push: .09, go: .25 }), H), lk: mv(blow('ckick', 7, 3, 13, 4, { plus: 4, gives: -2, low: 1, go: .06 }), L), hk: mv(blow('crescent', 14, 4, 20, 12, { plus: 5, gives: -6, push: .09, go: .3 }), H),
+      sp: mv([blow('palm', 9, 3, 5, 5, { go: .5, plus: 14, gives: 6, push: .02 }), blow('chop', 6, 3, 5, 5, { go: .15, plus: 14, gives: 6, push: .02 }), blow('dpalm', 9, 4, 24, 11, { go: .3, down: 1, gives: -9, push: .17, w: 3 })], { ...SP, name: 'Three Doors' }),
+      su: mv([blow('chop', 6, 3, 3, 4, { go: .6, plus: 16, gives: 9, push: .02 }), blow('palm', 6, 3, 3, 4, { go: .15, plus: 16, gives: 9, push: .02 }), blow('elbow', 6, 3, 4, 5, { go: .25, plus: 18, gives: 9, push: .02 }), blow('crescent', 9, 3, 5, 6, { go: .1, plus: 20, gives: 9, push: .02 }), blow('spin', 10, 3, 6, 7, { go: .2, plus: 24, gives: 9, push: .02 }), blow('dpalm', 14, 5, 32, 15, { go: .5, down: 1, gives: -18, push: .24, w: 3 })], { ...SU, name: 'Seven Bridges' }),
+      fhp: mv(blow('backfist', 12, 4, 16, 9, { plus: 6, gives: -3, go: .35 }), { ...H, name: 'Turning Leaf', learn: 1 }), fhk: mv(blow('axe', 18, 4, 18, 11, { over: 1, plus: 5, gives: -4, go: .35 }), { ...H, name: 'Falling Branch', learn: 2 }),
+      dsp: mv(blow('spin', 12, 7, 20, 17, { go: 1.0, hop: .1, down: 1, gives: -9, push: .13, w: 3 }), { ...SP, name: 'Butterfly', learn: 3 }), bsp: mv([blow('guard', 3, 24, 12, 0, { counter: 24 }), blow('dpalm', 5, 4, 20, 18, { down: 1, go: .4, push: .2, w: 3 })], { ...SP, name: 'Open Hand', learn: 4 }),
+    },
+  },
+  mayor: {
+    name: 'The Mayor', style: 'Everything', stance: 'mayor', hp: 99, pow: .93, walk: .043, place: 'tower', color: '#d9b45a', size: 1.83,
+    say: ['I own this street. And the next one.', 'Motion carried.', 'Somebody show our guest the stairs.'],
+    moves: {
+      hp: mv(blow('slap', 10, 4, 17, 10, { plus: 6, gives: -5, push: .08, go: .25 }), H), lk: mv(blow('knee', 8, 3, 13, 5, { plus: 4, gives: -2, go: .2 }), L), hk: mv(blow('side', 14, 4, 20, 13, { plus: 4, gives: -6, push: .14, go: .28 }), H),
+      sp: mv(blow('dpalm', 14, 5, 22, 17, { arm: 1, go: .95, down: 1, gives: -10, push: .2, w: 3 }), { ...SP, name: 'Eviction' }),
+      su: mv([blow('slap', 8, 3, 7, 8, { go: .8, plus: 20, gives: 9, push: .02 }), blow('knee', 8, 3, 5, 7, { go: .3, plus: 20, gives: 9, push: .02 }), blow('elbow', 7, 3, 6, 8, { go: .2, plus: 22, gives: 9, push: .02 }), blow('spin', 13, 4, 32, 20, { go: .3, down: 1, gives: -18, push: .18, w: 3 })], { ...SU, name: 'Second Term' }),
+      fhp: mv(blow('hammer', 18, 4, 18, 11, { over: 1, plus: 5, gives: -5, go: .3 }), { ...H, name: 'Veto', learn: 1 }), fhk: mv(blow('shoulder', 14, 5, 20, 11, { arm: 1, down: 1, gives: -7, go: .7, w: 2 }), { ...H, name: 'Bulldozer', learn: 2 }),
+      dsp: mv(blow('flyknee', 12, 8, 18, 17, { go: 1.1, hop: .1, down: 1, gives: -8, push: .1, w: 3 }), { ...SP, name: 'High Office', learn: 3 }), bsp: mv([blow('guard', 4, 22, 16, 0, { counter: 22 }), blow('grab', 4, 5, 30, 22, { grab: 'slam', go: .4, long: .3, w: 3 })], { ...SP, name: 'No Comment', learn: 4 }),
     },
   },
 };

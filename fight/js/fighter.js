@@ -1,26 +1,31 @@
 // A person in the picture: turns the state of the fight (sim.js) into a pose.
-import * as THREE from 'three'; import { Rig } from './rig.js'; import { stance, act, state, show, CROUCH } from './moves.js'; import { AT, SIZE, sample, mix, put } from './pose.js'; import { RULE as R } from './data.js'; import { blowOf, throwOf } from './sim.js';
+import * as THREE from 'three'; import { Rig } from './rig.js'; import { stance, act, state, show, CROUCH } from './moves.js'; import { AT, SIZE, sample, mix, put } from './pose.js'; import { RULE as R } from './data.js'; import { blowOf, throwOf } from './sim.js'; import { dye } from './outfits.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face;
 const POWER = { hip: [-.04, -.2, 0], ch: [-24, -8, 0], hd: [0, -4, 0], lh: [.2, .98, .36, 20, 30], rh: [.1, .98, -.38, 20, 30], fist: [1, 1], face: [0, 1, .8] };
 const crouch = {};
 // coloured light from behind, only on the people. The inside of clothes stays dark
-function rim(m, U) {
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.fragmentShader = 'uniform vec3 rc1, rd1, rc2, rd2;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `vec3 vd = normalize(vViewPosition); float ed = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.2); float inn = gl_FrontFacing ? 1. : .0;
+export function rim(m, U) {
+  const D = m.userData.dye = { dy: { value: 0 }, da: { value: new THREE.Color() }, db: { value: new THREE.Color() }, dc: { value: new THREE.Color() }, dd: { value: new THREE.Color() } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, D); s.fragmentShader = 'uniform vec3 rc1, rd1, rc2, rd2, da, db, dc, dd; uniform float dy;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (dy > .5) { vec3 c0 = diffuseColor.rgb, e = db - da; float t = smoothstep(.25, .75, dot(c0 - da, e) / dot(e, e)); vec3 L = vec3(.3, .5, .2); diffuseColor.rgb = mix(dc, dd, t) * clamp(dot(c0, L) / max(dot(mix(da, db, t), L), .002), .3, 2.); }`).replace('#include <opaque_fragment>', `vec3 vd = normalize(vViewPosition); float ed = pow(1. - clamp(dot(normal, vd), 0., 1.), 2.2); float inn = gl_FrontFacing ? 1. : .0;
       vec3 rl = rc1 * smoothstep(.0, .9, dot(normal, normalize((viewMatrix * vec4(rd1, 0.)).xyz))) + rc2 * smoothstep(.0, .9, dot(normal, normalize((viewMatrix * vec4(rd2, 0.)).xyz)));
       outgoingLight = outgoingLight * mix(.3, 1., inn) + rl * (.1 + .9 * ed) * (.12 + diffuseColor.rgb * .5) * inn;\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'rim';
 }
+export const wear = (root, who, n) => root.traverse((o) => { const D = o.isMesh && o.material.userData.dye; if (!D) return; const c = dye(who, n, o.material.name); D.dy.value = c ? 1 : 0; if (c) [D.da, D.db, D.dc, D.dd].forEach((u, i) => u.value.set(c[i])); });
 export class Fighter {
   constructor(gltf, d, view) {
     this.d = d; this.rig = new Rig(gltf); this.o = new THREE.Group(); this.in = new THREE.Group(); this.in.rotation.y = Math.PI / 2; this.in.add(gltf.scene); this.o.add(this.in); this.P = new Float32Array(SIZE); this.from = new Float32Array(SIZE); this.out = new Float32Array(SIZE); this.k = 1; this.len = 1; this.key = ''; this.wp = 0; this.t = Math.random() * 9; this.bl = 2; this.face = 1; this.x = 0; this.hold = 0;
     gltf.scene.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = view.q > 0; const m = o.material; if (!m.isMeshStandardMaterial) return; m.envMapIntensity = m.name === 'skin' ? .55 : .5; if (m.name === 'skin') m.roughness = .55; rim(m, view.rim); });
     const s = this.blob = new THREE.Mesh(new THREE.CircleGeometry(.5, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .32, depthWrite: false })); s.rotation.x = -Math.PI / 2; s.position.y = .008; this.v = new THREE.Vector3(); this.scale = 1; view.scene.add(this.o, s); this.view = view; this.off = [0, 0];
   }
+  // puts on outfit number n, 0 is their own
+  wear(who, n) { if (this.fit === who + n) return; this.fit = who + n; wear(this.o, who, n); }
   // changes to a new motion softly, in n steps
   to(key, n) { if (key === this.key) return; this.key = key; this.from.set(this.out); this.k = 0; this.len = n; }
   // the pose that belongs to the state of the fight
   think(p, f, o) {
-    const P = this.P, s = this.d.stance, st = p.st; this.off[0] = this.off[1] = 0; const idle = () => { P.set(stance(s)); const t = this.t, w = { boxer: 5.6, thai: 5, wrestler: 2.4, karate: 2.1 }[s], k = Math.sin(t * w), tired = 1 - p.hp / p.max, b = Math.sin(t * (2.2 + tired * 2.4)); P[HIP + 1] += s === 'boxer' ? Math.abs(k) * .022 - .012 : s === 'thai' ? k * .012 : b * .006; P[LH + 1] += k * .012; P[RH + 1] += Math.sin(t * w + .7) * .01; P[LH] += Math.sin(t * w * .5) * .012; P[CH + 1] += b * (1.2 + tired * 3) + tired * 4; P[HD + 1] -= b * .8; P[FACE + 1] = .45; P[FACE] = tired > .7 ? .25 : 0; if (s === 'thai') { const l = Math.max(0, Math.sin(t * 2.5)) ** 6; P[LF + 3] += l * 14; } };
+    const P = this.P, s = this.d.stance, st = p.st; this.off[0] = this.off[1] = 0; const idle = () => { P.set(stance(s)); const t = this.t, w = { boxer: 5.6, thai: 5, wrestler: 2.4, karate: 2.1, capoeira: 3.4, brawl: 3.2, kungfu: 1.9, mayor: 1.5 }[s], k = Math.sin(t * w), tired = 1 - p.hp / p.max, b = Math.sin(t * (2.2 + tired * 2.4)); P[HIP + 1] += s === 'boxer' ? Math.abs(k) * .022 - .012 : s === 'thai' ? k * .012 : b * .006; P[LH + 1] += k * .012; P[RH + 1] += Math.sin(t * w + .7) * .01; P[LH] += Math.sin(t * w * .5) * .012; P[CH + 1] += b * (1.2 + tired * 3) + tired * 4; P[HD + 1] -= b * .8; P[FACE + 1] = .45; P[FACE] = tired > .7 ? .25 : 0; if (s === 'thai') { const l = Math.max(0, Math.sin(t * 2.5)) ** 6; P[LF + 3] += l * 14; } if (s === 'capoeira') { P[HIP + 2] += k * .07; P[HIP + 1] += Math.abs(k) * .05 - .02; P[AT.hr] += k * 12; P[CH] -= k * 14; P[LH + 2] += k * .1; P[RH] += k * .12; P[RH + 1] += k * .08; P[RF] += k * .06; P[LF + 3] += Math.max(0, -k) * 16; } if (s === 'kungfu') { P[LH + 1] += b * .02; P[RH] += b * .03; } };
     if (f.phase === 'ready' && f.round === 1 && !this.noShow) { this.to('intro', 6); sample(P, show(s, 'intro'), clamp(f.pt / 100)); return; }
     if (f.phase === 'over' && f.pt > 62 && (st === 'free' || st === 'dash')) { if (f.win === p.i) { this.to('win', 16); sample(P, show(s, 'win'), clamp((f.pt - 62) / 70)); const b = Math.sin(this.t * 2.2); P[CH + 1] += b; P[HIP + 1] += b * .003; } else { this.to('dizzy', 16); sample(P, state(s, 'dizzy'), 1); P[CH + 1] += Math.sin(this.t * 3) * 3; } return; }
     if (f.flash > 0 && p.mv?.super && p.t === 0) { this.to('power', 5); P.set(stance(s)); put(P, POWER); const q = 1 - f.flash / 46, j = Math.sin(this.t * 70) * .008 * q; P[HIP + 1] += j; P[LH + 1] += j * 2 + q * .1; P[RH + 1] += q * .1 - j; P[CH + 1] -= q * 10; return; }
