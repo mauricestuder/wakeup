@@ -16,9 +16,10 @@ import { COL, bands, drawLogo, paper, swash } from './art.js';
 import { initInput, letGo, read } from './input.js';
 import { audioSleep, cheer, initAudio, sfx, song } from './audio.js';
 import { S, save } from './state.js';
+import { Boxes, dev } from './boxes.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
 // a phone gets no fight of its own, only two bots to watch. Some phones say they have a fine pointer too, so small screens count as well
-const phone = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600), root = document.documentElement; root.classList.toggle('phone', phone);
+const phone = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600), root = document.documentElement; root.classList.toggle('phone', phone); root.classList.toggle('dev', dev);
 // V: a hundredth of the page on a phone that is held upright, U: a hundredth of a 16:9 picture. The same as --v and --u in style.css
 const tall = () => phone && innerHeight > innerWidth, V = () => Math.min(innerWidth / 100, innerHeight * .0066), U = () => (tall() ? V() * 1.9 : Math.min(innerWidth / 100, innerHeight / 56.25));
 
@@ -28,7 +29,7 @@ ui.innerHTML = `<div class="load"><canvas></canvas><div class="bar">${swash('#e4
 { const c = ui.querySelector('canvas'); c.style.width = 'calc(var(--u) * 46)'; drawLogo(c, U() * 46, 'ink'); }
 const bar = (p) => ui.querySelector('.load')?.style.setProperty('--p', p);
 async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 4.7e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
-let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud'));
+let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud')), boxes = dev ? new Boxes($('#game')) : null;
 
 // ---- the state of the game ----
 const G = { state: 'load', f: null, paused: false, acc: 0, hold: 0, slow: 0, rate: 1, brain: null, o: {}, ended: false, page: '' };
@@ -57,6 +58,7 @@ const app = {
   resume() { G.paused = false; menus.clear(); letGo(); audioSleep(false); view.last = 0; },
   // the fight of the bots stands still or goes on
   halt() { if (G.state !== 'fight' || !G.o.watch) return false; G.paused = !G.paused; view.last = 0; return G.paused; },
+  boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
   leave() { root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
@@ -116,11 +118,11 @@ function menuFrame(dt) {
   for (const q of F) { q.paint += clamp(q.want1 - q.paint, -dt * 2.6, dt * 1.7); q.fig.m.u.paint.value = q.paint; q.show_(dt); } view.draw();
 }
 let last = 0;
-function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } }
+function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes?.draw(G, view); }
 const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who); };
 
 // ---- keys ----
-initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.state === 'fight' && !G.paused && !G.o.watch) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
+initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (dev && code === 'KeyH') return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
 // phones allow sound only after a whole tap, not at its beginning
 for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) pause(); else if (G.f && G.o.watch) awake(true); }); addEventListener('blur', pause); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone'); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 

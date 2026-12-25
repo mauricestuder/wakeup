@@ -71,12 +71,18 @@ function hurt(f, a, v, b, o = {}) {
   f.stop = v.hp <= 0 ? 16 : [0, 6, 9, 13][b.w] + (counter ? 3 : 0); const my = (b.y[0] + b.y[1]) / 2, ty = v.y + (v.low ? v.d.crouch : v.d.tall) * .8;
   ev(f, 'hit', { i: a.i, act: b.act, at: b.at, w: b.w, dmg, combo: a.combo, counter, x: v.x - back * v.d.wide * .7, y: Math.min(ty, Math.max(v.y + .25, a.y + my)), old: old(a), up: !!b.up, down: !!b.down, pull: !!b.pull, wall, ko: v.hp <= 0 });
 }
+// Where somebody can be hit, and where a blow hits: it counts when the two touch. boxes.js draws exactly these.
+export const bodyBox = (v) => ({ x0: v.x - v.d.wide, x1: v.x + v.d.wide, y0: v.y + (v.y > 0 ? .22 : 0), y1: v.y + top(v), flat: isFlat(v), safe: v.safe > 0 || ['lie', 'rise', 'thrown', 'throw', 'ko'].includes(v.st) || (v.st === 'fly' && v.juggle >= R.juggle) });
+// soon: the blow is on its way, on: now, done: it has hit already. v: the enemy, who can also be hit when they stand a little behind
+export function blowBox(a, v) {
+  const b = blowOf(a); if (!b || b.none) return null; const p = a.x + a.face * (v.d.wide - .25), q = a.x + a.face * b.far;
+  return { x0: Math.min(p, q), x1: Math.max(p, q), y0: a.y + b.y[0], y1: a.y + b.y[1], soon: a.t < b.s, on: a.t >= b.s && a.t < b.s + b.a, done: a.hitSeg === a.seg, grab: !!b.grab };
+}
+export const touch = (p, q) => p.x0 <= q.x1 && p.x1 >= q.x0 && p.y0 <= q.y1 && p.y1 >= q.y0;
 function strike(f, a, v) {
-  const b = blowOf(a); if (!b || b.none || a.hitSeg === a.seg || a.t < b.s || a.t >= b.s + b.a) return; const dx = (v.x - a.x) * a.face; if (dx < -.25 || dx > reach(b, v) || v.safe > 0) return;
-  if (['lie', 'rise', 'thrown', 'throw', 'ko'].includes(v.st)) return; const lo = a.y + b.y[0], hi = a.y + b.y[1], flying = v.y > 0; if (lo > v.y + top(v) || hi < v.y + (flying ? .22 : 0)) return;
-  if (isFlat(v) && !b.low && lo > .1) return;        // a puddle: only low kicks and things that come down on it
+  const b = blowOf(a), box = blowBox(a, v), body = bodyBox(v), flying = v.y > 0; if (!box?.on || box.done || body.safe || !touch(box, body)) return;
+  if (body.flat && !b.low && box.y0 > .1) return;        // a puddle: only low kicks and things that come down on it
   if (b.grab) { if (flying || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
-  if (v.st === 'fly' && v.juggle >= R.juggle) return;
   a.hitSeg = a.seg; a.touch = 1;
   if (guards(v, b)) {
     v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > R.wall - .05) a.vx = -a.face * b.push * .9; const chip = a.mv.rank === 4 ? b.dmg * R.chip : 0; if (chip && !f.opt.train) v.hp = Math.max(1, v.hp - chip);
