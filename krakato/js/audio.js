@@ -3,10 +3,12 @@ import { S } from './state.js';
 let ctx, master, music, fx, crowd, nbuf, verb, amb, ambF, on = null, next = 0, beat = 0, timer = 0;
 const HUSH = .0025, hush = () => ({ ring: HUSH, temple: HUSH * .6 }[on] || 0), gain = (k) => S.opt[k] ** 2 * 1.2, set = (n, v) => n && n.gain.setTargetAtTime(v, ctx.currentTime, .05), r = (a, b) => a + Math.random() * (b - a);
 export const mixer = () => { if (!ctx) return; set(music, gain('music') * .55); set(fx, gain('sfx')); set(crowd, gain('crowd')); };
+// everything silent, for the button on the phone
+let off = false; export const mute = (v) => { off = v; if (ctx) set(master, v ? 0 : 1); return off; }, muted = () => off;
 export const audioSleep = (z) => { if (ctx) (z ? ctx.suspend() : ctx.resume())?.catch?.(() => {}); };
 export function initAudio() {
   if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-  const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, cp = ctx.createDynamicsCompressor(); cp.threshold.value = -14; cp.connect(G(.5, ctx.destination)); master = G(1, cp); music = G(gain('music') * .55, master); fx = G(gain('sfx'), master); crowd = G(gain('crowd'), master);
+  const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, cp = ctx.createDynamicsCompressor(); cp.threshold.value = -14; cp.connect(G(.5, ctx.destination)); master = G(off ? 0 : 1, cp); music = G(gain('music') * .55, master); fx = G(gain('sfx'), master); crowd = G(gain('crowd'), master);
   nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   verb = ctx.createConvolver(); const L = ctx.sampleRate * 1.4 | 0, ir = ctx.createBuffer(2, L, ctx.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / L) ** 3.2 * .5; } verb.buffer = ir; verb.connect(G(.6, master));
   const s = ctx.createBufferSource(); s.buffer = nbuf; s.loop = true; ambF = ctx.createBiquadFilter(); ambF.type = 'bandpass'; ambF.frequency.value = 380; ambF.Q.value = .9; amb = G(0, crowd); s.connect(ambF).connect(amb); s.start(); amb.gain.value = hush();

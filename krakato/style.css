@@ -154,9 +154,8 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 #wipe.in i { transform: none; transition: transform .30s cubic-bezier(.4, 0, .5, 1); transition-delay: calc(var(--i) * .022s); } #wipe.out i { transform: translateX(104%); transition: transform .32s cubic-bezier(.5, 0, .6, 1); transition-delay: calc(var(--i) * .022s); }
 #wipe p { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--paper); font: calc(var(--u) * 3) / 1 var(--big); opacity: 0; } #wipe.wait p { opacity: 1; transition: opacity .2s .25s; }
 
-/* start, and the note for phones */
+/* start */
 .load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; } .load .bar { position: relative; width: calc(var(--u) * 34); height: calc(var(--u) * 3); margin: calc(var(--u) * 1.4) auto 0; } .load .bar svg { position: absolute; inset: 0; width: 100%; height: 100%; } .load .bar .swash { clip-path: inset(-20% calc(100% - var(--p, 0) * 100%) -20% 0); transition: clip-path .2s; }
-.phone { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; font-size: 19px; } .phone canvas { width: min(86vw, 480px); } .phone p { max-width: 26em; } .phone .item { font-size: 26px; padding: 8px 20px; } .phone .item b { -webkit-text-stroke-width: 2.5px; }
 @media (prefers-reduced-motion: reduce) { .item.on b, #hud .shout span, .sheet { animation: none; } #hud .shout .swash { animation-duration: .01s; } }
 .note.n1 { left: calc(50% - var(--u) * 45); top: calc(50% - var(--u) * 11); } .note.n2 { right: calc(50% - var(--u) * 46); top: calc(50% - var(--u) * 11); text-align: right; }
 .note.n1 .arrow { left: calc(var(--u) * 4.2); top: 101%; width: calc(var(--u) * 4.6); } .note.n2 .arrow { right: calc(var(--u) * 5.6); top: 101%; }
@@ -169,3 +168,37 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .one { margin: calc(var(--u) * 1.8) 0; } .sheet.small { width: calc(var(--u) * 46); } .sheet > .tape { position: absolute; top: calc(var(--u) * -1.4); left: 46%; width: calc(var(--u) * 9); }
 .sheet > .frame, .sheet > .tape { z-index: 0; } .face .disc { position: absolute; inset: 0; } .face img { -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); }
 .load canvas { display: block; margin: 0 auto; } .load .bar .swash:first-child { clip-path: none; }
+
+/* ---- phones: only watching ---- */
+.phone { --v: min(1vw, .66vh); --full: 100vh; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@supports (height: 1dvh) { .phone { --u: min(1vw, 1.7778dvh); --v: min(1vw, .66dvh); --full: 100dvh; } }
+#phone .show { position: absolute; left: 50%; top: calc(var(--u) * 20.5); width: calc(var(--u) * 33); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+#phone .logo { position: absolute; left: 50%; top: calc(var(--u) * 2); width: calc(var(--u) * 60); transform: translateX(-50%); } #phone .logo canvas, #watch .logo canvas { display: block; width: 100%; }
+#phone .item.main { font-size: calc(var(--u) * 4); padding: calc(var(--u) * 1.2) calc(var(--u) * 2); }
+#phone .cards { display: flex; gap: calc(var(--u) * 1.8); margin-top: calc(var(--u) * 1.8); }
+#phone .card { position: relative; left: auto; top: auto; width: calc(var(--u) * 15); padding: calc(var(--u) * .7) calc(var(--u) * .7) calc(var(--u) * 3.6); } #phone .card h2 { left: 0; right: 0; bottom: calc(var(--u) * 1.05); text-align: center; font-size: calc(var(--u) * 1.5); white-space: nowrap; }
+#phone .card:not(.on) h2 { color: var(--soft); }
+#phone .show > p { text-wrap: balance; margin-top: calc(var(--u) * 1.6); color: var(--soft); font-size: calc(var(--u) * 1.9); line-height: 1.25; }
+#watch .logo, #watch .panel, #watch .turn { display: none; }
+#watch .bar { position: absolute; left: 50%; bottom: max(var(--u) * .7, env(safe-area-inset-bottom) * .6); transform: translateX(-50%); display: flex; gap: calc(var(--u) * .6); padding: 0 calc(var(--u) * 1.4); background: var(--paper); }
+#watch .bar .frame { position: absolute; inset: 0; width: 100%; height: 100%; } #watch .item { font-size: calc(var(--u) * 2.4); padding: max(var(--u) * 1.7, 13px) calc(var(--u) * 1.6); } #watch .item .swash { top: 12%; height: 80%; } #watch .item .dashes { display: none; }
+#watch .won { position: absolute; left: calc(50% - var(--u) * 46); bottom: calc(var(--u) * 10); width: calc(var(--u) * 46); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 2.6); } #watch .won > * { position: relative; } #watch .won .swash { position: absolute; inset: 0; width: 100%; height: 100%; }
+#watch .won h2 { font-size: calc(var(--u) * 5); white-space: nowrap; } #watch .won q { display: block; margin-top: calc(var(--u) * 1); color: var(--paper); font-size: calc(var(--u) * 2.1); line-height: 1.25; quotes: '\201C' '\201D'; }
+/* held upright: the picture stands in a frame on the paper, the buttons are below it */
+@media (orientation: portrait) {
+  .phone { --free: max(0px, var(--full) - var(--v) * 150); --ct: calc(var(--v) * 30 + var(--free) * .28); }
+  .phone #ui { --u: calc(var(--v) * 1.9); }
+  .phone #game { top: var(--ct); height: calc(var(--v) * 58); }
+  #phone .logo { top: calc(var(--v) * 5 + var(--free) * .16); width: calc(var(--v) * 88); }
+  #phone .show { top: calc(var(--ct) + var(--v) * 60 + var(--free) * .1); width: calc(var(--v) * 92); } #phone .item.main { font-size: calc(var(--v) * 9.2); }
+  #phone .cards { gap: calc(var(--v) * 4); margin-top: calc(var(--v) * 2.5 + var(--free) * .08); } #phone .card { width: calc(var(--v) * 43); padding: calc(var(--v) * 1.6) calc(var(--v) * 1.6) calc(var(--v) * 8); } #phone .card h2 { bottom: calc(var(--v) * 2.4); font-size: calc(var(--v) * 4.4); }
+  #phone .show > p { margin-top: calc(var(--v) * 3 + var(--free) * .06); font-size: calc(var(--v) * 3.9); }
+  .phone.watching { --rest: max(0px, var(--full) - var(--v) * 184); --pt: calc(var(--v) * 23 + var(--rest) * .4); --ph: min(var(--v) * 122, var(--full) - var(--v) * 62); }
+  .phone.watching #game, .phone.watching #hud, #watch .panel { position: absolute; left: calc(50% - var(--v) * 47); width: calc(var(--v) * 94); top: var(--pt); height: var(--ph); right: auto; bottom: auto; }
+  .phone.watching #hud { --u: calc(var(--v) * .94); } #watch .panel { display: block; pointer-events: none; } #watch .panel .frame { width: 100%; height: 100%; }
+  .phone #hud .name { font-size: calc(var(--u) * 3.3); top: calc(var(--u) * 5.4); }
+  #watch .logo { display: block; position: absolute; left: 50%; top: calc(var(--v) * 3 + var(--rest) * .22); width: calc(var(--v) * 62); transform: translateX(-50%); }
+  #watch .bar { bottom: auto; top: calc(var(--pt) + var(--ph) + var(--v) * 3); width: calc(var(--v) * 94); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--v) * 1.5) calc(var(--v) * 3); padding: 0; background: none; } #watch .bar > .frame { display: none; }
+  #watch .item { font-size: calc(var(--v) * 6); padding: calc(var(--v) * 3.3) 0; text-align: center; } #watch .turn { display: block; position: absolute; left: 0; right: 0; top: calc(var(--pt) + var(--ph) + var(--v) * 31); text-align: center; color: var(--soft); font-size: calc(var(--v) * 3.8); }
+  #watch .won { left: 50%; bottom: auto; top: calc(var(--pt) + var(--ph) - var(--v) * 33); width: calc(var(--v) * 88); transform: translateX(-50%); text-align: center; padding: calc(var(--v) * 4) calc(var(--v) * 5) calc(var(--v) * 6); } #watch .won h2 { font-size: calc(var(--v) * 9.6); } #watch .won q { font-size: calc(var(--v) * 4.2); }
+}

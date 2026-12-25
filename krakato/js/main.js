@@ -17,7 +17,10 @@ import { initInput, letGo, read } from './input.js';
 import { audioSleep, cheer, initAudio, sfx, song } from './audio.js';
 import { S, save } from './state.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
-const U = () => Math.min(innerWidth / 100, innerHeight / 56.25);
+// a phone gets no fight of its own, only two bots to watch. Some phones say they have a fine pointer too, so small screens count as well
+const phone = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600), root = document.documentElement; root.classList.toggle('phone', phone);
+// V: a hundredth of the page on a phone that is held upright, U: a hundredth of a 16:9 picture. The same as --v and --u in style.css
+const tall = () => phone && innerHeight > innerWidth, V = () => Math.min(innerWidth / 100, innerHeight * .0066), U = () => (tall() ? V() * 1.9 : Math.min(innerWidth / 100, innerHeight / 56.25));
 
 // ---- loading ----
 paper($('#paper')); addEventListener('resize', () => paper($('#paper')));
@@ -29,8 +32,10 @@ let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud'));
 
 // ---- the state of the game ----
 const G = { state: 'load', f: null, paused: false, acc: 0, hold: 0, slow: 0, rate: 1, brain: null, o: {}, ended: false, page: '' };
+// the screen stays on while the bots fight
+let lock = null; const awake = async (on) => { try { if (on) { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } else { const l = lock; lock = null; await l?.release(); } } catch { /* not possible here */ } };
 const app = {
-  wiping: false,
+  wiping: false, phone,
   // a brush covers the page, then fn changes it, then the brush leaves
   async wipe(fn) {
     if (app.wiping) return; app.wiping = true; letGo(); sfx.wipe(); wipeEl.className = 'in'; await sleep(soft.matches ? 60 : 440); const w = setTimeout(() => wipeEl.classList.add('wait'), 250);
@@ -38,32 +43,34 @@ const app = {
   },
   // which drawing stands behind the page
   scene(name) {
-    G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.r.setClearColor('#f5eee3', 0); const [a, b] = F; for (const q of F) q.o.visible = name !== 'place'; b.fig.dry = name === 'select'; G.blank = false;
-    const A = { title: [31, 31, 15.6, 21.2], select: [15.2, 15.0, 13.6, 16.2] }[name]; backEl.innerHTML = ''; if (!A) return; G.m = A[2]; G.y = A[3]; a.mx = -A[0] / A[2]; b.mx = A[1] / A[2]; a.face = 1; b.face = -1; app.lay();
-    if (name === 'title') { for (const q of F) q.want1 = 1; backEl.innerHTML = [['quibbo', -45.5, -1], ['glubbok', 16.5, 1]].map(([w, x], i) => `<i class="${i ? 'r' : ''}" style="left:calc(50% + var(--u) * ${x});top:calc(50% - var(--u) * 5);width:calc(var(--u) * 29);height:calc(var(--u) * 20)">${swash(i ? '#d5dfb0' : '#efd3a2', 8 + i, { w: 84, dry: 1.6 })}</i>`).join(''); setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260); }
+    G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (name === 'phone') fetchPlace(S.place).catch(() => {}); if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.size(); view.r.setClearColor('#f5eee3', 0); const [a, b] = F; for (const q of F) q.o.visible = name !== 'place'; b.fig.dry = name === 'select'; G.blank = false;
+    const A = { title: [31, 31, 15.6, 21.2], phone: [31, 31, 15.6, 21.2], select: [15.2, 15.0, 13.6, 16.2] }[name]; backEl.innerHTML = ''; if (!A) return; G.m = A[2]; G.y = A[3]; a.mx = -A[0] / A[2]; b.mx = A[1] / A[2]; a.face = 1; b.face = -1; if (name === 'phone' && tall()) { a.mx = -1.12; b.mx = 1.1; } app.lay();
+    if (name === 'title' || name === 'phone') { for (const q of F) q.want1 = 1; const up = name === 'phone' && tall(); backEl.innerHTML = [['quibbo', -45.5, -1], ['glubbok', 16.5, 1]].map(([w, x], i) => `<i class="${i ? 'r' : ''}" style="${up ? `left:calc(50% + var(--v) * ${i ? 2 : -47});top:calc(var(--ct) + var(--v) * 11);width:calc(var(--v) * 45);height:calc(var(--v) * 34)` : `left:calc(50% + var(--u) * ${x});top:calc(50% - var(--u) * 5);width:calc(var(--u) * 29);height:calc(var(--u) * 20)`}">${swash(i ? '#d5dfb0' : '#efd3a2', 8 + i, { w: 84, dry: 1.6 })}</i>`).join(''); setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260); }
     if (name === 'select') backEl.innerHTML = [['quibbo', -29], ['glubbok', 1]].map(([w, x], i) => `<i class="${i ? 'r' : ''}" style="left:calc(50% + var(--u) * ${x});top:calc(50% - var(--u) * 10);width:calc(var(--u) * 28);height:calc(var(--u) * 24)">${swash(i ? '#cfdca2' : '#f0cf96', 3 + i, { w: 86, dry: 1.8 })}</i>`).join('');
   },
   // the camera of the menu: G.m units (hundredths of the page) are one metre, the floor lies G.y units under the middle
-  lay() { if (G.state !== 'menu' || !G.m) return; const k = U() * G.m; view.still(innerHeight / k, G.y / G.m); for (const q of F) { q.x0 = q.x1 = q.mx; q.y0 = q.y1 = 0; q.fig.m.u.sweep.value.set(q.mx * .8 - .8, 2.7); } },
+  lay() { if (G.state !== 'menu' || !G.m) return; if (G.page === 'phone' && tall()) { const h = view.vh / (V() * 100 / 4.7); view.still(h, h / 2 - .3); } else { const k = U() * G.m; view.still(view.vh / k, G.y / G.m); } for (const q of F) { q.x0 = q.x1 = q.mx; q.y0 = q.y1 = 0; q.fig.m.u.sweep.value.set(q.mx * .8 - .8, 2.7); } },
   pick(i) { if (G.page !== 'select') return; F.forEach((q, k) => { const on = k === i, was = q.want1; q.want1 = on ? 1 : 0; if (on && was !== 1) { q.play(k ? 'mp' : 'mk'); } }); backEl.querySelectorAll('i').forEach((q, k) => q.classList.toggle('on', k === i)); },
   shown(w) { const i = FIGHTERS.indexOf(w); i ? sfx.glub(.05) : sfx.ribbit(.05); },
   play(o) { G.o = o; return app.wipe(() => begin()); },
   again() { return app.wipe(() => begin()); },
   resume() { G.paused = false; menus.clear(); letGo(); audioSleep(false); view.last = 0; },
-  leave() { if (G.f) { hud.end(); fx.clear(); G.f = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  // the fight of the bots stands still or goes on
+  halt() { if (G.state !== 'fight' || !G.o.watch) return false; G.paused = !G.paused; view.last = 0; return G.paused; },
+  leave() { root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 
 // ---- the fight ----
 async function begin() {
-  app.leave(); menus.clear(); if (G.state !== 'fight') G.state = 'wait'; const pl = S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff');
-  const me = S.who, you = FIGHTERS.find((w) => w !== me), o = G.o; G.f = newFight(me, you, { train: !!o.train }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; });
-  G.brain = o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, S.level); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train }); hud.tip(o.train || S.played < 3); letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
+  app.leave(); menus.clear(); if (G.state !== 'fight') G.state = 'wait'; root.classList.toggle('watching', !!G.o.watch); view.size(); const pl = S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff');
+  const o = G.o, me = o.watch ? FIGHTERS[Math.random() < .5 ? 0 : 1] : S.who, you = FIGHTERS.find((w) => w !== me); G.f = newFight(me, you, { train: !!o.train }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; });
+  backEl.innerHTML = ''; const lv = o.watch ? 1.5 : S.level; G.bot = o.watch ? new Brain(0, lv) : null; G.brain = o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train }); hud.tip(!o.watch && (o.train || S.played < 3)); if (o.watch) { menus.watch(); awake(true); } letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
   for (let i = 0; i < 2; i++) one(); view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
 }
 // one 60th of a second
 function one() {
-  const f = G.f, inp = read(), was = f.phase, ev = step(f, [was === 'fight' ? (G.auto ? G.auto.act(f) : inp) : NONE, G.brain.act(f)]).slice(); G.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); for (const e of ev) happen(e);
+  const f = G.f, inp = read(), was = f.phase, left = G.auto || G.bot, ev = step(f, [was === 'fight' ? (left ? left.act(f) : inp) : NONE, G.brain.act(f)]).slice(); G.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); for (const e of ev) happen(e);
   // the noise of a blow comes when the arm flies, not when the button is pressed
   if (!f.stop) f.p.forEach((p) => { const b = blowOf(p); if (b && (p.st === 'attack' || p.st === 'airhit') && p.t === Math.max(1, b.s - 3) && !b.none && p.mv.rank !== 4) sfx.whoosh(b.w, p.who === 'glubbok'); });
   // somebody is pushed against the wall
@@ -94,7 +101,9 @@ function over(f) {
   if (f.pt === 82) { hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : WHO[f.p[f.win].who].name + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : COL[f.p[f.win].who], w: 80 }); if (f.win >= 0) { f.p[f.win].who === 'glubbok' ? sfx.glub(.4) : sfx.ribbit(.4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
   if (f.pt < 205) return; const w = winner(f); G.ended = true;
   if (w < 0) { app.wipe(() => { if (G.f !== f) return; newRound(f); G.F.forEach((q, i) => { q.reset(); q.face = i ? -1 : 1; }); fx.clear(); hud.round(); hud.tipOff(); G.ended = false; G.slow = 0; one(); view.follow(1, f, G.F[0], G.F[1], true); }); return; }
-  S.played++; if (w === 0) S.wins++; save(); const p = f.p[0], say = WHO[f.p[w].who].say; $('#hud').hidden = true; view.side = .17; w === 0 ? sfx.win() : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, score: `${f.p[0].wins} : ${f.p[1].wins}` });
+  const p = f.p[0], say = WHO[f.p[w].who].say; $('#hud').hidden = true;
+  if (G.o.watch) { view.side = tall() ? 0 : .17; sfx.win(); G.state = 'result'; menus.watched({ who: f.p[w].who, say: say[Math.floor(Math.random() * say.length)] }); return; }
+  S.played++; if (w === 0) S.wins++; save(); view.side = .17; w === 0 ? sfx.win() : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, score: `${f.p[0].wins} : ${f.p[1].wins}` });
 }
 function draw(dt) { const f = G.f, al = clamp(G.acc), [a, b] = G.F; a.draw(al, dt); b.draw(al, dt); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.draw(); }
 function fightFrame(dt) {
@@ -103,24 +112,24 @@ function fightFrame(dt) {
 }
 let act = 3;
 function menuFrame(dt) {
-  if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const i = Math.random() < .5 ? 0 : 1, on = G.page === 'title' ? i : F.findIndex((q) => q.want1); if (on >= 0 && !F[on].clip) F[on].play([['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp']][on][Math.floor(Math.random() * 4)]); }
+  if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const i = Math.random() < .5 ? 0 : 1, on = G.page === 'title' || G.page === 'phone' ? i : F.findIndex((q) => q.want1); if (on >= 0 && !F[on].clip) F[on].play([['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp']][on][Math.floor(Math.random() * (tall() ? 3 : 4))]); }
   for (const q of F) { q.paint += clamp(q.want1 - q.paint, -dt * 2.6, dt * 1.7); q.fig.m.u.paint.value = q.paint; q.show_(dt); } view.draw();
 }
 let last = 0;
 function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } }
-const pause = () => { if (G.state !== 'fight' || G.paused || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who); };
+const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who); };
 
 // ---- keys ----
-initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.state === 'fight' && !G.paused) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused);
-addEventListener('pointerdown', initAudio); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) pause(); }); addEventListener('blur', pause); addEventListener('resize', () => { app.lay(); if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
+initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.state === 'fight' && !G.paused && !G.o.watch) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
+// phones allow sound only after a whole tap, not at its beginning
+for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) pause(); else if (G.f && G.o.watch) awake(true); }); addEventListener('blur', pause); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone'); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---- start ----
 (async () => {
   try {
     wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).concat('ring', 'ring-ink', 'temple', 'temple-ink').map((n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); })]);
     view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); F = [new Fighter('quibbo', new Quibbo(await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu)]; fx = new FX(fight); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
-    const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches, go = () => app.wipe(() => { menus.title(); }); G.F = F; requestAnimationFrame(frame);
-    if (phone) { G.state = 'phone'; ui.innerHTML = `<div class="phone"><canvas></canvas><p>Krakato is made for a PC with a keyboard. Open this page on a computer to fight.</p><button class="item on"><b>Look around anyway</b></button></div>`; drawLogo(ui.querySelector('canvas'), Math.min(innerWidth * .86, 480), 'full'); ui.querySelector('button').onclick = go; } else go();
+    G.F = F; requestAnimationFrame(frame); app.wipe(() => { menus.title(); });
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }
 })();
 window.krakato = { G, S, app, menus, hud, get view() { return view; }, get F() { return F; }, get fx() { return fx; } };
