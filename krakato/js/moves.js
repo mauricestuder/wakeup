@@ -2,9 +2,9 @@
 import { pose } from './pose.js';
 export const STANCE = {
   // wide and low, the open hand far in front, the other fist at the hip
-  quibbo: { hip: [-.08, -.34, 0], hr: [-34, 12, 0], ch: [-38, 26, 0], hd: [-16, 6, 0], lh: [.66, .98, .22, 14, 66], rh: [.06, .74, -.30, -6, 16], lf: [.62, 0, .13, 0, -6, 14], rf: [-.60, 0, -.12, 0, -76, 14], fist: [0, 1], wrist: [42, 0], face: [0, .6, 0] },
+  quibbo: { hip: [-.07, -.25, 0], hr: [-34, 12, 0], ch: [-38, 26, 0], hd: [-16, 6, 0], lh: [.62, 1.06, .21, 14, 66], rh: [.06, .82, -.29, -6, 16], lf: [.54, 0, .12, 0, -6, 14], rf: [-.52, 0, -.11, 0, -76, 14], fist: [0, 1], wrist: [42, 0], face: [0, .6, 0] },
   // broad, one huge fist hanging in front, the other one raised
-  glubbok: { hip: [-.04, -.17, 0], hr: [-34, 10, 0], ch: [-40, 22, 0], hd: [-24, 4, 0], lh: [.72, 1.30, .28, 16, -20], rh: [.08, .66, -.60, 40, 20], lf: [.60, 0, .16, 0, 0, 10], rf: [-.56, 0, -.16, 0, -60, 10], fist: [1, 1], face: [0, 1, 0] },
+  glubbok: { hip: [-.04, -.12, 0], hr: [-34, 10, 0], ch: [-40, 22, 0], hd: [-24, 4, 0], lh: [.66, 1.34, .26, 16, -20], rh: [.08, .70, -.55, 40, 20], lf: [.53, 0, .15, 0, 0, 10], rf: [-.49, 0, -.15, 0, -60, 10], fist: [1, 1], face: [0, 1, 0] },
 };
 export const LOOK = {
   stand: STANCE.quibbo,

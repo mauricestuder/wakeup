@@ -6,14 +6,14 @@ import { AT } from './pose.js';
 import { figureMats, hex, Splash, Streaks } from './ink.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-// ---- skeleton: broad shoulders, long arms, short legs ----
+// ---- skeleton: broad shoulders, long arms ----
 export const BODY = (() => {
-  const b = { hips: [null, 0, .80, 0], spine: ['hips', 0, .96, 0], chest: ['spine', 0, 1.14, 0], neck: ['chest', 0, 1.34, .03], head: ['neck', 0, 1.44, .08] };
+  const b = { hips: [null, 0, .92, 0], spine: ['hips', 0, 1.10, 0], chest: ['spine', 0, 1.31, 0], neck: ['chest', 0, 1.51, .03], head: ['neck', 0, 1.61, .08] };
   for (const [S, s] of [['L', 1], ['R', -1]]) Object.assign(b, {
-    ['clav' + S]: ['chest', s * .08, 1.32, 0], ['arm' + S]: ['clav' + S, s * .34, 1.26, 0], ['fore' + S]: ['arm' + S, s * .55, 1.03, -.01], ['hand' + S]: ['fore' + S, s * .75, .81, .07],
-    ['leg' + S]: ['hips', s * .14, .76, 0], ['shin' + S]: ['leg' + S, s * .23, .43, .03], ['foot' + S]: ['shin' + S, s * .27, .10, 0], ['toe' + S]: ['foot' + S, s * .28, .04, .12],
+    ['clav' + S]: ['chest', s * .08, 1.49, 0], ['arm' + S]: ['clav' + S, s * .34, 1.43, 0], ['fore' + S]: ['arm' + S, s * .56, 1.19, -.01], ['hand' + S]: ['fore' + S, s * .77, .96, .07],
+    ['leg' + S]: ['hips', s * .14, .88, 0], ['shin' + S]: ['leg' + S, s * .23, .49, .03], ['foot' + S]: ['shin' + S, s * .27, .10, 0], ['toe' + S]: ['foot' + S, s * .28, .04, .12],
   });
-  return { height: 1.88, bones: b, line: { L: [0, 0, -1], R: [0, 0, -1] } };
+  return { height: 2.05, bones: b, line: { L: [0, 0, -1], R: [0, 0, -1] } };
 })();
 
 // ---- the surface ----

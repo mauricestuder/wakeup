@@ -375,5 +375,31 @@ for i in range(len(fig.v)):
         fig.v[i] = (v + (flat(v) - v) * k).astype('f4')
         n = np.asarray(fig.n[i], 'f8')
         fig.n[i] = unit(n + (unit(n / WIDE) - n) * k).astype('f4')
-fig.head['eye'] = dict(c=flat(EYE_C[None])[0].tolist(), r=EYE_R, d=EYE_D.tolist(), s=WIDE.tolist())
+# longer legs and a longer body. Feet, hands and head keep their size, they only move up
+LEGS, BODY = .100, .050
+UP = {b: LEGS + BODY for b in B if b[:-1] in ('clav', 'arm', 'fore', 'hand', 'a1', 'a2', 'b1', 'b2', 'c1', 'c2', 't1', 't2') and b[-1] in 'LR' or b in ('neck', 'head', 'jaw')}
+UP.update({b: LEGS + BODY * .25 for b in B if b[0] in 'uv' and b[1:].isdigit()})
+KNEE, WAIST, NECK = .10, .752, 1.13
+
+
+def rise(y):
+    a, b = np.clip((y - KNEE) / (WAIST - KNEE), 0, 1), np.clip((y - WAIST) / (NECK - WAIST), 0, 1)
+    return LEGS * a + BODY * b, 1 + LEGS / (WAIST - KNEE) * ((y > KNEE) & (y < WAIST)) + BODY / (NECK - WAIST) * ((y > WAIST) & (y < NECK))
+
+
+names = list(B)
+fix = np.array([b in UP for b in names])
+upv = np.array([UP.get(b, 0) for b in names])
+for i in range(len(fig.v)):
+    v, n = np.asarray(fig.v[i], 'f8'), np.asarray(fig.n[i], 'f8')
+    d, grow = rise(v[:, 1])
+    w, m = fig.w[i], fix[fig.i[i]]
+    free = (w * ~m).sum(1)
+    v[:, 1] += d * free + (w * m * upv[fig.i[i]]).sum(1)
+    n[:, 1] /= 1 + (grow - 1) * free
+    fig.v[i], fig.n[i] = v.astype('f4'), unit(n).astype('f4')
+for b, (par, x, y, z) in list(B.items()):
+    fig.head['bones'][b] = (par, x, float(y + (UP[b] if b in UP else rise(np.array(y))[0])), z)
+fig.head['height'] += LEGS + BODY
+fig.head['eye'] = dict(c=(flat(EYE_C[None])[0] + A(0, LEGS + BODY, 0)).tolist(), r=EYE_R, d=EYE_D.tolist(), s=WIDE.tolist())
 fig.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../models/quibbo.bin'))
