@@ -4,9 +4,9 @@
 :root { --ink: #1a1613; --paper: #f5eee3; --orange: #d9602f; --yellow: #f2bf4b; --quibbo: #e9a63f; --glubbok: #8bb23a; --soft: #6d6056; --u: min(1vw, 1.7778vh); --big: Krakato, 'Arial Black', sans-serif; --pen: Mansalva, 'Comic Sans MS', cursive; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: calc(var(--u) * 1.55) / 1.35 var(--pen); -webkit-user-select: none; user-select: none; }
-canvas#paper, canvas#game, #back, #hud, #ui, #wipe { position: fixed; inset: 0; width: 100%; height: 100%; }
+canvas#paper, canvas#game, #boxes, #back, #hud, #ui, #wipe { position: fixed; inset: 0; width: 100%; height: 100%; }
 #game { pointer-events: none; }
-#back, #hud, #wipe { pointer-events: none; overflow: hidden; }
+#back, #boxes, #hud, #wipe { pointer-events: none; overflow: hidden; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 button:focus { outline: none; }
@@ -169,7 +169,14 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .sheet > .frame, .sheet > .tape { z-index: 0; } .face .disc { position: absolute; inset: 0; } .face img { -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); }
 .load canvas { display: block; margin: 0 auto; } .load .bar .swash:first-child { clip-path: none; }
 
+/* ---- hitboxes, only for developers ---- */
+#boxes canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#boxes ul { position: absolute; left: calc(var(--u) * 1.5); bottom: calc(var(--u) * 1.5); display: grid; gap: calc(var(--u) * .5); margin: 0; padding: calc(var(--u) * .8) calc(var(--u) * 1.4); list-style: none; background: var(--paper); border: calc(var(--u) * .25) solid #1a1613; font-size: calc(var(--u) * 1.7); line-height: 1.15; white-space: nowrap; }
+#boxes li { display: flex; align-items: center; gap: .5em; } #boxes i { width: 1.3em; height: .9em; border: .16em solid var(--c); background: color-mix(in srgb, var(--c) 35%, transparent); outline: .09em solid #1a1613; } #boxes i.dash { border-style: dashed; background: none; } #boxes li:nth-child(3) i { background: #8d8577; }
+#boxes:not([hidden]) ~ #hud .tip { display: none; } #title [data-id=boxes] { font-size: calc(var(--u) * 2.2); padding-block: calc(var(--u) * .3); }
+
 /* ---- phones: only watching ---- */
+.phone #boxes ul { bottom: calc(var(--u) * 10); }
 .phone { --v: min(1vw, .66vh); --full: 100vh; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @supports (height: 1dvh) { .phone { --u: min(1vw, 1.7778dvh); --v: min(1vw, .66dvh); --full: 100dvh; } }
 #phone .show { position: absolute; left: 50%; top: calc(var(--u) * 20.5); width: calc(var(--u) * 33); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -194,11 +201,13 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
   #phone .cards { gap: calc(var(--v) * 4); margin-top: calc(var(--v) * 2.5 + var(--free) * .08); } #phone .card { width: calc(var(--v) * 43); padding: calc(var(--v) * 1.6) calc(var(--v) * 1.6) calc(var(--v) * 8); } #phone .card h2 { bottom: calc(var(--v) * 2.4); font-size: calc(var(--v) * 4.4); }
   #phone .show > p { margin-top: calc(var(--v) * 3 + var(--free) * .06); font-size: calc(var(--v) * 3.9); }
   .phone.watching { --rest: max(0px, var(--full) - var(--v) * 184); --pt: calc(var(--v) * 23 + var(--rest) * .4); --ph: min(var(--v) * 122, var(--full) - var(--v) * 62); }
-  .phone.watching #game, .phone.watching #hud, #watch .panel { position: absolute; left: calc(50% - var(--v) * 47); width: calc(var(--v) * 94); top: var(--pt); height: var(--ph); right: auto; bottom: auto; }
+  .phone.watching #game, .phone.watching #boxes, .phone.watching #hud, #watch .panel { position: absolute; left: calc(50% - var(--v) * 47); width: calc(var(--v) * 94); top: var(--pt); height: var(--ph); right: auto; bottom: auto; }
   .phone.watching #hud { --u: calc(var(--v) * .94); } #watch .panel { display: block; pointer-events: none; } #watch .panel .frame { width: 100%; height: 100%; }
   .phone #hud .name { font-size: calc(var(--u) * 3.3); top: calc(var(--u) * 5.4); }
   #watch .logo { display: block; position: absolute; left: 50%; top: calc(var(--v) * 3 + var(--rest) * .22); width: calc(var(--v) * 62); transform: translateX(-50%); }
   #watch .bar { bottom: auto; top: calc(var(--pt) + var(--ph) + var(--v) * 3); width: calc(var(--v) * 94); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--v) * 1.5) calc(var(--v) * 3); padding: 0; background: none; } #watch .bar > .frame { display: none; }
   #watch .item { font-size: calc(var(--v) * 6); padding: calc(var(--v) * 3.3) 0; text-align: center; } #watch .turn { display: block; position: absolute; left: 0; right: 0; top: calc(var(--pt) + var(--ph) + var(--v) * 31); text-align: center; color: var(--soft); font-size: calc(var(--v) * 3.8); }
   #watch .won { left: 50%; bottom: auto; top: calc(var(--pt) + var(--ph) - var(--v) * 33); width: calc(var(--v) * 88); transform: translateX(-50%); text-align: center; padding: calc(var(--v) * 4) calc(var(--v) * 5) calc(var(--v) * 6); } #watch .won h2 { font-size: calc(var(--v) * 9.6); } #watch .won q { font-size: calc(var(--v) * 4.2); }
+  .phone.watching #boxes ul { left: calc(var(--v) * 2.5); right: calc(var(--v) * 2.5); bottom: calc(var(--v) * 2); grid-template-columns: repeat(3, auto); justify-content: space-between; font-size: calc(var(--v) * 2.9); gap: calc(var(--v) * .8) calc(var(--v) * 1.5); padding: calc(var(--v) * 1.2) calc(var(--v) * 2); border-width: calc(var(--v) * .5); }
+  .phone.dev.watching { --ph: min(var(--v) * 122, var(--full) - var(--v) * 69); --rest: max(0px, var(--full) - var(--v) * 191); } .dev #watch .turn { display: none; } #watch [data-id=boxes] { grid-column: 1 / 3; }
 }

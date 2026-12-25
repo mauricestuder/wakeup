@@ -4,7 +4,10 @@ import { COL, arrow, dashes, disc, drawLogo, frame, key, marks, mask, swash, tap
 import { PLACES, fetchPlace } from './stage.js';
 import { S, save } from './state.js';
 import { mixer, mute, muted, sfx } from './audio.js';
+import { dev } from './boxes.js';
 const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b></button>`;
+// only for developers, see boxes.js
+const boxText = () => (S.boxes ? 'Hide hitboxes' : 'Show hitboxes'), boxItem = () => (dev ? item('boxes', boxText(), { seed: 10 }) : ''), boxRow = dev ? [['boxes']] : [];
 const back = (t = 'Back') => `<button class="back" data-id="back">${key('Esc')} ${t}</button>`;
 const special = (w, i) => { const [n, t] = WHO[w].special[i]; return `<b>${n}</b><p>${t}</p>`; };
 const HOW = ['Stands', 'Blocks', 'Crouches', 'Jumps'];
@@ -46,7 +49,7 @@ export class Menus {
   press(b) {
     const id = b.dataset.id, A = this.app, W = (f) => { sfx.pick(); A.wipe(f); }; if (A.wiping) return; if (id === 'back') return this.back();
     if (id === 'fight') return W(() => this.select(false)); if (id === 'train') return W(() => this.select(true)); if (id === 'help') { sfx.pick(); return this.help(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
-    if (this.still) return this.tap(id, b); if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
+    if (id === 'boxes') { sfx.pick(); return A.boxes(); } if (this.still) return this.tap(id, b); if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
     if (id.startsWith('p:')) { sfx.pick(); this.marks(); return this.focus(this.rows[1].find((q) => q.classList.contains('on')) || this.rows[1][0], false, true); } if (id.startsWith('l:') && performance.now() - this.busy > 260) { sfx.pick(); return this.marks(); }
     if (id === 'go' || id.startsWith('l:')) { save(); sfx.pick(); return A.play({ train: this.train, how: this.how }); }
     if (id === 'again') { sfx.pick(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
@@ -57,12 +60,13 @@ export class Menus {
     if (id.startsWith('p:')) { S.place = id.slice(2); save(); this.marks(); fetchPlace(S.place).catch(() => {}); return; } if (id === 'watch' || id === 'again') return show(); if (id === 'arena') { S.place = S.place === 'ring' ? 'temple' : 'ring'; return show(); }
     if (id === 'halt') { const h = A.halt(); b.querySelector('b').textContent = h ? 'Go on' : 'Stop'; b.classList.toggle('on', h); return; } if (id === 'home') return A.wipe(() => { A.leave(); this.title(); });
   }
+  boxes() { for (const b of this.o.querySelectorAll('[data-id=boxes] b')) b.textContent = boxText(); }
   loud() { return muted() ? 'Sound on' : 'Sound off'; }
   phone() {
     this.app.scene('phone'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 300, { w: 7, seed: i + 4 })}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span><h2>${PLACES[id][0]}</h2></button>`;
     this.page('phone', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="show">${item('watch', 'Watch a fight', { cls: 'main on', seed: 4 })}<div class="cards">${C('ring', 0)}${C('temple', 1)}</div><p>To fight yourself, open this page on a PC with a keyboard.</p></div>`, [['watch'], ['p:ring', 'p:temple']]); this.marks();
   }
-  watch() { this.page('watch', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="panel">${frame(400, 500, { w: 6, seed: 9 })}</div><div class="bar">${frame(900, 90, { w: 5, seed: 8, j: 4 })}${item('halt', 'Stop', { seed: 4 })}${item('arena', 'Other arena', { seed: 6 })}${item('mute', this.loud(), { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div><p class="turn">Turn your phone for a bigger picture</p>`, [['halt', 'arena', 'mute', 'home']]); }
+  watch() { this.page('watch', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="panel">${frame(400, 500, { w: 6, seed: 9 })}</div><div class="bar">${frame(900, 90, { w: 5, seed: 8, j: 4 })}${item('halt', 'Stop', { seed: 4 })}${item('arena', 'Other arena', { seed: 6 })}${item('mute', this.loud(), { seed: 8 })}${item('home', 'Menu', { seed: 12 })}${boxItem()}</div><p class="turn">Turn your phone for a bigger picture</p>`, [['halt', 'arena', 'mute', 'home'], ...boxRow]); }
   // the bots are done: who has won, and the next fight
   watched(r) {
     const d = document.createElement('div'); d.className = 'won'; d.innerHTML = `${swash('#1a1613', 7, { dry: .35, w: 90 })}<h2 class="co" style="color:${COL[r.who]}">${WHO[r.who].name} wins!</h2><q>${r.say}</q>`; this.root.append(d);
@@ -71,8 +75,8 @@ export class Menus {
   title() {
     if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
-<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}</nav>
-<p class="note n1"><strong>Quibbo</strong><br>all legs,<br>no patience${arrow({ p: [[8, 4], [16, 22], [34, 40], [62, 48]], h1: [[48, 38], [57, 43], [64, 48]], h2: [[50, 57], [57, 53], [64, 48]] })}</p><p class="note n2"><strong>Glubbok</strong><br>do not shake<br>his hand${arrow({ p: [[92, 4], [84, 22], [66, 40], [38, 48]], h1: [[52, 38], [43, 43], [36, 48]], h2: [[50, 57], [43, 53], [36, 48]] })}</p>`, [['fight'], ['train'], ['help'], ['sound']]);
+<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${boxItem()}</nav>
+<p class="note n1"><strong>Quibbo</strong><br>all legs,<br>no patience${arrow({ p: [[8, 4], [16, 22], [34, 40], [62, 48]], h1: [[48, 38], [57, 43], [64, 48]], h2: [[50, 57], [57, 53], [64, 48]] })}</p><p class="note n2"><strong>Glubbok</strong><br>do not shake<br>his hand${arrow({ p: [[92, 4], [84, 22], [66, 40], [38, 48]], h1: [[52, 38], [43, 43], [36, 48]], h2: [[50, 57], [43, 53], [36, 48]] })}</p>`, [['fight'], ['train'], ['help'], ['sound'], ...boxRow]);
   }
   select(train) {
     this.train = !!train; this.app.scene('select'); const P = (w, i) => { const q = WHO[w], s = q.stats, c = COL[w]; return `<button class="pick ${i ? 'r' : 'l'}" data-id="${w}" aria-label="${q.name}, ${q.kind}. Speed ${s.speed}, power ${s.power}, reach ${s.reach} of 5"><span class="info"><h2>${q.name}</h2><p class="who">${q.kind}</p>${['speed', 'power', 'reach'].map((k, n) => `<span class="stat"><span>${k[0].toUpperCase() + k.slice(1)}</span>${marks(s[k], c, n + i * 3 + 1)}</span>`).join('')}<span class="spec">${special(w, 0)}</span><span class="spec">${special(w, 1)}</span></span>${dashes()}<span class="tag"></span></button>`; };
@@ -87,7 +91,7 @@ export class Menus {
   close() { const s = this.stack.pop(); if (!s) return; sfx.back(); const d = this.root; this.root = s.root; this.rows = s.rows; this.el = null; d.remove(); if (d.dataset.pause) { this.o.innerHTML = ''; this.root = null; this.rows = []; this.app.resume(); return; } if (s.el) this.focus(s.el, false, true); }
   help() { this.sheet(`<h2>How to play</h2><div class="two"><div class="moves">${BASIC}</div><div>${FIGHTERS.map((w, i) => `<div class="hero"><i>${swash(i ? '#cfdca2' : '#f0cf96', 4 + i, { w: 84, dry: 1.4 })}</i><span class="face">${disc(i ? '#e2ebc8' : '#fae7c6')}<img src="img/${w}-win.webp" alt=""></span><h3>${WHO[w].name}</h3></div><div class="moves">${SPECIAL(w)}</div>`).join('')}<p class="tipp">Light goes into medium, medium into heavy. A heavy blow that misses leaves you open.</p></div></div><div class="end">${back('Close')}</div>`, [['back']]); }
   sound() { this.sheet(`<h2>Sound</h2><div class="one">${volume()}</div><div class="end">${back('Close')}</div>`, [['music'], ['sfx'], ['crowd'], ['back']]); this.root.firstChild.classList.add('small'); }
-  pause(w) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.sheet(`<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${item('home', 'Main menu', { seed: 12 })}</div>${moveList(w)}</div>`, [['resume'], ['again'], ['other'], ['sound'], ['home']]); this.root.dataset.pause = 1; }
+  pause(w) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.sheet(`<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${boxItem()}${item('home', 'Main menu', { seed: 12 })}</div>${moveList(w)}</div>`, [['resume'], ['again'], ['other'], ['sound'], ...boxRow, ['home']]); this.root.dataset.pause = 1; }
   result(r) {
     this.train = false; this.page('result', `<div class="result"><div class="won">${swash('#1a1613', 7, { dry: .35, w: 84 })}<h1 class="co" style="color:${r.won ? COL.yellow : '#cfc4b4'}">${r.won ? 'You win!' : 'You lose'}</h1></div><div class="page">${frame(400, 210, { w: 5, seed: 9 })}${tape(4)}<q>${r.say}</q><dl><div><dt>Longest combo</dt><dd>${r.best}</dd></div><div><dt>Hits</dt><dd>${r.hits}</dd></div><div><dt>Blocked</dt><dd>${r.blocks}</dd></div><div><dt>${LEVEL[r.level]}</dt><dd>${r.score}</dd></div></dl><div class="list">${item('again', 'Rematch', { seed: 4 })}${item('other', 'Other fighter', { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div></div></div>`, [['again', 'other', 'home']]);
   }
