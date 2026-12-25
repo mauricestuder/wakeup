@@ -3,7 +3,7 @@ import { FIGHTERS, LEVEL, WHO } from './data.js';
 import { COL, arrow, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
 import { PLACES, fetchPlace } from './stage.js';
 import { S, save } from './state.js';
-import { mixer, mute, muted, sfx } from './audio.js';
+import { mixer, mute, muted } from './audio.js'; import { sfx } from './sounds.js';
 import { dev } from './boxes.js';
 const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b></button>`;
 // only for developers, see boxes.js
@@ -50,13 +50,13 @@ export class Menus {
     const id = b.dataset.id, A = this.app, W = (f) => { sfx.pick(); A.wipe(f); }; if (A.wiping) return; if (id === 'back') return this.back();
     if (id === 'fight') return W(() => this.select(false)); if (id === 'train') return W(() => this.select(true)); if (id === 'help') { sfx.pick(); return this.help(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
     if (id === 'boxes') { sfx.pick(); return A.boxes(); } if (this.still) return this.tap(id, b); if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
-    if (id.startsWith('p:')) { sfx.pick(); this.marks(); return this.focus(this.rows[1].find((q) => q.classList.contains('on')) || this.rows[1][0], false, true); } if (id.startsWith('l:') && performance.now() - this.busy > 260) { sfx.pick(); return this.marks(); }
-    if (id === 'go' || id.startsWith('l:')) { save(); sfx.pick(); return A.play({ train: this.train, how: this.how }); }
-    if (id === 'again') { sfx.pick(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
+    if (id.startsWith('p:')) { sfx.place(id === 'p:temple'); this.marks(); return this.focus(this.rows[1].find((q) => q.classList.contains('on')) || this.rows[1][0], false, true); } if (id.startsWith('l:') && performance.now() - this.busy > 260) { sfx.level(+id.slice(2)); return this.marks(); }
+    if (id === 'go' || id.startsWith('l:')) { save(); sfx.start(); return A.play({ train: this.train, how: this.how }); }
+    if (id === 'again') { sfx.start(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
   }
   // the pages on a phone: choose an arena, watch two bots
   tap(id, b) {
-    const A = this.app, show = () => { save(); return A.play({ watch: true }); }; if (id === 'mute') { mute(!muted()); b.querySelector('b').textContent = this.loud(); sfx.pick(); return; } sfx.pick();
+    const A = this.app, show = () => { save(); return A.play({ watch: true }); }; if (id === 'mute') { mute(!muted()); b.querySelector('b').textContent = this.loud(); sfx.pick(); return; } id === 'watch' || id === 'again' ? sfx.start() : id === 'arena' || id.startsWith('p:') ? sfx.place(id === 'p:temple' || (id === 'arena' && S.place === 'ring')) : sfx.pick();
     if (id.startsWith('p:')) { S.place = id.slice(2); save(); this.marks(); fetchPlace(S.place).catch(() => {}); return; } if (id === 'watch' || id === 'again') return show(); if (id === 'arena') { S.place = S.place === 'ring' ? 'temple' : 'ring'; return show(); }
     if (id === 'halt') { const h = A.halt(); b.querySelector('b').textContent = h ? 'Go on' : 'Stop'; b.classList.toggle('on', h); return; } if (id === 'home') return A.wipe(() => { A.leave(); this.title(); });
   }

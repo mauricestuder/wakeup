@@ -7,6 +7,8 @@ import { blowOf, THROW } from './sim.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
 const name0 = (n) => (['puddle', 'geyser'].includes(n) ? 'dsp' : n);
+// the same angle, but not more than half a turn away from another one: -360 and 0 look the same, so there must be no turning between them
+const near = (a, to) => a - Math.round((a - to) / 360) * 360;
 const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
 
 export class Fighter {
@@ -41,10 +43,10 @@ export class Fighter {
     if (st === 'throw') { this.to('throw', 3); S('throw', p.t / THROW[w].len); this.want = SIDE; return; }
     if (st === 'thrown') {
       const T = THROW[o.who], u = clamp(o.t / T.at), up = sm(.24, .62, u), down = clamp((u - .72) / .28) ** 1.5; this.to('thrown', 4); S('thrown', 1);
-      const lift = o.who === 'glubbok' ? 1.62 : 1.25, l = this.slime ? null : state(w, 'lie')[0][1]; this.off[1] = lift * up * (1 - down);
-      // the slime lifts them over his head and slams them down in front, the frog throws them over his back
-      const x = o.who === 'glubbok' ? 1 - .82 * up * (1 - down) : 1 - (1.15 * up + .9 * down); this.off[0] = o.face * (x - 1);
-      if (l) { const k = Math.max(up, down); for (let i = 0; i < ALL; i++) P[i] += (l[i] - P[i]) * k * .75; P[ALL] = o.who === 'glubbok' ? -86 * up : 10 + 170 * up * (1 - down) + -96 * down; P[ALL + 3] = -.76 * k * (o.who === 'glubbok' ? 1 : .9); } else { P[AT.goo + 1] = Math.max(P[AT.goo + 1], up); }
+      const lift = 1.62, l = this.slime ? null : state(w, 'lie')[0][1]; this.off[1] = lift * up * (1 - down);
+      // both lift them over the head. The slime slams them down in front, the frog flings them forward
+      const out = o.who === 'glubbok' ? down : clamp((u - .70) / .30) ** .8; this.off[0] = o.face * (-.82 * up * (1 - out) + (T.x - 1) * out);
+      if (l) { const k = Math.max(up, down); for (let i = 0; i < ALL; i++) P[i] += (l[i] - P[i]) * k * .75; P[ALL] = -86 * up; P[ALL + 3] = -.76 * k; } else { P[AT.goo + 1] = Math.max(P[AT.goo + 1], up); P[AT.goo + 2] *= 1 - up; P[AT.goo + 3] *= 1 - up; }
       return;
     }
     if (st === 'air') { this.to('air', 4); S('jump', Math.max(.02, (p.d.jump - p.vy) / (2 * p.d.jump))); return; }
@@ -61,17 +63,16 @@ export class Fighter {
   // one step of the fight. draw() then shows a picture between two steps, so slow motion stays smooth
   update(p, f, o, dt) {
     this.t += dt; const id = p.mv ? p.mv.id + p.stats.hits + '|' + (p.t <= 1 && p.seg === 0 ? (this.last = f.t) : this.last) : ''; p.n = id; if (p.walk && f.phase === 'fight') this.wp += p.vx * p.face / (this.slime ? .56 : .66);
-    this.old.set(this.out); this.think(p, f, o); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
-    // turning all the way around is a full turn, not a way back
-    if (Math.abs(this.out[ALL]) >= 359.5 && this.k >= 1) { this.old[ALL] += this.out[ALL] > 0 ? -360 : 360; this.out[ALL] = 0; }
-    const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = p.x + this.off[0] + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }
+    this.old.set(this.out); this.think(p, f, o); this.from[ALL] = near(this.from[ALL], this.P[ALL]); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
+    this.old[ALL] = near(this.old[ALL], this.out[ALL]);
+    const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = clamp(p.x + this.off[0], -R.wall, R.wall) + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }
     if (p.face !== this.face) { this.old.set(this.out); this.fig.hung = 0; } this.face = p.face; this.yaw = this.yaw1; this.yaw1 += (this.want - this.yaw1) * (this.want === SIDE ? .45 : .16); this.flash *= .72; if (this.flash < .02) this.flash = 0;
   }
   // in the menus: stands and breathes. play() shows one blow or motion
   play(name, len = 60) { this.clip = { name, len, t: 0, act: !!M[this.who][name] }; }
   show_(dt) {
     this.t += dt; const c = this.clip, w = this.who; this.want = TURN; if (c) { c.t += dt * 60; if (c.act) { const b = MOVES[w][name0(c.name)].seq.find((q) => q.act === c.name) || MOVES[w][name0(c.name)].seq[0], s = b.s * 1.5, a = b.a * 1.6, r = b.r * 1.4, t = c.t < s ? c.t / s - 1 : c.t < s + a ? (c.t - s) / a : 1 + (c.t - s - a) / r; this.to('c' + c.name + c.t0, 4); sample(this.P, act(w, c.name), clamp(t, -1, 2)); this.want = t > -.7 && t < 1.5 ? SIDE : TURN; if (t >= 2) this.clip = null; } else { this.to('c' + c.name, 8); sample(this.P, state(w, c.name), clamp(c.t / c.len)); if (c.t > c.len * 1.25 && !c.hold) this.clip = null; } } else { this.to('idle', 14); this.idle(this.P); }
-    this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P); if (Math.abs(this.out[ALL]) >= 359.5 && this.k >= 1) this.out[ALL] = 0; this.old.set(this.out); this.yaw1 += (this.want - this.yaw1) * Math.min(1, dt * 14); this.yaw = this.yaw1; this.draw(1, dt);
+    this.from[ALL] = near(this.from[ALL], this.P[ALL]); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P); this.old.set(this.out); this.yaw1 += (this.want - this.yaw1) * Math.min(1, dt * 14); this.yaw = this.yaw1; this.draw(1, dt);
   }
   // al: 0 to 1, how far between the last two steps. dt: time since the last picture
   draw(al, dt) {
