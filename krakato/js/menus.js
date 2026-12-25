@@ -1,9 +1,9 @@
 // All pages of the sketchbook. Every page is a list of rows of real buttons: arrow keys or WASD move, Enter or Space chooses, Esc goes back. The mouse and Tab work too.
 import { FIGHTERS, LEVEL, WHO } from './data.js';
 import { COL, arrow, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
-import { PLACES } from './stage.js';
+import { PLACES, fetchPlace } from './stage.js';
 import { S, save } from './state.js';
-import { mixer, sfx } from './audio.js';
+import { mixer, mute, muted, sfx } from './audio.js';
 const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b></button>`;
 const back = (t = 'Back') => `<button class="back" data-id="back">${key('Esc')} ${t}</button>`;
 const special = (w, i) => { const [n, t] = WHO[w].special[i]; return `<b>${n}</b><p>${t}</p>`; };
@@ -26,9 +26,11 @@ export class Menus {
   }
   logo() { const c = this.o.querySelector('.logo canvas'); if (c) drawLogo(c, c.clientWidth || 600, 'full'); }
   // builds a page. rows: list of lists of data-id; start: where the brush is
-  page(name, html, rows, start) { this.name = name; this.stack = []; this.o.innerHTML = `<section class="screen" id="${name}">${html}</section>`; this.root = this.o.firstChild; this.setRows(rows, start); this.logo(); }
+  page(name, html, rows, start) { this.name = name; this.still = name === 'phone' || name === 'watch'; this.stack = []; this.o.innerHTML = `<section class="screen" id="${name}">${html}</section>`; this.root = this.o.firstChild; this.setRows(rows, start); this.logo(); }
   setRows(rows, start) { this.rows = rows.map((r) => r.map((id) => this.root.querySelector(`[data-id="${id}"], [data-vol="${id}"]`))); this.el = null; const s = start && this.rows.flat().find((e) => (e.dataset.id || e.dataset.vol) === start); this.focus(s || this.rows[0][0], false, true); }
   focus(b, own, quiet) {
+    // with a finger there is nothing to walk over: the brush stays where it is
+    if (this.still) { this.el = b; return; }
     const y = this.rows.findIndex((r) => r.includes(b)); if (y < 0 || b === this.el) return; this.at = [y, this.rows[y].indexOf(b)]; this.el?.classList.remove('on'); this.el?.previousElementSibling?.classList?.remove?.('on'); this.el = b; b.classList.add('on'); if (b.dataset.vol) b.previousElementSibling.classList.add('on'); this.chosen(b); if (!own) b.focus({ preventScroll: true }); if (!quiet) sfx.move();
   }
   // pages where moving over something already chooses it
@@ -44,12 +46,30 @@ export class Menus {
   press(b) {
     const id = b.dataset.id, A = this.app, W = (f) => { sfx.pick(); A.wipe(f); }; if (A.wiping) return; if (id === 'back') return this.back();
     if (id === 'fight') return W(() => this.select(false)); if (id === 'train') return W(() => this.select(true)); if (id === 'help') { sfx.pick(); return this.help(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
-    if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
+    if (this.still) return this.tap(id, b); if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
     if (id.startsWith('p:')) { sfx.pick(); this.marks(); return this.focus(this.rows[1].find((q) => q.classList.contains('on')) || this.rows[1][0], false, true); } if (id.startsWith('l:') && performance.now() - this.busy > 260) { sfx.pick(); return this.marks(); }
     if (id === 'go' || id.startsWith('l:')) { save(); sfx.pick(); return A.play({ train: this.train, how: this.how }); }
     if (id === 'again') { sfx.pick(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
   }
+  // the pages on a phone: choose an arena, watch two bots
+  tap(id, b) {
+    const A = this.app, show = () => { save(); return A.play({ watch: true }); }; if (id === 'mute') { mute(!muted()); b.querySelector('b').textContent = this.loud(); sfx.pick(); return; } sfx.pick();
+    if (id.startsWith('p:')) { S.place = id.slice(2); save(); this.marks(); fetchPlace(S.place).catch(() => {}); return; } if (id === 'watch' || id === 'again') return show(); if (id === 'arena') { S.place = S.place === 'ring' ? 'temple' : 'ring'; return show(); }
+    if (id === 'halt') { const h = A.halt(); b.querySelector('b').textContent = h ? 'Go on' : 'Stop'; b.classList.toggle('on', h); return; } if (id === 'home') return A.wipe(() => { A.leave(); this.title(); });
+  }
+  loud() { return muted() ? 'Sound on' : 'Sound off'; }
+  phone() {
+    this.app.scene('phone'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 300, { w: 7, seed: i + 4 })}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span><h2>${PLACES[id][0]}</h2></button>`;
+    this.page('phone', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="show">${item('watch', 'Watch a fight', { cls: 'main on', seed: 4 })}<div class="cards">${C('ring', 0)}${C('temple', 1)}</div><p>To fight yourself, open this page on a PC with a keyboard.</p></div>`, [['watch'], ['p:ring', 'p:temple']]); this.marks();
+  }
+  watch() { this.page('watch', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="panel">${frame(400, 500, { w: 6, seed: 9 })}</div><div class="bar">${frame(900, 90, { w: 5, seed: 8, j: 4 })}${item('halt', 'Stop', { seed: 4 })}${item('arena', 'Other arena', { seed: 6 })}${item('mute', this.loud(), { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div><p class="turn">Turn your phone for a bigger picture</p>`, [['halt', 'arena', 'mute', 'home']]); }
+  // the bots are done: who has won, and the next fight
+  watched(r) {
+    const d = document.createElement('div'); d.className = 'won'; d.innerHTML = `${swash('#1a1613', 7, { dry: .35, w: 90 })}<h2 class="co" style="color:${COL[r.who]}">${WHO[r.who].name} wins!</h2><q>${r.say}</q>`; this.root.append(d);
+    const b = this.root.querySelector('[data-id=halt]'); b.dataset.id = 'again'; b.classList.add('on'); b.querySelector('b').textContent = 'Next fight';
+  }
   title() {
+    if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
 <nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}</nav>
 <p class="note n1"><strong>Quibbo</strong><br>all legs,<br>no patience${arrow({ p: [[8, 4], [16, 22], [34, 40], [62, 48]], h1: [[48, 38], [57, 43], [64, 48]], h2: [[50, 57], [57, 53], [64, 48]] })}</p><p class="note n2"><strong>Glubbok</strong><br>do not shake<br>his hand${arrow({ p: [[92, 4], [84, 22], [66, 40], [38, 48]], h1: [[52, 38], [43, 43], [36, 48]], h2: [[50, 57], [43, 53], [36, 48]] })}</p>`, [['fight'], ['train'], ['help'], ['sound']]);
