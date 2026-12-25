@@ -95,8 +95,8 @@ function startThrow(f, a, v, b) {
   if (v.st === 'attack' && blowOf(v)?.grab && v.t < blowOf(v).s + 4) { for (const p of [a, v]) { p.st = 'hit'; p.t = 0; p.mv = null; p.stun = 20; p.at = 'body'; p.heavy = 1; p.vx = -p.face * .12; p.pull = 0; p.hitN++; } ev(f, 'tech', { x: (a.x + v.x) / 2, y: 1.2 }); return; }
   a.st = 'throw'; a.t = 0; a.grip = b; v.st = 'thrown'; v.t = 0; v.mv = null; v.vx = v.vy = 0; v.block = v.guard = v.low = false; a.stats.throws++; f.stop = 4; ev(f, 'grab', { i: a.i, x: v.x, y: 1.3 });
 }
-// at: when they hit the ground, len: when the thrower can move again, x: how far away they land (behind him if negative)
-export const THROW = { quibbo: { len: 56, at: 33, x: -1.05 }, glubbok: { len: 62, at: 40, x: 1.05 } };
+// at: when they hit the ground, len: when the thrower can move again, x: how far in front they land
+export const THROW = { quibbo: { len: 56, at: 33, x: 1.5 }, glubbok: { len: 62, at: 40, x: 1.05 } };
 function motion(f, p, o) {
   p.t++; if (p.safe > 0) p.safe--; const fr = () => { p.vx *= .86; };
   if (p.st === 'free') { if (!p.walk) p.vx = 0; }
@@ -113,7 +113,7 @@ function motion(f, p, o) {
     if (p.t >= p.stun) { p.st = 'free'; p.t = 0; p.taken = 0; o.combo = 0; p.pull = 0; }
   } else if (p.st === 'fly') { p.y += p.vy; p.vy -= R.gravity * .82; if (p.y <= 0) { p.y = 0; p.vy = 0; p.st = p.hp <= 0 ? 'ko' : 'lie'; p.t = 0; ev(f, 'fall', { i: p.i, x: p.x }); } }
   else if (p.st === 'lie') { fr(); if (p.t >= R.lie) { p.st = 'rise'; p.t = 0; p.taken = 0; o.combo = 0; p.juggle = 0; } } else if (p.st === 'rise') { p.vx = 0; if (p.t >= R.rise) { p.st = 'free'; p.t = 0; p.safe = 5; } } else if (p.st === 'ko') fr();
-  else if (p.st === 'throw') { const T = THROW[p.who]; p.vx = 0; if (p.t === T.at) { o.x = Math.max(-R.wall, Math.min(R.wall, p.x + p.face * T.x)); hurt(f, p, o, { ...p.grip, act: 'throw', at: 'body', y: [.1, .3], down: 1, push: .05, w: 3 }, { throw: 1 }); o.st = 'fly'; o.y = .12; o.vy = -.02; o.vx = Math.sign(T.x) * p.face * .035; o.juggle = 9; } if (p.t >= T.len) { p.st = 'free'; p.t = 0; p.mv = null; } }
+  else if (p.st === 'throw') { const T = THROW[p.who]; p.vx = 0; if (p.t === T.at) { o.x = Math.max(-R.wall, Math.min(R.wall, p.x + p.face * T.x)); hurt(f, p, o, { ...p.grip, act: 'throw', at: 'body', y: [.1, .3], down: 1, push: .05, w: 3 }, { throw: 1 }); o.st = 'fly'; o.y = .12; o.vy = -.02; o.vx = p.face * .035; o.juggle = 9; } if (p.t >= T.len) { p.st = 'free'; p.t = 0; p.mv = null; } }
   else if (p.st === 'thrown') { if (o.st !== 'throw') { p.st = 'free'; p.t = 0; } else { const u = Math.min(1, o.t / 8), want = o.x + o.face * 1.0; p.x += (want - p.x) * .3 * u; } }
   p.x += p.vx;
 }

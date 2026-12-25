@@ -8,13 +8,13 @@ import { FX } from './fx.js';
 import { PLACES, fetchPlace } from './stage.js';
 import { world } from './ink.js';
 import { FIGHTERS, WHO, RULE } from './data.js';
-import { NONE, blowOf, newFight, newRound, step, winner } from './sim.js';
+import { NONE, THROW, blowOf, newFight, newRound, step, winner } from './sim.js';
 import { Brain, Dummy } from './ai.js';
 import { Hud } from './hud.js';
 import { DUMMY, Menus } from './menus.js';
 import { COL, bands, drawLogo, paper, swash } from './art.js';
 import { initInput, letGo, read } from './input.js';
-import { audioSleep, cheer, initAudio, sfx, song } from './audio.js';
+import { audioSleep, cheer, clap, initAudio, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
 import { S, save } from './state.js';
 import { Boxes, dev } from './boxes.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
@@ -73,39 +73,49 @@ async function begin() {
 // one 60th of a second
 function one() {
   const f = G.f, inp = read(), was = f.phase, left = G.auto || G.bot, ev = step(f, [was === 'fight' ? (left ? left.act(f) : inp) : NONE, G.brain.act(f)]).slice(); G.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); for (const e of ev) happen(e);
-  // the noise of a blow comes when the arm flies, not when the button is pressed
-  if (!f.stop) f.p.forEach((p) => { const b = blowOf(p); if (b && (p.st === 'attack' || p.st === 'airhit') && p.t === Math.max(1, b.s - 3) && !b.none && p.mv.rank !== 4) sfx.whoosh(b.w, p.who === 'glubbok'); });
+  if (!f.stop) f.p.forEach((p, i) => { side(p.x / RULE.wall); sounds(f, p, G.F[i]); }); side();
   // somebody is pushed against the wall
-  f.p.forEach((p, i) => { const s = p.x > 0 ? 1 : 0, near = Math.abs(p.x) - (RULE.wall - .35), hard = ['hit', 'fly', 'blocked'].includes(p.st); G.wallT[s] = Math.max(G.wallT[s] * .9, near > 0 ? near * (hard ? 1.3 : .35) : 0); if (near > .3 && hard && !G.rope) { G.rope = 30; if (S.place === 'ring') sfx.rope(); } }); if (G.rope > 0) G.rope--; G.stage.push[0] = G.wallT[0]; G.stage.push[1] = G.wallT[1];
-  const T = f.opt.train; if (!T && f.phase === 'fight' && f.time % 60 === 0 && f.time <= 600 && f.time > 0) sfx.tick(); if (f.phase === 'over' && !G.ended) over(f);
+  f.p.forEach((p, i) => { const s = p.x > 0 ? 1 : 0, near = Math.abs(p.x) - (RULE.wall - .35), hard = ['hit', 'fly', 'blocked'].includes(p.st); G.wallT[s] = Math.max(G.wallT[s] * .9, near > 0 ? near * (hard ? 1.3 : .35) : 0); if (near > .3 && hard && !G.rope) { G.rope = 30; side(p.x / RULE.wall); S.place === 'ring' ? sfx.rope() : sfx.wall(); side(); } }); if (G.rope > 0) G.rope--; G.stage.push[0] = G.wallT[0]; G.stage.push[1] = G.wallT[1];
+  const T = f.opt.train; if (!T && f.phase === 'fight' && f.time % 60 === 0 && f.time <= 600 && f.time > 0) sfx.tick(f.time <= 300); if (!T && f.phase === 'fight' && f.t % 54 === 0 && f.p.some((p) => p.hp < p.max * .2)) sfx.heart(); if (f.phase === 'over' && !G.ended) over(f);
+}
+// what is heard while they move: a swing when the arm flies (not when the button is pressed), feet, voices
+function sounds(f, p, q) {
+  const w = p.who === 'glubbok', stone = S.place === 'temple', b = blowOf(p), t = p.t, chance = (k) => Math.random() < k;
+  if (b && (p.st === 'attack' || p.st === 'airhit')) {
+    if (t === Math.max(1, b.s - 3) && !b.none && p.mv.rank !== 4) { sfx.whoosh(b.w, w, p.mv.id.at(-1) === 'k'); if (chance([0, .25, .5, 1][b.w])) sfx.effort(b.w, w); }
+    if (p.mv.id === 'sp') { if (t === b.s - 3) w ? sfx.stretch() : sfx.tongue(); if (t === b.s + b.a + (w ? 8 : 5)) w ? sfx.twang() : sfx.slurp(); } if (p.mv.id === 'dsp' && !w && (t === 9 || t === 17)) sfx.flip();
+  }
+  if (p.st === 'throw') { const T = THROW[p.who]; if (t === Math.round(T.at * .24)) sfx.lift(w); if (t === Math.round(T.at * .70)) sfx.fling(w); } if (p.st === 'rise' && t === 1) sfx.rise(w);
+  const n = Math.floor(q.wp * 2); if (n !== q.foot) { if (p.walk && p.st === 'free' && f.phase === 'fight') sfx.step(w, stone); q.foot = n; }
+  const low = p.low && p.st === 'free'; if (low && !q.lowS && f.phase === 'fight') sfx.crouch(w); q.lowS = low;
 }
 function happen(e) {
   G.log?.push({ ...e });        // for the test
-  const f = G.f, q = G.F, sl = (i) => f.p[i].who === 'glubbok', pl = S.place;
+  const f = G.f, q = G.F, sl = (i) => f.p[i].who === 'glubbok', pl = S.place, stone = pl === 'temple'; side((e.x ?? 0) / RULE.wall);
   switch (e.k) {
-    case 'round': if (!f.opt.train) { const last = f.p[0].wins && f.p[1].wins; setTimeout(() => G.f === f && !G.paused && hud.shout(last ? 'Last round' : 'Round ' + e.n, { ms: 850, two: last }), e.n === 1 ? 1250 : 350); } break;
-    case 'go': if (!f.opt.train) { hud.shout('Fight!', { ms: 520, ink: COL.yellow }); pl === 'ring' ? sfx.bell(1) : sfx.gong(); cheer(.6); if (G.stage) G.stage.cheer = .6; } setTimeout(() => !f.opt.train && hud.tipOff(), 9000); break;
-    case 'move': if (e.rank === 4) { if (e.id === 'sp') sl(e.i) ? sfx.arm() : setTimeout(() => sfx.tongue(), 230); else sl(e.i) ? sfx.puddle() : sfx.hop(); } break;
+    case 'round': if (!f.opt.train) { const last = f.p[0].wins && f.p[1].wins; setTimeout(() => { if (G.f !== f || G.paused) return; hud.shout(last ? 'Last round' : 'Round ' + e.n, { ms: 850, two: last }); sfx.round(last); }, e.n === 1 ? 1250 : 350); } break;
+    case 'go': if (!f.opt.train) { hud.shout('Fight!', { ms: 520, ink: COL.yellow }); sfx.fight(); pl === 'ring' ? sfx.bell(1) : sfx.gong(); cheer(.6); if (G.stage) G.stage.cheer = .6; } setTimeout(() => !f.opt.train && hud.tipOff(), 9000); break;
+    case 'move': if (e.rank === 4) { side(f.p[e.i].x / RULE.wall); if (e.id === 'sp') sl(e.i) ? sfx.arm() : sfx.effort(2, false); else sl(e.i) ? sfx.puddle() : sfx.hop(); } break;
     case 'next': if (e.act === 'geyser') { sfx.geyser(); fx.dust(e.x, 1.1); } break;
     case 'jump': sfx.jump(sl(e.i)); fx.dust(e.x, .7); break;
-    case 'dash': sfx.dash(); fx.dust(e.x, .8, -e.dir); break;
-    case 'land': sfx.land(sl(e.i)); fx.dust(e.x, e.heavy ? 1.2 : .8); if (e.heavy) view.hit(.3); break;
-    case 'hit': { const v = 1 - e.i, dir = f.p[e.i].face; fx.hit(e, dir, sl(v)); q[v].flash = [0, .35, .5, .7][e.w]; if (sl(v)) q[v].fig.jolt = [0, .6, .85, 1.15][e.w]; view.hit([0, .35, .8, 1.5][e.w] + (e.ko ? 1 : 0), dir); sfx.hit(e.w, sl(v)); if (e.pull) sfx.snap(); if (e.act === 'throw') sfx.fall(sl(v)); hud.hit(e); const c = e.ko ? 1 : e.w > 2 ? .55 : e.combo > 3 ? .5 : 0; if (c) { cheer(c); G.stage.cheer = Math.max(G.stage.cheer, c); } if (pl === 'temple' && e.w > 2 && G.stage.bell) G.stage.bell(.5); break; }
-    case 'block': fx.block(e, f.p[1 - e.i].face); sfx.block(e.w); view.hit(.18 * e.w, f.p[1 - e.i].face); break;
-    case 'grab': sfx.grab(); break;
+    case 'dash': sfx.dash(sl(e.i), stone); fx.dust(e.x, .8, -e.dir); break;
+    case 'land': sfx.land(sl(e.i), stone); if (e.heavy) sfx.fall(sl(e.i), stone); fx.dust(e.x, e.heavy ? 1.2 : .8); if (e.heavy) view.hit(.3); break;
+    case 'hit': { const v = 1 - e.i, dir = f.p[e.i].face; fx.hit(e, dir, sl(v)); q[v].flash = [0, .35, .5, .7][e.w]; if (sl(v)) q[v].fig.jolt = [0, .6, .85, 1.15][e.w]; view.hit([0, .35, .8, 1.5][e.w] + (e.ko ? 1 : 0), dir); e.act === 'throw' ? sfx.slam(sl(v), stone) : sfx.hit(e.w, sl(v), e.act.at(-1) === 'k' || e.act === 'dsp' && !sl(e.i)); if (e.pull) sfx.snap(); if (e.counter) sfx.counter(); if (e.combo > 1) sfx.combo(e.combo); if (e.w > 2) sfx.rip(); if (!e.ko && (e.w > 1 || Math.random() < .5)) sfx.hurt(e.w, sl(v)); if (!e.ko && (e.act === 'throw' || e.counter && e.w > 1)) ooh(1); if (e.combo === 3) clap(.7); hud.hit(e); const c = e.ko ? 1 : e.w > 2 ? .55 : e.combo > 3 ? .5 : 0; if (c) { cheer(c); G.stage.cheer = Math.max(G.stage.cheer, c); } if (pl === 'temple' && e.w > 2 && G.stage.bell) G.stage.bell(.5); break; }
+    case 'block': fx.block(e, f.p[1 - e.i].face); sfx.block(e.w, sl(e.i)); view.hit(.18 * e.w, f.p[1 - e.i].face); break;
+    case 'grab': sfx.grab(sl(1 - e.i)); break;
     case 'tech': sfx.tech(); fx.block({ x: e.x, y: e.y, w: 2 }, 1); break;
-    case 'fall': sfx.fall(sl(e.i)); fx.dust(e.x, 1.3); view.hit(.7); break;
-    case 'end': letGo(); if (e.ko) { G.hold = soft.matches ? .3 : .62; G.slow = 1.1; world.duo.value = 1; hud.shout('K.O.', { ms: 1500, w: 46, top: '16%', c: '#1a1613', ink: COL.cream }); sfx.ko(); cheer(1); G.stage.cheer = 1; } else { hud.shout('Time!', { ms: 1100 }); pl === 'ring' ? sfx.bell(3) : sfx.gong(); } break;
+    case 'fall': sfx.fall(sl(e.i), stone); fx.dust(e.x, 1.3); view.hit(.7); break;
+    case 'end': letGo(); if (e.ko) { G.hold = soft.matches ? .3 : .62; G.slow = 1.1; world.duo.value = 1; hud.shout('K.O.', { ms: 1500, w: 46, top: '16%', c: '#1a1613', ink: COL.cream }); sfx.ko(stone); setTimeout(() => G.f === f && !G.paused && sfx.faint(sl(1 - e.win)), 650); cheer(1); clap(1); G.stage.cheer = 1; } else { hud.shout('Time!', { ms: 1100 }); pl === 'ring' ? sfx.bell(3) : sfx.gong(); } break;
   }
 }
 // a round is over: say who has won, then the next round or the last page
 function over(f) {
-  if (f.pt === 82) { hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : WHO[f.p[f.win].who].name + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : COL[f.p[f.win].who], w: 80 }); if (f.win >= 0) { f.p[f.win].who === 'glubbok' ? sfx.glub(.4) : sfx.ribbit(.4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
+  if (f.pt === 82) { if (f.perfect) sfx.perfect(); hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : WHO[f.p[f.win].who].name + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : COL[f.p[f.win].who], w: 80 }); if (f.win >= 0) { f.p[f.win].who === 'glubbok' ? sfx.glub(.4) : sfx.ribbit(.4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
   if (f.pt < 205) return; const w = winner(f); G.ended = true;
   if (w < 0) { app.wipe(() => { if (G.f !== f) return; newRound(f); G.F.forEach((q, i) => { q.reset(); q.face = i ? -1 : 1; }); fx.clear(); hud.round(); hud.tipOff(); G.ended = false; G.slow = 0; one(); view.follow(1, f, G.F[0], G.F[1], true); }); return; }
   const p = f.p[0], say = WHO[f.p[w].who].say; $('#hud').hidden = true;
-  if (G.o.watch) { view.side = tall() ? 0 : .17; sfx.win(); G.state = 'result'; menus.watched({ who: f.p[w].who, say: say[Math.floor(Math.random() * say.length)] }); return; }
-  S.played++; if (w === 0) S.wins++; save(); view.side = .17; w === 0 ? sfx.win() : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, score: `${f.p[0].wins} : ${f.p[1].wins}` });
+  if (G.o.watch) { view.side = tall() ? 0 : .17; sfx.win(); clap(1); G.state = 'result'; menus.watched({ who: f.p[w].who, say: say[Math.floor(Math.random() * say.length)] }); return; }
+  S.played++; if (w === 0) S.wins++; save(); view.side = .17; w === 0 ? (sfx.win(), clap(1)) : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, score: `${f.p[0].wins} : ${f.p[1].wins}` });
 }
 function draw(dt) { const f = G.f, al = clamp(G.acc), [a, b] = G.F; a.draw(al, dt); b.draw(al, dt); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.draw(); }
 function fightFrame(dt) {

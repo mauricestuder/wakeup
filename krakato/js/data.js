@@ -27,7 +27,7 @@ export const WHO = {
       clk: mv(blow(5, 3, 10, 4, { plus: 3, gives: -2, low: 1 }), { ...L, ...low }), cmk: mv(blow(8, 4, 14, 7, { plus: 3, gives: -5, low: 1, push: .07 }), { ...M, ...low }), chk: mv(blow(12, 5, 22, 11, { down: 1, gives: -13, low: 1 }), { ...H, ...low }),
       jlp: mv(blow(5, 16, 4, 4, { stun: 18, stunB: 12, over: 1 }), { ...L, ...air }), jmp: mv(blow(7, 10, 6, 7, { stun: 22, stunB: 14, over: 1 }), { ...M, ...air }), jhp: mv(blow(10, 8, 8, 11, { stun: 26, stunB: 16, over: 1, push: .07 }), { ...H, ...air }),
       jlk: mv(blow(5, 16, 4, 4, { stun: 18, stunB: 12, over: 1 }), { ...L, ...air }), jmk: mv(blow(7, 11, 6, 7, { stun: 22, stunB: 14, over: 1 }), { ...M, ...air }), jhk: mv(blow(9, 9, 8, 11, { stun: 26, stunB: 16, over: 1, push: .08 }), { ...H, ...air }),
-      th: mv(blow(6, 3, 24, 13, { grab: 1, go: .10 }), {}),
+      th: mv(blow(6, 3, 24, 12, { grab: 1, go: .10 }), {}),
       sp: mv(blow(18, 5, 25, 8, { pull: 1.15, plus: 6, gives: -12, push: 0, w: 2 }), { ...SP, name: 'Tongue Snap' }),
       dsp: mv(blow(7, 13, 38, 9, { up: .17, gives: -30, hop: .95, safe: 5, air: 7, go: .35, w: 3, push: .06 }), { ...SP, name: 'Moon Hop' }),
     },
