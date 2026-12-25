@@ -1,0 +1,77 @@
+// A fighter in the picture: turns the state of the fight (sim.js) into a pose of the figure (figure.js, slime.js).
+import * as THREE from 'three';
+import { AT, SIZE, mix, pose, sample } from './pose.js';
+import { act, state, stance, lowPose } from './moves.js';
+import { RULE as R } from './data.js';
+import { blowOf, THROW } from './sim.js';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
+const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
+
+export class Fighter {
+  constructor(who, fig, parent) {
+    this.who = who; this.fig = fig; this.o = new THREE.Group(); this.o.add(fig.o); parent.add(this.o); this.slime = who === 'glubbok';
+    for (const k of ['P', 'from', 'out', 'old', 'show']) this[k] = pose({}); this.reset();
+  }
+  reset() { this.k = 1; this.len = 1; this.key = ''; this.wp = 0; this.t = Math.random() * 9; this.bl = 2; this.face = 1; this.off = [0, 0]; this.x0 = this.x1 = undefined; this.yaw = this.yaw1 = TURN; this.out.set(stance(this.who)); this.old.set(this.out); this.fig.hung = 0; if (this.fig.jolt !== undefined) this.fig.jolt = 0; this.flash = 0; }
+  // changes to a new motion softly, in n steps
+  to(key, n) { if (key === this.key) return; this.key = key; this.from.set(this.out); this.k = 0; this.len = n; }
+  // breathing, and the small movements of somebody who waits
+  idle(P, tired = 0) {
+    const t = this.t, b = Math.sin(t * (2.2 + tired * 2.4)); P.set(stance(this.who));
+    if (this.slime) { const k = Math.sin(t * 2.1); P[HIP + 1] += k * .014; P[LH + 1] += Math.sin(t * 2.1 + .6) * .03; P[LH] += Math.sin(t * 1.3) * .02; P[RH + 1] += Math.sin(t * 2.1 + 1.2) * .03; P[RH + 2] += Math.sin(t * 1.1) * .02; P[HD + 2] += Math.sin(t * 1.05) * 3; P[CH + 1] += b * 1.6 + tired * 5; }
+    else { const k = Math.sin(t * 3.4); P[HIP + 1] += k * .012 - .004; P[HIP] += Math.sin(t * 1.7) * .012; P[LH + 1] += Math.sin(t * 3.4 + .5) * .014; P[LH] += Math.sin(t * 1.7) * .02; P[RH + 1] += Math.sin(t * 3.4 + .9) * .01; P[CH + 1] += b * 1.4 + tired * 4; P[HD + 1] -= b * .8; P[LF + 3] += Math.max(0, Math.sin(t * 1.7)) ** 5 * 12; }
+    P[FACE] = tired > .72 ? .22 : 0;
+  }
+  // the pose that belongs to the state of the fight
+  think(p, f, o) {
+    const P = this.P, w = this.who, st = p.st, S = (n, t) => sample(P, state(w, n), clamp(t)); this.off[0] = this.off[1] = 0; this.want = TURN; this.catch = 0;
+    if (f.phase === 'ready' && f.round === 1 && !this.noShow) { this.to('intro', 4); S('intro', (f.pt - 6) / 100); if (f.pt > 106) this.idle(P); return; }
+    if (f.phase === 'over' && f.pt > 70 && (st === 'free' || st === 'dash' || st === 'land')) { if (f.win === p.i) { this.to('win', 14); S('win', (f.pt - 70) / 74); const b = Math.sin(this.t * 2.2); P[CH + 1] += b * 1.4; P[HIP + 1] += b * .005; } else { this.to('dizzy', 16); S('dizzy', 1); P[CH + 1] += Math.sin(this.t * 3) * 3; P[HD + 2] += Math.sin(this.t * 2.3) * 5; } return; }
+    if (st === 'attack' || st === 'airhit') {
+      const b = blowOf(p), t = p.t < b.s ? p.t / b.s - 1 : p.t < b.s + b.a ? (p.t - b.s) / b.a : 1 + (p.t - b.s - b.a) / Math.max(1, b.r); this.to(p.mv.id + p.seg + '/' + p.n, Math.min(4, b.s * .5)); sample(P, act(w, b.act), clamp(t, -1, 2)); this.want = t > -.7 && t < 1.5 ? SIDE : TURN;
+      if (b.pull) { this.catch = p.caught ? Math.max(.7, Math.abs(o.x - p.x) - .55) : 0; if (p.caught) P[TO] = t < 1.35 ? 1 : P[TO]; } return;
+    }
+    if (st === 'hit') { const hv = p.heavy > 1 ? 'H' : 'L'; this.to('hit' + p.hitN, 1.5); S(p.low ? 'low' : p.at === 'legs' ? 'legs' : p.at + hv, p.t / p.stun); if (p.low) { const k = 1 - clamp(p.t / p.stun); P[HIP] -= .12 * k; P[FACE] = 1; } return; }
+    if (st === 'blocked') { this.to('bl' + p.stats.blocks, 2); if (p.low) { S('blockL', 1); P[HIP] -= .07 * (1 - clamp(p.t / p.stun)); } else S('blockHit', p.t / p.stun); return; }
+    if (st === 'fly') { if (this.key !== 'fly' + p.hitN) this.v0 = Math.max(.05, p.vy); this.to('fly' + p.hitN, 2.5); S('fly', p.juggle >= 9 ? .97 : (this.v0 - p.vy) / (2 * this.v0)); return; }
+    if (st === 'lie' || st === 'ko') { this.to('lie', 2); S('lie', p.t / 34); if (st === 'ko') P[FACE] = 1; return; }
+    if (st === 'rise') { this.to('rise', 3); S('rise', p.t / R.rise); return; }
+    if (st === 'throw') { this.to('throw', 3); S('throw', p.t / THROW[w].len); this.want = SIDE; return; }
+    if (st === 'thrown') {
+      const T = THROW[o.who], u = clamp(o.t / T.at), up = sm(.24, .62, u), down = clamp((u - .72) / .28) ** 1.5; this.to('thrown', 4); S('thrown', 1);
+      const lift = o.who === 'glubbok' ? 1.62 : 1.25, l = this.slime ? null : state(w, 'lie')[0][1]; this.off[1] = lift * up * (1 - down);
+      // the slime lifts them over his head and slams them down in front, the frog throws them over his back
+      const x = o.who === 'glubbok' ? 1 - .82 * up * (1 - down) : 1 - (1.15 * up + .9 * down); this.off[0] = o.face * (x - 1);
+      if (l) { const k = Math.max(up, down); for (let i = 0; i < ALL; i++) P[i] += (l[i] - P[i]) * k * .75; P[ALL] = o.who === 'glubbok' ? -86 * up : 10 + 170 * up * (1 - down) + -96 * down; P[ALL + 3] = -.76 * k * (o.who === 'glubbok' ? 1 : .9); } else { P[AT.goo + 1] = Math.max(P[AT.goo + 1], up); }
+      return;
+    }
+    if (st === 'air') { this.to('air', 4); S('jump', Math.max(.02, (p.d.jump - p.vy) / (2 * p.d.jump))); return; }
+    if (st === 'land') { this.to('land', 2); S('land', p.t / 6); return; }
+    if (st === 'dash') { this.to('dash', 3); S(p.walk > 0 ? 'dashF' : 'dashB', p.t / R.dash); return; }
+    if (p.guard) { this.to(p.low ? 'gL' : 'gH', 3); S(p.low ? 'blockL' : 'blockH', 1); return; }
+    if (p.low) { this.to('low', 5); P.set(lowPose(w)); P[CH + 1] += Math.sin(this.t * 3) * 1.2; P[HIP + 1] += Math.sin(this.t * 2.4) * .01; return; }
+    this.idle(P, 1 - p.hp / p.max);
+    if (p.walk && f.phase === 'fight') {
+      this.to('walk', 6); const A = this.slime ? .11 : .14, q2 = (q, F) => { q = ((q % 1) + 1) % 1; if (q < .5) P[F] += A * (1 - 4 * q); else { const e = sm(.5, 1, q), u = Math.sin((q - .5) * 2 * Math.PI); P[F] += -A + 2 * A * e; P[F + 1] += u * (this.slime ? .035 : .08); P[F + 3] += u * (this.slime ? 0 : 14); } };
+      q2(this.wp, LF); q2(this.wp + .5, RF); P[HIP + 1] += Math.cos(this.wp * 4 * Math.PI) * .014; P[HR] += Math.sin(this.wp * 2 * Math.PI) * 5; P[CH + 1] += p.walk > 0 ? 5 : -5; P[LH + 1] += Math.sin(this.wp * 4 * Math.PI) * .015;
+    } else this.to('idle', 8);
+  }
+  // one step of the fight. draw() then shows a picture between two steps, so slow motion stays smooth
+  update(p, f, o, dt) {
+    this.t += dt; const id = p.mv ? p.mv.id + p.stats.hits + '|' + (p.t <= 1 && p.seg === 0 ? (this.last = f.t) : this.last) : ''; p.n = id; if (p.walk && f.phase === 'fight') this.wp += p.vx * p.face / (this.slime ? .56 : .66);
+    this.old.set(this.out); this.think(p, f, o); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
+    // turning all the way around is a full turn, not a way back
+    if (Math.abs(this.out[ALL]) >= 359.5 && this.k >= 1) { this.old[ALL] += this.out[ALL] > 0 ? -360 : 360; this.out[ALL] = 0; }
+    const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = p.x + this.off[0] + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }
+    if (p.face !== this.face) { this.old.set(this.out); this.fig.hung = 0; } this.face = p.face; this.yaw = this.yaw1; this.yaw1 += (this.want - this.yaw1) * (this.want === SIDE ? .45 : .16); this.flash *= .72; if (this.flash < .02) this.flash = 0;
+  }
+  // al: 0 to 1, how far between the last two steps. dt: time since the last picture
+  draw(al, dt) {
+    const m = this.show, F = this.fig; mix(m, this.old, this.out, al); this.x = this.x0 + (this.x1 - this.x0) * al; this.y = this.y0 + (this.y1 - this.y0) * al;
+    this.o.position.x = this.x; this.o.scale.x = this.face; F.o.position.y = this.y; F.o.rotation.y = (this.yaw + (this.yaw1 - this.yaw) * al) * Math.PI / 180; if (F.tongue) F.tongue.to = this.catch; F.m.u.flash.value = this.flash; F.apply(m, Math.min(.05, dt));
+  }
+  // where a bone is in the world
+  at(n, out = new THREE.Vector3()) { return this.fig.o.updateWorldMatrix(true, false), out.copy(this.fig.rig.p[n]).applyMatrix4(this.fig.o.matrixWorld); }
+  dispose() { this.o.removeFromParent(); }
+}
