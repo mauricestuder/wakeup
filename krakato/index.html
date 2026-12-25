@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krakato</title>
+<meta name="description" content="A fighting game for PC: a frog against a slime, drawn like a sketchbook.">
+<meta name="theme-color" content="#f5eee3">
+<link rel="icon" href="img/icon.png">
+<link rel="preload" href="fonts/krakato.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/mansalva.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<div id="back" aria-hidden="true"></div>
+<canvas id="game" aria-hidden="true"></canvas>
+<div id="hud" hidden></div>
+<main id="ui"></main>
+<div id="wipe" aria-hidden="true"></div>
+<noscript><p style="padding:2em">Krakato needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

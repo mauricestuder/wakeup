@@ -9,7 +9,7 @@ const hex = (c) => { const n = parseInt(c.slice(1), 16); return `vec3(${(n >> 16
 // light comes from above, a little from the left and from the front
 export const LIGHT = new THREE.Vector3(-.42, .72, .55).normalize();
 // shared by everything that is drawn. tint: the light of the place, air: colour of the shadows there
-export const world = { light: { value: LIGHT }, tint: { value: new THREE.Color(1, 1, 1) }, air: { value: new THREE.Color(0, 0, 0) }, airK: { value: 0 }, time: { value: 0 } };
+export const world = { light: { value: LIGHT }, tint: { value: new THREE.Color(1, 1, 1) }, air: { value: new THREE.Color(0, 0, 0) }, airK: { value: 0 }, time: { value: 0 }, duo: { value: 0 } };
 
 export const COMMON = `
   float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -36,10 +36,11 @@ const VERT = (skin, hull) => `
 
 const HEAD = `
   varying vec3 vN, vR, vW; varying vec4 vA;
-  uniform vec3 light, tint, air; uniform float airK, paint, flash, seed, time; uniform vec2 sweep;
+  uniform vec3 light, tint, air; uniform float airK, paint, flash, seed, time, duo; uniform vec2 sweep;
   ${COMMON}
   // not coloured in yet: only paper with a hint of shadow. paint 0 to 1 colours it in with a rough brush, from left to right
   vec3 finish(vec3 c, float tone){
+    if (duo > .5) return tone > .52 ? vec3(1., .965, .875) : vec3(.10, .086, .075);        // the frozen picture of a knockout
     c = mix(c, c * tint, 1.); c = mix(c, air, airK);
     if (paint < .999) { vec3 pc = ${hex(PAPER)} * mix(.90, 1.02, band(tone, .42)); float e = (vW.x * .8 + vW.y * .6 - sweep.x) / sweep.y + (ns(vW * vec3(9., 34., 9.)) - .5) * .22; c = mix(pc, c, band(paint * 1.4 - .2, e)); }
     return mix(c, vec3(1., .98, .93), flash);

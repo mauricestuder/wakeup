@@ -1,11 +1,12 @@
 // A fighter in the picture: turns the state of the fight (sim.js) into a pose of the figure (figure.js, slime.js).
 import * as THREE from 'three';
 import { AT, SIZE, mix, pose, sample } from './pose.js';
-import { act, state, stance, lowPose } from './moves.js';
-import { RULE as R } from './data.js';
+import { act, state, stance, lowPose, M } from './moves.js';
+import { RULE as R, MOVES } from './data.js';
 import { blowOf, THROW } from './sim.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
+const name0 = (n) => (['puddle', 'geyser'].includes(n) ? 'dsp' : n);
 const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
 
 export class Fighter {
@@ -65,6 +66,12 @@ export class Fighter {
     if (Math.abs(this.out[ALL]) >= 359.5 && this.k >= 1) { this.old[ALL] += this.out[ALL] > 0 ? -360 : 360; this.out[ALL] = 0; }
     const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = p.x + this.off[0] + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }
     if (p.face !== this.face) { this.old.set(this.out); this.fig.hung = 0; } this.face = p.face; this.yaw = this.yaw1; this.yaw1 += (this.want - this.yaw1) * (this.want === SIDE ? .45 : .16); this.flash *= .72; if (this.flash < .02) this.flash = 0;
+  }
+  // in the menus: stands and breathes. play() shows one blow or motion
+  play(name, len = 60) { this.clip = { name, len, t: 0, act: !!M[this.who][name] }; }
+  show_(dt) {
+    this.t += dt; const c = this.clip, w = this.who; this.want = TURN; if (c) { c.t += dt * 60; if (c.act) { const b = MOVES[w][name0(c.name)].seq.find((q) => q.act === c.name) || MOVES[w][name0(c.name)].seq[0], s = b.s * 1.5, a = b.a * 1.6, r = b.r * 1.4, t = c.t < s ? c.t / s - 1 : c.t < s + a ? (c.t - s) / a : 1 + (c.t - s - a) / r; this.to('c' + c.name + c.t0, 4); sample(this.P, act(w, c.name), clamp(t, -1, 2)); this.want = t > -.7 && t < 1.5 ? SIDE : TURN; if (t >= 2) this.clip = null; } else { this.to('c' + c.name, 8); sample(this.P, state(w, c.name), clamp(c.t / c.len)); if (c.t > c.len * 1.25 && !c.hold) this.clip = null; } } else { this.to('idle', 14); this.idle(this.P); }
+    this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P); if (Math.abs(this.out[ALL]) >= 359.5 && this.k >= 1) this.out[ALL] = 0; this.old.set(this.out); this.yaw1 += (this.want - this.yaw1) * Math.min(1, dt * 14); this.yaw = this.yaw1; this.draw(1, dt);
   }
   // al: 0 to 1, how far between the last two steps. dt: time since the last picture
   draw(al, dt) {

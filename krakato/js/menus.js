@@ -1,0 +1,75 @@
+// All pages of the sketchbook. Every page is a list of rows of real buttons: arrow keys or WASD move, Enter or Space chooses, Esc goes back. The mouse and Tab work too.
+import { FIGHTERS, LEVEL, WHO } from './data.js';
+import { COL, arrow, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
+import { PLACES } from './stage.js';
+import { S, save } from './state.js';
+import { mixer, sfx } from './audio.js';
+const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b></button>`;
+const back = (t = 'Back') => `<button class="back" data-id="back">${key('Esc')} ${t}</button>`;
+const special = (w, i) => { const [n, t] = WHO[w].special[i]; return `<b>${n}</b><p>${t}</p>`; };
+const HOW = ['Stands', 'Blocks', 'Crouches', 'Jumps'];
+export const DUMMY = ['stand', 'block', 'crouch', 'jump'];
+const K = (...a) => a.map((t) => key(t)).join('');
+const BASIC = `<h3>Moves</h3><div>${K('A', 'D')}</div><span><b>Walk</b>Twice quickly: dash</span><div>${K('W')}</div><span><b>Jump</b></span><div>${K('S')}</div><span><b>Crouch</b></span><div>${K('Back')}</div><span><b>Block</b>Walk away from the enemy. Crouch against low kicks</span><h3>Attacks</h3><div>${K('U', 'I', 'O')}</div><span><b>Punch</b>Light, medium, heavy</span><div>${K('J', 'K', 'L')}</div><span><b>Kick</b>Light, medium, heavy</span><div>${K('U')}+${K('J')}</div><span><b>Throw</b>Beats blocking</span>`;
+const SPECIAL = (w) => `<div>${key('Space', 1)}</div><span><b>${WHO[w].special[0][0]}</b>${WHO[w].special[0][1]}</span><div>${K('S')}+${key('Space', 1)}</div><span><b>${WHO[w].special[1][0]}</b>${WHO[w].special[1][1]}</span>`;
+export const moveList = (w) => `<div class="moves">${BASIC}<h3>${WHO[w].name}</h3>${SPECIAL(w)}</div>`;
+const volume = () => `<div class="vol">${[['music', 'Music'], ['sfx', 'Fight sounds'], ['crowd', 'Crowd']].map(([k, t]) => `<label for="v-${k}">${t}</label><input type="range" id="v-${k}" data-vol="${k}" min="0" max="100" step="5" value="${Math.round(S.opt[k] * 100)}" style="--v:${S.opt[k] * 100}%">`).join('')}</div>`;
+
+export class Menus {
+  // app: { play(o), scene(name), pick(i), resume(), leave(), again(), wipe(fn) }
+  constructor(root, app) {
+    this.o = root; this.app = app; this.rows = []; this.at = [0, 0]; this.stack = []; this.name = ''; this.busy = 0; document.documentElement.style.setProperty('--mask', mask);
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b || performance.now() - this.busy < 260) return; this.focus(b, true); this.press(b); });
+    root.addEventListener('pointermove', (e) => { if (!e.movementX && !e.movementY) return; const b = e.target.closest('[data-id]'); if (b && !b.classList.contains('hold')) this.focus(b); }); root.addEventListener('focusin', (e) => { const b = e.target.closest('[data-id], [data-vol]'); if (b) this.focus(b, true); });
+    root.addEventListener('input', (e) => { const k = e.target.dataset.vol; if (!k) return; S.opt[k] = e.target.value / 100; e.target.style.setProperty('--v', e.target.value + '%'); save(); mixer(); if (k === 'sfx') sfx.hit(1); else sfx.tick(); });
+    addEventListener('resize', () => this.logo());
+  }
+  logo() { const c = this.o.querySelector('.logo canvas'); if (c) drawLogo(c, c.clientWidth || 600, 'full'); }
+  // builds a page. rows: list of lists of data-id; start: where the brush is
+  page(name, html, rows, start) { this.name = name; this.stack = []; this.o.innerHTML = `<section class="screen" id="${name}">${html}</section>`; this.root = this.o.firstChild; this.setRows(rows, start); this.logo(); }
+  setRows(rows, start) { this.rows = rows.map((r) => r.map((id) => this.root.querySelector(`[data-id="${id}"], [data-vol="${id}"]`))); this.el = null; const s = start && this.rows.flat().find((e) => (e.dataset.id || e.dataset.vol) === start); this.focus(s || this.rows[0][0], false, true); }
+  focus(b, own, quiet) {
+    const y = this.rows.findIndex((r) => r.includes(b)); if (y < 0 || b === this.el) return; this.at = [y, this.rows[y].indexOf(b)]; this.el?.classList.remove('on'); this.el?.previousElementSibling?.classList?.remove?.('on'); this.el = b; b.classList.add('on'); if (b.dataset.vol) b.previousElementSibling.classList.add('on'); this.chosen(b); if (!own) b.focus({ preventScroll: true }); if (!quiet) sfx.move();
+  }
+  // pages where moving over something already chooses it
+  chosen(b) { const id = b.dataset.id; if (this.name === 'select' && FIGHTERS.includes(id)) { S.who = id; for (const p of this.root.querySelectorAll('.pick')) { const on = p.dataset.id === id; p.classList.toggle('on', on); p.setAttribute('aria-pressed', on); p.querySelector('.tag').textContent = on ? 'You' : 'Computer'; } this.app.pick(FIGHTERS.indexOf(id)); }
+    if (this.name === 'place') { if (id.startsWith('p:')) { S.place = id.slice(2); } if (id.startsWith('l:')) { if (this.train) this.how = +id.slice(2); else S.level = +id.slice(2); } this.marks(); } }
+  marks() { for (const b of this.root.querySelectorAll('.card')) { const on = b.dataset.id === 'p:' + S.place; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } for (const b of this.root.querySelectorAll('.levels .item')) { const on = b.dataset.id === 'l:' + (this.train ? this.how : S.level); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+  key(code, e) {
+    if (!this.root || !this.o.firstChild) return; const go = { ArrowUp: [-1, 0], KeyW: [-1, 0], ArrowDown: [1, 0], KeyS: [1, 0], ArrowLeft: [0, -1], KeyA: [0, -1], ArrowRight: [0, 1], KeyD: [0, 1] }[code];
+    if (go) { e?.preventDefault(); const vol = this.el?.dataset.vol; if (go[1] && vol) { this.el.value = +this.el.value + go[1] * 5; this.el.dispatchEvent(new Event('input', { bubbles: true })); return; } let [y, x] = this.at; if (go[0]) { y = (y + go[0] + this.rows.length) % this.rows.length; const old = this.rows[y].find((b) => b.classList.contains('on')); x = old ? this.rows[y].indexOf(old) : Math.min(x, this.rows[y].length - 1); } else x = Math.max(0, Math.min(this.rows[y].length - 1, x + go[1])); this.focus(this.rows[y][x]); return; }
+    if (['Enter', 'NumpadEnter', 'Space', 'KeyU', 'KeyJ'].includes(code)) { e?.preventDefault(); if (this.el && !this.el.dataset.vol) { this.busy = performance.now(); this.press(this.el); } return; } if (code === 'Escape' || code === 'Backspace') { e?.preventDefault(); this.back(); }
+  }
+  back() { if (this.stack.length) return this.close(); const f = { select: () => this.title(), place: () => this.select(this.train), result: () => this.title() }[this.name]; if (f) { sfx.back(); this.app.wipe(f); } }
+  press(b) {
+    const id = b.dataset.id, A = this.app, W = (f) => { sfx.pick(); A.wipe(f); }; if (A.wiping) return; if (id === 'back') return this.back();
+    if (id === 'fight') return W(() => this.select(false)); if (id === 'train') return W(() => this.select(true)); if (id === 'help') { sfx.pick(); return this.help(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
+    if (FIGHTERS.includes(id)) { save(); A.shown?.(id); return W(() => this.place()); }
+    if (id.startsWith('p:')) { sfx.pick(); this.marks(); return this.focus(this.rows[1].find((q) => q.classList.contains('on')) || this.rows[1][0], false, true); } if (id.startsWith('l:') && performance.now() - this.busy > 260) { sfx.pick(); return this.marks(); }
+    if (id === 'go' || id.startsWith('l:')) { save(); sfx.pick(); return A.play({ train: this.train, how: this.how }); }
+    if (id === 'again') { sfx.pick(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
+  }
+  title() {
+    this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
+<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}</nav>
+<p class="note n1"><strong>Quibbo</strong><br>all legs,<br>no patience${arrow({ p: [[8, 4], [16, 22], [34, 40], [62, 48]], h1: [[48, 38], [57, 43], [64, 48]], h2: [[50, 57], [57, 53], [64, 48]] })}</p><p class="note n2"><strong>Glubbok</strong><br>do not shake<br>his hand${arrow({ p: [[92, 4], [84, 22], [66, 40], [38, 48]], h1: [[52, 38], [43, 43], [36, 48]], h2: [[50, 57], [43, 53], [36, 48]] })}</p>`, [['fight'], ['train'], ['help'], ['sound']]);
+  }
+  select(train) {
+    this.train = !!train; this.app.scene('select'); const P = (w, i) => { const q = WHO[w], s = q.stats, c = COL[w]; return `<button class="pick ${i ? 'r' : 'l'}" data-id="${w}" aria-label="${q.name}, ${q.kind}. Speed ${s.speed}, power ${s.power}, reach ${s.reach} of 5"><span class="info"><h2>${q.name}</h2><p class="who">${q.kind}</p>${['speed', 'power', 'reach'].map((k, n) => `<span class="stat"><span>${k[0].toUpperCase() + k.slice(1)}</span>${marks(s[k], c, n + i * 3 + 1)}</span>`).join('')}<span class="spec">${special(w, 0)}</span><span class="spec">${special(w, 1)}</span></span>${dashes()}<span class="tag"></span></button>`; };
+    this.page('select', `<h2 class="head">Choose your fighter</h2>${P('quibbo', 0)}${P('glubbok', 1)}<div class="foot">${back()}<span class="hint">${key('Enter', 1)} Choose</span></div>`, [FIGHTERS], S.who);
+  }
+  place() {
+    this.how ??= 0; this.app.scene('place'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 270, { w: 4.5, seed: i + 4 })}${tape(i + 2)}${dashes()}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span><h2>${PLACES[id][0]}</h2><p>${PLACES[id][1]}</p></button>`;
+    const L = this.train ? HOW : LEVEL; this.page('place', `<h2 class="head">${this.train ? 'Practice' : 'Choose the arena'}</h2>${C('ring', 0)}${C('temple', 1)}<div class="levels"><span>${this.train ? `${WHO[FIGHTERS.find((w) => w !== S.who)].name}` : 'Computer'}</span>${L.map((t, i) => item('l:' + i, t, { seed: i + 14 })).join('')}</div><div class="start">${item('go', this.train ? 'Start' : 'Fight!', { cls: 'go', c: COL.yellow, seed: 5 })}</div><div class="foot">${back()}</div>`, [['p:ring', 'p:temple'], [...L.map((_, i) => 'l:' + i), 'go']], 'p:' + S.place); this.marks();
+  }
+  // a sheet of paper on top of everything
+  sheet(html, rows, start) { this.stack.push({ rows: this.rows, el: this.el, root: this.root, old: document.activeElement }); const d = document.createElement('div'); d.className = 'veil'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = `<div class="sheet">${frame(780, 480, { w: 5, seed: 6 })}${tape(7)}${html}</div>`; this.o.append(d); this.root = d; this.setRows(rows, start); }
+  close() { const s = this.stack.pop(); if (!s) return; sfx.back(); const d = this.root; this.root = s.root; this.rows = s.rows; this.el = null; d.remove(); if (d.dataset.pause) { this.o.innerHTML = ''; this.root = null; this.rows = []; this.app.resume(); return; } if (s.el) this.focus(s.el, false, true); }
+  help() { this.sheet(`<h2>How to play</h2><div class="two"><div class="moves">${BASIC}</div><div>${FIGHTERS.map((w, i) => `<div class="hero"><i>${swash(i ? '#cfdca2' : '#f0cf96', 4 + i, { w: 84, dry: 1.4 })}</i><span class="face">${disc(i ? '#e2ebc8' : '#fae7c6')}<img src="img/${w}-win.webp" alt=""></span><h3>${WHO[w].name}</h3></div><div class="moves">${SPECIAL(w)}</div>`).join('')}<p class="tipp">Light goes into medium, medium into heavy. A heavy blow that misses leaves you open.</p></div></div><div class="end">${back('Close')}</div>`, [['back']]); }
+  sound() { this.sheet(`<h2>Sound</h2><div class="one">${volume()}</div><div class="end">${back('Close')}</div>`, [['music'], ['sfx'], ['crowd'], ['back']]); this.root.firstChild.classList.add('small'); }
+  pause(w) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.sheet(`<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${item('home', 'Main menu', { seed: 12 })}</div>${moveList(w)}</div>`, [['resume'], ['again'], ['other'], ['sound'], ['home']]); this.root.dataset.pause = 1; }
+  result(r) {
+    this.train = false; this.page('result', `<div class="result"><h1 class="co" style="color:${r.won ? COL.yellow : '#cfc4b4'}">${r.won ? 'You win!' : 'You lose'}</h1><div class="page">${frame(400, 210, { w: 5, seed: 9 })}${tape(4)}<q>${r.say}</q><dl><div><dt>Longest combo</dt><dd>${r.best}</dd></div><div><dt>Hits</dt><dd>${r.hits}</dd></div><div><dt>Blocked</dt><dd>${r.blocks}</dd></div><div><dt>${LEVEL[r.level]}</dt><dd>${r.score}</dd></div></dl><div class="list">${item('again', 'Rematch', { seed: 4 })}${item('other', 'Other fighter', { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div></div></div>`, [['again', 'other', 'home']]);
+  }
+  clear() { this.o.innerHTML = ''; this.root = null; this.rows = []; this.stack = []; this.el = null; this.name = ''; }
+}

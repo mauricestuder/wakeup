@@ -6,7 +6,7 @@ import { world } from './ink.js';
 import { RULE as R } from './data.js';
 
 // shared by all layers. duo: the two-coloured picture at a knockout
-export const DUO = { duo: { value: 0 }, duoC: { value: new THREE.Color('#d9602f') } };
+export const DUO = { duo: world.duo, duoC: { value: new THREE.Color('#d9602f') } };
 const mat = (map, o = {}) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, tint: { value: new THREE.Color(o.tint || '#ffffff') }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D map; uniform vec3 tint, duoC; uniform float duo; varying vec2 v; void main(){ vec4 c = texture2D(map, v); if (c.a < .004) discard; gl_FragColor = vec4(mix(c.rgb * tint, duoC * c.a, duo), c.a); }' });
 export function tex(P) { const t = new THREE.CanvasTexture(P.c); t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }
 class Stage {

@@ -109,7 +109,7 @@ export class Glubbok {
   constructor() {
     this.rig = new Rig(BODY, true); this.o = new THREE.Group(); this.t = 0; this.headM = new THREE.Matrix4();
     const m = this.m = figureMats({ headM: { value: new THREE.Matrix4() }, eyes: { value: new THREE.Vector4(0, 0, 0, 0) }, eyeK: { value: 1 }, line: { value: .0140 } }, 0, GOO);
-    this.parts = [new Blob([m.fill, m.hull], 12000), new Blob([m.fill, m.hull], 7000), new Blob([m.fill, m.hull], 7000)]; for (const p of this.parts) this.o.add(...p.meshes);
+    this.parts = [new Blob([m.fill, m.hull], 12000), new Blob([m.fill, m.hull], 10000), new Blob([m.fill, m.hull], 10000)]; for (const p of this.parts) this.o.add(...p.meshes);
     this.sh = new Streaks(this.o, 3); this.splash = [0, 1, 2].map((i) => new Splash(this.o, m.u, i));
     this.drops = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Group(); for (const q of [m.fill, m.hull]) o.add(new THREE.Mesh(BEAN, q)); this.o.add(o); return { o, u: (i * .618) % 1, side: i % 2 ? 1 : -1, out: ((i * .427) % 1) * .7 + .3 * RND[i + 18], l: (Math.floor(i / 2) + .5 * (i % 2) + .3) / 5.2, z: RND[i + 36] - .5 }; });
   }
@@ -162,7 +162,7 @@ export class Glubbok {
     // drops that fly around him and fall back
     back.set(0, 0, -.42).applyQuaternion(this.o.getWorldQuaternion(bq).invert());
     for (const [i, d] of this.drops.entries()) {
-      if (i > 5 && g < .5) { d.o.visible = false; continue; }
+      if (this.dry || (i > 5 && g < .5)) { d.o.visible = false; continue; }
       const u = (t * .21 + d.u) % 1, w = Math.sin(u * Math.PI) ** .6 * lerp(1, .7, 1 - g), o = d.o; o.visible = w > .1; if (!o.visible) continue;
       o.position.set(c.x + d.z * .5, Math.max(.05, lerp(lerp(.22, 1.72, d.l), lerp(lerp(.25, .85, d.l * 1.7), lerp(.15, .5, d.l * 1.7), melt), 1 - g) + Math.sin(u * 3.1) * .10), c.z + d.side * lerp(.42, .82, d.out) * lerp(1.15, 1.35, melt) * (.82 + .3 * u)); o.position.add(back); o.rotation.set(d.side * (1.05 - u * .7) + d.z * .4, 0, 0); { const q = w * (.60 + d.out * .60); o.scale.set(q * .98, q * 1.42, q * .98); } }
     // arms
@@ -179,7 +179,7 @@ export class Glubbok {
       for (let j = 0; j < 3; j++) { const v = (j - 1) * .118, x = j === 1 ? .015 : 0; add(L, h(.175 + x + .02 * o, v * (1 + .35 * o), -.035), h(.190 + x + .12 * o, v * (1 + .7 * o), .06 * fist), .080 * b, .076 * b, -.16 + j * .06, { k: .012 }); if (fist > .3) add(L, h(.175 + x, v, .085), h(.10, v * .95, .125), .064 * b * fist, .054 * b * fist, .06, { k: .012 }); }
       add(L, h(.045, -.120, .05), h(.150 + .03 * o, lerp(-.20, -.030, fist), .150 * fist + .03), .056 * b, .052 * b, -.14, { k: .011 });
     }
-    this.parts[0].build(body, CELL, -.05); this.parts[1].build(arms[0], .027, -.5, .015); this.parts[2].build(arms[1], .027, -.5, .015); this.parts.forEach((q, i) => { if (i) q.meshes.forEach((m) => { m.visible = arms[i - 1].length > 0; }); });
+    this.parts[0].build(body, CELL, -.05); for (const i of [0, 1]) { const A = arms[i], l = A.length ? A.reduce((n, q) => Math.max(n, q.a.distanceTo(A[0].a), q.b.distanceTo(A[0].a)), 0) : 0; this.parts[i + 1].build(A, .027 * Math.max(1, Math.min(1.4, .72 + l * .30)), -.5, .015); } this.parts.forEach((q, i) => { if (i) q.meshes.forEach((m) => { m.visible = arms[i - 1].length > 0; }); });
     this.sh.set([[p.footL, 1 - melt * .3], [p.footR, 1 - melt * .3], [c, .5 + (1 - g) * .8]], this.o.position.y);
     this.splash.forEach((q, i) => { const f = [p.footL, p.footR, c][i], k = i < 2 ? (i ? gl : g) * (1 - Math.min(1, Math.max(0, f.y - .12) * 9)) : (1 - g) * lerp(1.25, 1.75, melt); q.set(f, k, this.o.position.y); });
     this.head = head; this.hq = this.hq || new THREE.Quaternion(); this.hq.copy(r.w.head);
