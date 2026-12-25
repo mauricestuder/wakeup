@@ -50,7 +50,7 @@ const QUIBBO = `
   vec3 frog(vec3 r, float t0, float navy){ float t = t0 - navy * .13;
     float n1 = ns(r * 13. + seed), n2 = ns(r * vec3(31., 26., 31.) + 7.);
     vec3 c = mix(${hex('#37485a')}, ${hex('#446a64')}, band(t + n1 * .10, .36));
-    vec3 lit = ${hex('#5f9a58')}; lit = mix(lit, ${hex('#4b7d62')}, band(n1 * .7 + n2 * .3 + smoothstep(-.02, -.12, r.z) * .18, .60)); lit = mix(lit, ${hex('#95bd68')}, band(n2 * .62 + t * .42 - n1 * .2, .67));
+    vec3 lit = ${hex('#5d9156')}; lit = mix(lit, ${hex('#4a7660')}, band(n1 * .7 + n2 * .3 + smoothstep(-.02, -.12, r.z) * .18, .60)); lit = mix(lit, ${hex('#8cb263')}, band(n2 * .62 + t * .42 - n1 * .2, .67));
     return mix(c, lit, band(t + n1 * .08, .60)); }
   vec3 cream(vec3 r, float t){ float n = ns(r * 21.); vec3 c = mix(${hex('#8f8982')}, ${hex('#c0b092')}, band(t + n * .06, .40)); return mix(c, ${hex('#ead9ab')}, band(t + n * .06, .53)); }
   vec3 cloth(vec3 r, float t){ float n = ns(r * vec3(14., 9., 14.)), m = ns(r * 40.); vec3 c = mix(${hex('#4d2a28')}, ${hex('#73382f')}, band(t + n * .06, .30)); c = mix(c, ${hex('#bd4e28')}, band(t + n * .07, .57)); return mix(c, ${hex('#d9702f')}, band(t * .8 + n * .35, 1.0) * .9); }

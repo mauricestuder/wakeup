@@ -21,7 +21,7 @@ export async function readFigure(url) {
 
 export class Quibbo {
   constructor({ head, g }) {
-    this.rig = new Rig(head, false, [1.25, 1.4], [1.24, 1.28]); const n = this.rig.names.length; this.B = this.rig.matrices([]); this.o = new THREE.Group();
+    this.rig = new Rig(head, false, [1.25, 1.4], [1.24, 1.28, 1.20]); const n = this.rig.names.length; this.B = this.rig.matrices([]); this.o = new THREE.Group();
     const m = this.m = figureMats({ B: { value: this.B }, lo: { value: new THREE.Vector3(...head.lo) }, hi: { value: new THREE.Vector3(...head.hi) }, gape: { value: 0 }, eyes: { value: new THREE.Vector4(0, 0, 0, 0) }, eyeC: { value: new THREE.Vector3(...head.eye.c) }, eyeD: { value: new THREE.Vector3(...head.eye.d) }, eyeR: { value: head.eye.r }, eyeS: { value: new THREE.Vector3(...head.eye.s) } }, n);
     for (const mat of [m.fill, m.hull]) { const o = new THREE.Mesh(g, mat); o.frustumCulled = false; this.o.add(o); }
     this.sh = new Streaks(this.o, 2);

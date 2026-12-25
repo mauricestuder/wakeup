@@ -16,8 +16,8 @@ const SIDES = [['L', 1, 'lh', 'lf'], ['R', -1, 'rh', 'rf']];
 const SPLAY = { a: -1, b: 0, c: 1 };
 
 export class Rig {
-  // big: how much bigger hands and feet are than built.  stretch: arms and legs may get as long as they like (slime). more: how much longer arms and legs may get in a blow (1: not at all)
-  constructor(body, stretch = false, more = [1, 1], big = [1, 1]) {
+  // big: how much bigger hands, feet and head are than built.  stretch: arms and legs may get as long as they like (slime). more: how much longer arms and legs may get in a blow (1: not at all)
+  constructor(body, stretch = false, more = [1, 1], big = [1, 1, 1]) {
     this.body = body; this.stretch = stretch; this.more = stretch ? [9, 9] : more; this.st = {}; this.big = big; this.height = body.height; this.k = body.height / 1.8;
     this.names = Object.keys(body.bones); this.at = {}; this.off = {}; this.w = {}; this.p = {}; this.s = {}; this.par = {};
     for (const n of this.names) {
@@ -60,6 +60,7 @@ export class Rig {
     }
     p.hips.copy(hipsAt); turn(w.chest, g('ch', 0), g('ch', 1), g('ch', 2)); w.spine.copy(w.hips).slerp(w.chest, .55); turn(w.head, g('hd', 0), g('hd', 1), g('hd', 2)); w.neck.copy(w.chest).slerp(w.head, .5);
     for (const n of ['spine', 'chest', 'neck', 'head']) this.joint(n);
+    sc.head = this.big[2];
     if (p.jaw) { w.jaw.copy(w.head).multiply(q.setFromAxisAngle(X, g('face', 2) * 24 * R)); this.joint('jaw'); }
     SIDES.forEach(([S, s, H, F], i) => {
       const L = this.L[S], C = 'clav' + S, A = 'arm' + S, E = 'fore' + S, N = 'hand' + S, t = world(d, H);

@@ -85,7 +85,7 @@ const GOO = `
     float rim = (1. - face) * (.58 + .5 * smoothstep(.2, -.7, n.y)) * smoothstep(.40, .05, n.y) + (n2 - .5) * .22 + (n1 - .5) * .10; c = mix(c, ${hex('#7ea074')}, band(rim, .60) * (1. - band(t, .45) * isLight));
     // ink: along the edge of the light goo, and in the folds. The lines swell and fade like drawn ones
     float g = max(length(vec2(dFdx(lay), dFdy(lay))), 1e-5), ed = abs(lay - .34) / g * px, w1 = .0052 * clamp(n2 * 2.6 - .75, 0., 1.), soft = px * .75;
-    float gf = max(length(vec2(dFdx(vA.y), dFdy(vA.y))), 1e-5), w2 = clamp((-vA.y - 10. - n1 * 6.) * .0011, 0., .0065), fd = w2;
+    float gf = max(length(vec2(dFdx(vA.y), dFdy(vA.y))), 1e-5), w2 = clamp((-vA.y - 30. - n1 * 6.) * .0011, 0., .0065), fd = w2;
     c = mix(c, ${hex('#1d2a1c')}, (1. - smoothstep(w1 - soft, w1 + soft, ed)) * step(.0006, w1)); c = mix(c, ${hex('#1d2a1c')}, smoothstep(.0016, .0040, fd));
     c = mix(${hex('#1d2a1c')}, c, smoothstep(.007, .013, vW.y + (n2 - .5) * .006));
     // wet spots
@@ -122,7 +122,7 @@ export class Glubbok {
     // ball and puddle: everything sinks into one heap around the hips
     const c = V(p.hips.x, 0, p.hips.z), heap = (v, q) => { v.x = lerp(v.x, c.x + (v.x - c.x) * lerp(1, 1.15, melt), q); return v; };
     const H = at('head', 0, .125, .05), head = V().copy(H); let hr = .232;
-    if (g < 1) { const k = 1 - g, y = lerp(.60, .19, melt), f = lerp(.10, .22, melt); tmp.set(c.x, y, c.z + f); head.lerp(tmp, k); hr = lerp(hr, lerp(.215, .185, melt), k); }
+    if (g < 1) { const k = 1 - g, y = lerp(.47, .27, melt), f = lerp(.06, .22, melt); tmp.set(c.x, y, c.z + f); head.lerp(tmp, k); hr = lerp(hr, lerp(.262, .225, melt), k); }
     // trunk
     if (g > .02) {
       const s = g, q3 = Math.sin(t * 2.1) * .012, q4 = Math.sin(t * 1.7 + 2) * .012;
@@ -136,11 +136,11 @@ export class Glubbok {
         const out = (v, qq, x, y, z) => V(x * sd, y, z).applyQuaternion(qq).add(v);
         add(body, V().copy(leg), V().copy(shin), .152 * s * wob(sd), .130 * s, .74); add(body, V().copy(shin), V(foot.x, Math.max(foot.y, .05), foot.z), .130 * s, .138 * s, .70);
         // muscles of light goo on the outside and in front
-        add(body, out(tmp.copy(leg).lerp(shin, .22), qt, .045, 0, .045), out(tmp.copy(leg).lerp(shin, .86), qt, .040, 0, .060), .122 * s, .114 * s, -.20, { k: .020 }); add(body, out(tmp.copy(shin).lerp(foot, .22), qk, .050, 0, .030), out(tmp.copy(shin).lerp(foot, .62), qk, .065, 0, .035), .104 * s, .092 * s, -.16, { k: .020 });
+        add(body, out(tmp.copy(leg).lerp(shin, .22), qt, .045, 0, .045), out(tmp.copy(leg).lerp(shin, 1.0), qt, .045, 0, .050), .122 * s, .114 * s, -.20, { k: .020 }); add(body, out(tmp.copy(shin).lerp(foot, .04), qk, .050, 0, .034), out(tmp.copy(shin).lerp(foot, .62), qk, .065, 0, .035), .104 * s, .092 * s, -.16, { k: .020 });
         if (up < .1) {        // the foot melts and runs out over the floor
           const f = s * (1 - up * 9), o = (x, z, y = .03) => V(x, 0, z).applyQuaternion(q).add(V(foot.x, y, foot.z));
           add(body, o(0, -.03, .10), o(0, .05, .07), .150 * f, .145 * f, .56, { k: .05 }); add(body, o(0, -.08, .02), o(0, .12, .02), .285 * f, .265 * f, .50, { fy: .17, k: .05 });
-          add(body, o(sd * .10, .06, .07), o(sd * .15, .16, .035), .092 * f, .072 * f, -.18, { k: .02 }); add(body, o(sd * .02, .16, .045), o(-sd * .02, .28, .015), .070 * f, .045 * f, -.05, { k: .02 }); add(body, o(-sd * .02, .17, .03), o(0, .30, .01), .110 * f, .070 * f, .2);
+          add(body, o(sd * .10, .06, .07), o(sd * .15, .16, .035), .092 * f, .072 * f, -.18, { k: .02 }); add(body, o(sd * .02, .16, .045), o(-sd * .02, .28, .015), .070 * f, .045 * f, -.05, { k: .02 }); add(body, o(-sd * .02, .15, .03), o(0, .43, .0), .120 * f, .058 * f, .1, { k: .04 }); add(body, o(sd * .12, -.10, .02), o(sd * .30, -.16, .0), .110 * f, .056 * f, .55, { k: .04 });
           add(body, o(sd * .25, .17, .05), o(sd * .255, .17, .055), .044 * f, .044 * f, -.15, { k: .012 });
           // a tongue of goo that curls up behind the calf
           add(body, o(-sd * .02, -.13, .12), o(-sd * .02, -.21, .19), .060 * f, .036 * f, .45, { k: .014 });
@@ -150,16 +150,16 @@ export class Glubbok {
     add(body, head, V(head.x, head.y - .03, head.z - .015), hr * wob(3, .5), hr * .97, -.14 + .12 * melt, { k: lerp(.017, .034, 1 - g) });
     if (g < .98) {
       const k = 1 - g, a = (x, y, z) => heap(V(c.x + x, y, c.z + z), 0), m = melt, L = (u, v) => lerp(u, v, m) ;
-      add(body, a(0, L(.24, .09), .02), a(.0, L(.36, .10), .06), L(.30, .20) * k, L(.24, .17) * k, .50, { fx: L(1.15, 1.5), fz: L(1.05, 2.1), fy: L(1, .85) });
-      add(body, a(.13, L(.12, .05), .22), a(-.10, L(.12, .05), .20), L(.17, .10) * k, L(.16, .10) * k, -.05, { fz: L(1.1, 1.8) }); add(body, a(.16, L(.13, .05), -.18), a(-.14, L(.14, .05), -.2), L(.19, .11) * k, L(.18, .11) * k, .2, { fz: L(1.1, 1.9) });
-      add(body, a(.16, L(.30, .10), .20), a(.20, L(.24, .07), .02), L(.10, .07) * k, L(.10, .08) * k, .62); add(body, a(0, .02, L(.30, .48)), a(0, .0, L(.40, .66)), .09 * k, .06 * k, .1); add(body, a(0, .02, L(-.32, -.48)), a(0, .0, L(-.42, -.66)), .09 * k, .06 * k, .3);
+      add(body, a(0, L(.20, .12), .0), a(.0, L(.32, .14), .04), L(.32, .25) * k, L(.28, .21) * k, .50, { fx: L(1.15, 1.4), fz: L(1.12, 1.9), fy: L(1, .9) });
+      add(body, a(.13, L(.11, .07), .26), a(-.10, L(.11, .07), .24), L(.18, .13) * k, L(.17, .13) * k, -.05, { fz: L(1.25, 1.8) }); add(body, a(.16, L(.12, .07), -.24), a(-.14, L(.13, .07), -.26), L(.20, .15) * k, L(.19, .15) * k, .2, { fz: L(1.25, 1.9) });
+      add(body, a(.20, L(.24, .12), .14), a(.22, L(.20, .10), -.06), L(.12, .09) * k, L(.11, .09) * k, .66); add(body, a(0, .02, L(.38, .52)), a(0, .0, L(.58, .80)), .11 * k, .055 * k, .1); add(body, a(0, .02, L(-.38, -.52)), a(0, .0, L(-.58, -.80)), .11 * k, .055 * k, .3);
     }
     // drops that fly around him and fall back
     back.set(0, 0, -.42).applyQuaternion(this.o.getWorldQuaternion(bq).invert());
     for (const [i, d] of this.drops.entries()) {
       if (i > 5 && g < .5) { d.o.visible = false; continue; }
       const u = (t * .21 + d.u) % 1, w = Math.sin(u * Math.PI) ** .6 * lerp(1, .7, 1 - g), o = d.o; o.visible = w > .1; if (!o.visible) continue;
-      o.position.set(c.x + d.z * .5, Math.max(.05, lerp(lerp(.22, 1.72, d.l), lerp(lerp(.25, .85, d.l * 1.7), lerp(.15, .5, d.l * 1.7), melt), 1 - g) + Math.sin(u * 3.1) * .10), c.z + d.side * lerp(.42, .82, d.out) * lerp(1.15, 1.35, melt) * (.82 + .3 * u)); o.position.add(back); o.rotation.set(d.side * (1.1 - u * 1.4) + d.z, 0, 0); o.scale.setScalar(w * (.62 + d.out * .75)); }
+      o.position.set(c.x + d.z * .5, Math.max(.05, lerp(lerp(.22, 1.72, d.l), lerp(lerp(.25, .85, d.l * 1.7), lerp(.15, .5, d.l * 1.7), melt), 1 - g) + Math.sin(u * 3.1) * .10), c.z + d.side * lerp(.42, .82, d.out) * lerp(1.15, 1.35, melt) * (.82 + .3 * u)); o.position.add(back); o.rotation.set(d.side * (1.05 - u * .7) + d.z * .4, 0, 0); { const q = w * (.60 + d.out * .60); o.scale.set(q * .98, q * 1.42, q * .98); } }
     // arms
     const arms = [];
     for (const [S, sd, i] of [['L', 1, 0], ['R', -1, 1]]) {
