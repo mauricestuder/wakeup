@@ -78,18 +78,18 @@ const GOO = `
     // lay: how deep inside. Light goo runs over a dark core, with a wavy edge
     float l = dot(n, light), up = l * .5 + .5, face = clamp(dot(n, vd), 0., 1.), lay = vA.x - max(l - .18, -.25) * .62 * smoothstep(1.02, .5, vA.x) + (n1 - .5) * .30 + (n2 - .5) * .10, fold = smoothstep(-1., -9., vA.y), isLight = 1. - band(lay, .34);
     float t = up + (n1 - .5) * .22 + (n2 - .5) * .10 - fold * .20 - smoothstep(-.05, .34, lay) * .12;
-    vec3 hi = mix(${hex('#5d8549')}, ${hex('#a4c945')}, band(t, .50)); hi = mix(hi, ${hex('#bdd95f')}, band(t + (n2 - .5) * .25, .90)); hi = mix(${hex('#4b6f4f')}, hi, band(t, .24));
-    vec3 lo = mix(${hex('#445f5b')}, ${hex('#537156')}, band(up + (n1 - .5) * .20 + (n2 - .5) * .08, .44)); lo = mix(lo, ${hex('#658c4e')}, band(up + (n1 - .5) * .24 + (n2 - .5) * .14, .86));
+    vec3 hi = mix(${hex('#4c743f')}, ${hex('#8bb23a')}, band(t, .50)); hi = mix(hi, ${hex('#a6c74f')}, band(t + (n2 - .5) * .25, .90)); hi = mix(${hex('#3d5e45')}, hi, band(t, .24));
+    vec3 lo = mix(${hex('#38504f')}, ${hex('#445f4a')}, band(up + (n1 - .5) * .20 + (n2 - .5) * .08, .44)); lo = mix(lo, ${hex('#547842')}, band(up + (n1 - .5) * .24 + (n2 - .5) * .14, .86));
     vec3 c = mix(lo, hi, isLight);
     // light shines through at the lower edges
-    float rim = (1. - face) * (.58 + .5 * smoothstep(.2, -.7, n.y)) * smoothstep(.40, .05, n.y) + (n2 - .5) * .22 + (n1 - .5) * .10; c = mix(c, ${hex('#7ea074')}, band(rim, .60) * (1. - band(t, .45) * isLight));
+    float rim = (1. - face) * (.58 + .5 * smoothstep(.2, -.7, n.y)) * smoothstep(.40, .05, n.y) + (n2 - .5) * .22 + (n1 - .5) * .10; c = mix(c, ${hex('#698c63')}, band(rim, .60) * (1. - band(t, .45) * isLight));
     // ink: along the edge of the light goo, and in the folds. The lines swell and fade like drawn ones
     float g = max(length(vec2(dFdx(lay), dFdy(lay))), 1e-5), ed = abs(lay - .34) / g * px, w1 = .0052 * clamp(n2 * 2.6 - .75, 0., 1.), soft = px * .75;
     float gf = max(length(vec2(dFdx(vA.y), dFdy(vA.y))), 1e-5), w2 = clamp((-vA.y - 30. - n1 * 6.) * .0011, 0., .0065), fd = w2;
     c = mix(c, ${hex('#1d2a1c')}, (1. - smoothstep(w1 - soft, w1 + soft, ed)) * step(.0006, w1)); c = mix(c, ${hex('#1d2a1c')}, smoothstep(.0016, .0040, fd));
     c = mix(${hex('#1d2a1c')}, c, smoothstep(.007, .013, vW.y + (n2 - .5) * .006));
     // wet spots
-    vec3 h = normalize(light * vec3(.9, 1., 1.5) + vd); float s = pow(max(dot(n, h), 0.), 15.) + (n2 - .5) * .10 + (n1 - .5) * .22; c = mix(c, ${hex('#f1efc0')}, band(s, .90) * band(t, .5) * isLight);
+    vec3 h = normalize(light * vec3(.9, 1., 1.5) + vd); float s = pow(max(dot(n, h), 0.), 15.) + (n2 - .5) * .10 + (n1 - .5) * .22; c = mix(c, ${hex('#e4e6ac')}, band(s, .90) * band(t, .5) * isLight);
     // the eyes are two black slits on the head
     vec3 q = (headM * vec4(vW, 1.)).xyz; { float w = 1., on = eyeK * step(.02, q.z) * step(vA.w, .5) * step(length(q), .5); for (int i = 0; i < 2; i++) { float sd = i == 0 ? 1. : -1.; vec2 e = vec2(q.x * sd + eyes.x * sd, q.y - eyes.y); float d = drop(e, vec2(.070, .008), vec2(.030, .076 * mix(1., .12, eyes.z)), -.50), fw = .035; w = min(w, 1. - (1. - smoothstep(1. - fw, 1. + fw, d)) * on); } c = mix(${hex('#14130f')}, c, w); }
     gl_FragColor = vec4(finish(c, t), 1.);

@@ -100,7 +100,7 @@ const STREAK = (() => {
 export class Splash {
   constructor(parent, u, seed) {
     this.o = [0, 1].map((ink) => { const m = new THREE.Mesh(splash(seed, ink), new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: ink ? `uniform vec3 air; uniform float airK; void main(){ gl_FragColor = vec4(mix(${hex(INK)}, air, airK * .5), 1.); }` : HEAD.replace('varying vec3 vN, vR, vW; varying vec4 vA;', 'varying vec3 vW;') + `void main(){ gl_FragColor = vec4(finish(mix(${hex('#4c7a58')}, ${hex('#6fa35c')}, band(ns(vW * vec3(3., 1., 16.)), .56)), .4), 1.); }` })); m.renderOrder = 0; parent.add(m); return m; });
+      fragmentShader: ink ? `uniform vec3 air; uniform float airK; void main(){ gl_FragColor = vec4(mix(${hex(INK)}, air, airK * .5), 1.); }` : HEAD.replace('varying vec3 vN, vR, vW; varying vec4 vA;', 'varying vec3 vW;') + `void main(){ gl_FragColor = vec4(finish(mix(${hex('#3f694c')}, ${hex('#5c8c4d')}, band(ns(vW * vec3(3., 1., 16.)), .56)), .4), 1.); }` })); m.renderOrder = 0; parent.add(m); return m; });
   }
   set(p, k, up) { this.o.forEach((m, i) => { m.visible = k > .05 && up < .05; m.position.set(p.x, i ? .005 : .008, p.z); m.scale.set(k, 1, k); }); }
 }
