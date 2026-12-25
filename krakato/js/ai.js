@@ -6,7 +6,7 @@ export const BRAIN = [{ see: 28, wits: .24, rest: 30, combo: .12, special: .25 }
 // 0 to 2, and everything in between
 const between = (v) => { const i = Math.min(1, Math.floor(v)), a = BRAIN[i], b = BRAIN[i + 1], t = v - i, o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.see = Math.round(o.see); return o; };
 // habits: how much somebody likes to come near, jump, throw, wait
-const LIKE = { quibbo: { near: 1.4, jump: 1.1, th: .8, wait: .5, sp: .7, quick: .62 }, glubbok: { near: .95, jump: .5, th: 1.1, wait: .9, sp: .7, quick: 1.15 } };
+const LIKE = { quibbo: { near: 1.4, jump: 1.1, th: .8, wait: .5, sp: .7, quick: .62 }, glubbok: { near: .95, jump: .5, th: 1.0, wait: .9, sp: .7, quick: 1.32 } };
 export class Brain {
   constructor(i, level = 1, rnd = Math.random, o = {}) { this.i = i; this.b = { ...between(level), ...o }; this.rnd = rnd; this.seen = []; this.plan = null; this.wait = 0; this.mem = { low: 1, over: .6, high: 2, throw: .8, jump: .8 }; this.last = -1; this.tapped = 0; this.rep = 0; this.repId = ''; }
   pick(w) { let s = 0; for (const k in w) s += Math.max(0, w[k]); let r = this.rnd() * s; for (const k in w) { r -= Math.max(0, w[k]); if (r <= 0) return k; } return Object.keys(w)[0]; }

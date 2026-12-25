@@ -33,7 +33,7 @@ export const WHO = {
     },
   },
   glubbok: {
-    name: 'Glubbok', kind: 'Slime', hp: 104, pow: .90, walk: .036, jump: .196, leap: .046, dash: .098, back: .088, wide: .32, tall: 1.86, crouch: .92, stats: { speed: 2, power: 5, reach: 5 }, special: [['Long Arm', 'A punch across half the ring. Jump over it.'], ['Puddle', 'Slides under high attacks. Kick low to hit it.']],
+    name: 'Glubbok', kind: 'Slime', hp: 101, pow: .90, walk: .036, jump: .196, leap: .046, dash: .098, back: .088, wide: .32, tall: 1.86, crouch: .92, stats: { speed: 2, power: 5, reach: 5 }, special: [['Long Arm', 'A punch across half the ring. Jump over it.'], ['Puddle', 'Slides under high attacks. Kick low to hit it.']],
     say: ['Glub.', 'Somebody bring a mop.', 'You are stuck on me now. Really. Sorry.'],
     moves: {
       lp: mv(blow(6, 3, 12, 5, { plus: 4, gives: -1, go: .05 }), L), mp: mv(blow(11, 4, 19, 9, { plus: 4, gives: -4, go: .10, push: .08 }), M), hp: mv(blow(20, 5, 29, 16, { plus: 4, gives: -11, go: .22, push: .11, over: 1 }), H),

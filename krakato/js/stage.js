@@ -77,7 +77,7 @@ export async function temple(scene) {
   S.crowd(I.crowd, [{ z: -12.9, y: 1.52, x: 11.6, d: .95, hz: .30, gap: 4.9 }], air, 11).renderOrder = -1100;
   for (const s of [-1, 1]) S.layer(I.tree, { x: s * 5.9, y: -.1, z: -8.9, w: 5.3, flip: s > 0, order: -1080 });
   S.crowd(I.crowd, [{ z: -8.3, y: 1.62, x: 10, d: .84, hz: .42, gap: 3.3 }, { z: -7.4, y: 1.34, x: 9.4, d: .82, hz: .34, gap: 2.6 }, { z: -6.5, y: 1.04, x: 8.8, d: .82, hz: .26 }, { z: -5.6, y: .74, x: 8.4, d: .82, hz: .18 }, { z: -4.75, y: .42, x: 8, d: .84, hz: .10 }], air, 9).renderOrder = -1060;
-  S.layer(I.front, { y: -.04, z: -4.4, w: 20, order: -1040 }); S.floor(soft(new THREE.Texture(I.floor)), { z0: -4.9, z1: 3.35, w: 26 });
+  S.layer(I.front, { y: -.04, z: -4.4, w: 20, order: -1040 }); S.flat('#8d7f78', { y: -.03, z0: -8, z1: -4.6, w: 44, order: -1045 }); S.floor(soft(new THREE.Texture(I.floor)), { z0: -4.9, z1: 3.35, w: 26 });
   for (const s of [-1, 1]) S.layer(I.lion, { x: s * 5.75, y: -.08, z: -1.25, w: 1.7, flip: s > 0, order: -120 });
   { // falling petals, a few of them in front of the fighters
     const n = 90, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 0, -.7, 0, 1.1, 0, 0, 0, .7, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const R1 = rnd(5), a = new Float32Array(n * 4), z = new Float32Array(n); for (let i = 0; i < n; i++) { a.set([R1(), R1(), R1(), R1()], i * 4); z[i] = i < 9 ? 1.6 + R1() : -.8 - R1() * 8; } g.setAttribute('a', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('z', new THREE.InstancedBufferAttribute(z, 1));

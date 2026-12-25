@@ -34,7 +34,7 @@ export class Hud {
   face(i, s) { if (this.mood[i] === s) return; this.mood[i] = s; for (const m of this.faces[i].querySelectorAll('img')) m.classList.toggle('on', m.classList.contains(s)); }
   hit(e) {
     const v = 1 - e.i, F = this.faces[v]; this.hurt[v] = .3 + e.w * .14; F.classList.remove('ouch'); void F.offsetWidth; F.classList.add('ouch'); const C = this.combos[e.i];
-    if (e.combo > 1 || e.counter || this.train) { this.ct[e.i] = 1.3; C.innerHTML = `<b>${e.combo > 1 ? e.combo : e.counter ? 'Counter!' : Math.round(e.dmg)}</b> <small>${e.combo > 1 ? 'hits' : e.counter ? '' : 'damage'}</small>`; C.classList.add('on'); C.classList.remove('pop'); void C.offsetWidth; C.classList.add('pop'); }
+    const big = e.counter && e.w > 1; if (e.combo > 1 || big || this.train) { this.ct[e.i] = e.combo > 1 ? 1.3 : .8; C.innerHTML = `<b>${e.combo > 1 ? e.combo : big ? 'Counter!' : Math.round(e.dmg)}</b> <small>${e.combo > 1 ? 'hits' : big ? '' : 'damage'}</small>`; C.classList.add('on'); C.classList.remove('pop'); void C.offsetWidth; C.classList.add('pop'); }
   }
   // big brush letters in the middle. ms: how long they stay
   shout(text, o = {}) { clearTimeout(this.st); this.words.innerHTML = ''; const s = $(`<div class="shout co ${o.two ? 'two' : ''}" role="status" aria-label="${text}" style="--w:${o.w || Math.min(94, 16 + text.length * (o.two ? 6.6 : 8.6))}">${swash(o.c || COL.cream, o.seed || 5)}<div aria-hidden="true">${[...text].map((c, i) => (c === ' ' ? ' ' : `<span style="--i:${i}">${c}</span>`)).join('')}</div></div>`); if (o.ink) s.style.color = o.ink; if (o.top) s.style.top = o.top; this.words.append(s); this.st = setTimeout(() => { s.classList.add('out'); this.st = setTimeout(() => s.remove(), 170); }, o.ms || 900); }

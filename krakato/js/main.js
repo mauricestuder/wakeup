@@ -5,7 +5,7 @@ import { readFigure, Quibbo } from './figure.js';
 import { Glubbok } from './slime.js';
 import { Fighter } from './fighter.js';
 import { FX } from './fx.js';
-import { PLACES } from './stage.js';
+import { PLACES, fetchPlace } from './stage.js';
 import { world } from './ink.js';
 import { FIGHTERS, WHO, RULE } from './data.js';
 import { NONE, blowOf, newFight, newRound, step, winner } from './sim.js';
@@ -38,7 +38,7 @@ const app = {
   },
   // which drawing stands behind the page
   scene(name) {
-    G.page = name; if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.r.setClearColor('#f5eee3', 0); const [a, b] = F; for (const q of F) q.o.visible = name !== 'place'; b.fig.dry = name === 'select'; G.blank = false;
+    G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.r.setClearColor('#f5eee3', 0); const [a, b] = F; for (const q of F) q.o.visible = name !== 'place'; b.fig.dry = name === 'select'; G.blank = false;
     const A = { title: [31, 31, 15.6, 21.2], select: [15.2, 15.0, 13.6, 16.2] }[name]; backEl.innerHTML = ''; if (!A) return; G.m = A[2]; G.y = A[3]; a.mx = -A[0] / A[2]; b.mx = A[1] / A[2]; a.face = 1; b.face = -1; app.lay();
     if (name === 'title') { for (const q of F) q.want1 = 1; backEl.innerHTML = [['quibbo', -45.5, -1], ['glubbok', 16.5, 1]].map(([w, x], i) => `<i class="${i ? 'r' : ''}" style="left:calc(50% + var(--u) * ${x});top:calc(50% - var(--u) * 5);width:calc(var(--u) * 29);height:calc(var(--u) * 20)">${swash(i ? '#d5dfb0' : '#efd3a2', 8 + i, { w: 84, dry: 1.6 })}</i>`).join(''); setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260); }
     if (name === 'select') backEl.innerHTML = [['quibbo', -29], ['glubbok', 1]].map(([w, x], i) => `<i class="${i ? 'r' : ''}" style="left:calc(50% + var(--u) * ${x});top:calc(50% - var(--u) * 10);width:calc(var(--u) * 28);height:calc(var(--u) * 24)">${swash(i ? '#cfdca2' : '#f0cf96', 3 + i, { w: 86, dry: 1.8 })}</i>`).join('');

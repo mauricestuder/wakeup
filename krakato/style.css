@@ -58,7 +58,7 @@ svg { display: block; overflow: visible; }
 .pick.l { left: calc(50% - var(--u) * 46); } .pick.r { left: 50%; }
 .pick .info { position: absolute; top: calc(var(--u) * 1.2); width: calc(var(--u) * 17.5); }
 .pick.l .info { left: calc(var(--u) * 1.5); } .pick.r .info { right: 0; }
-.pick h2 { font-size: calc(var(--u) * 4.2); margin-bottom: calc(var(--u) * .9); }
+.pick h2 { font-size: calc(var(--u) * 3.85); margin-bottom: calc(var(--u) * .9); }
 .pick .who { color: var(--soft); margin-bottom: calc(var(--u) * 1.3); }
 .stat { display: grid; grid-template-columns: calc(var(--u) * 5.2) 1fr; align-items: center; margin-bottom: calc(var(--u) * .35); }
 .stat svg { width: calc(var(--u) * 11.5); }
@@ -142,7 +142,8 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 /* after the fight */
 .result { position: absolute; left: calc(50% - var(--u) * 46); bottom: calc(var(--u) * 3); width: calc(var(--u) * 45); }
 .result .page > .tape { position: absolute; top: calc(var(--u) * -1.4); left: 74%; width: calc(var(--u) * 9); transform: rotate(3deg); }
-.result h1 { font-size: calc(var(--u) * 7); margin-bottom: calc(var(--u) * 1); white-space: nowrap; }
+.result .won { position: relative; width: max-content; margin-bottom: calc(var(--u) * 1.6); padding: calc(var(--u) * .9) calc(var(--u) * 3); } .result .won .swash { position: absolute; inset: 0; width: 100%; height: 100%; }
+.result h1 { position: relative; font-size: calc(var(--u) * 7); white-space: nowrap; }
 .result .page { position: relative; padding: calc(var(--u) * 2) calc(var(--u) * 2.4) calc(var(--u) * 2.2); background: var(--paper); } .result .page > .frame { position: absolute; inset: 0; width: 100%; height: 100%; } .result .page > * { position: relative; }
 .result q { display: block; font-size: calc(var(--u) * 2); quotes: '\201C' '\201D'; }
 .result dl { display: flex; gap: calc(var(--u) * 2.6); margin: calc(var(--u) * 1.2) 0; } .result dt { color: var(--soft); font-size: calc(var(--u) * 1.35); } .result dd { margin: 0; font: calc(var(--u) * 2.5) / 1.1 var(--big); }
