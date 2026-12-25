@@ -1,0 +1,6 @@
+// What is remembered: volume and the last choices. Stored in the browser only.
+const KEY = 'krakato', DEF = { opt: { music: .5, sfx: .7, crowd: .35 }, who: 'quibbo', place: 'ring', level: 1, played: 0, wins: 0 };
+let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private window */ }
+export const S = { ...DEF, ...old, opt: { ...DEF.opt, ...old.opt } };
+if (!['quibbo', 'glubbok'].includes(S.who)) S.who = 'quibbo'; if (!['ring', 'temple'].includes(S.place)) S.place = 'ring'; if (![0, 1, 2].includes(S.level)) S.level = 1; for (const k in DEF.opt) if (!(S.opt[k] >= 0 && S.opt[k] <= 1)) S.opt[k] = DEF.opt[k];
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* */ } };

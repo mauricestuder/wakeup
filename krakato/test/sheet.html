@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>..</title><style>html,body{margin:0;background:#f5eee3;overflow:hidden}canvas{display:block}</style><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas><script type="module">
+// Both fighters laid out like the drawing in art-src/fighters.png, to compare the two
+import * as THREE from 'three'; import { readFigure, Quibbo } from '../js/figure.js'; import { Glubbok } from '../js/slime.js'; import { LOOK, P } from '../js/moves.js';
+const W = 1536, H = 1024, pr = devicePixelRatio, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setPixelRatio(pr); r.setSize(W, H); r.setClearColor('#f5eee3'); r.autoClear = false; r.clear(); r.setScissorTest(true);
+const fig = await readFigure('../models/quibbo.bin');
+// pose, middle x, floor y, pixels per metre, turned by, height of the camera, only above this height
+for (const [k, x, fy, s, turn, cut = 0, tt = 1] of [['stand', 345, 505, 270, 48], ['head', 690, 565, 250, 58, 1.10], ['kick', 190, 962, 215, 60], ['crouch', 560, 940, 225, 34], ['gstand', 1045, 560, 252, 42, 0, 2.3], ['gball', 1395, 405, 205, 42, 0, 3], ['gpunch', 935, 930, 178, 58, 0, 3.9], ['gpool', 1310, 935, 235, 46, 0, 5]]) {
+  const sc = new THREE.Scene(), f = k[0] === 'g' ? new Glubbok() : new Quibbo(fig), w = 720, h = 720, cam = new THREE.PerspectiveCamera(16, 1, .1, 60), d = h / s / 2 / Math.tan(8 * Math.PI / 180), cy = .85;
+  f.o.rotation.y = turn * Math.PI / 180; f.t = tt; f.apply(P(LOOK[k === 'head' ? 'stand' : k])); sc.add(f.o); if (cut) f.sh.o.forEach((m) => { m.visible = false; });
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = 0; g.renderOrder = -3; sc.add(g);
+  cam.position.set(0, cy + Math.sin(.05) * d, Math.cos(.05) * d); cam.lookAt(0, cy, 0);
+  const vx = x - w / 2, vy = H - (fy - cy * s) - h / 2; r.setViewport(vx, vy, w, h); if (cut) r.setScissor(x - 105, vy + h / 2 + (cut - cy) * s, 250, h); else r.setScissor(0, 0, W, H); r.clearDepth(); r.render(sc, cam);
+}
+document.title = 'ok';
+</script></body></html>
