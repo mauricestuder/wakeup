@@ -49,16 +49,19 @@ export class FX {
 class Trail {
   constructor(o) {
     const n = this.n = 14, g = this.g = new THREE.BufferGeometry(), ix = [], uv = []; this.v = new Float32Array((n + 1) * 6); for (let i = 0; i <= n; i++) { uv.push(i / n, 0, i / n, 1); if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } g.setAttribute('position', new THREE.BufferAttribute(this.v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, ...DUO }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float k; varying vec2 v; float h(float x){ return fract(sin(x * 91.7) * 4375.5); } void main(){ float e = v.y, u = v.x; float row = floor(e * 7.), cut = h(row + 3.) * .55; if (u < cut * (1.4 - k * .4)) discard; bool ink = e > .90 || (fract(e * 7.) < .16 && u > cut + .12); gl_FragColor = vec4(ink ? vec3(.10, .086, .075) : vec3(1., .965, .875), 1.); if (!ink && h(row + 9.) < .25) discard; }' })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 30; o.add(this.m); this.p = []; this.a = new THREE.Vector3(); this.c = new THREE.Vector3();
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, ...DUO }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float k, duo; uniform vec3 duoC; varying vec2 v;
+      void main(){ float u = v.x, e = v.y - .5, env = .5 * pow(max(0., sin(3.1416 * pow(u, .70))), .7); if (abs(e) > env) discard; float q = e / max(env, .01), f = fwidth(q) + .02, ink = smoothstep(.80 - f, .80 + f, abs(q));
+        for (int i = 0; i < 3; i++) { float l = float(i) * .46 - .42, s = .12 + .13 * float(i == 1 ? 2 : i), w = .10 * smoothstep(s, s + .4, u) * smoothstep(1., .75, u); if (u > s) ink = max(ink, 1. - smoothstep(w - f * .5, w + f * .5, abs(q - l))); }
+        gl_FragColor = vec4(mix(mix(vec3(1., .965, .875), vec3(.10, .086, .075), ink), duoC, duo), max(ink, .88)); }` })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 30; o.add(this.m); this.p = []; this.a = new THREE.Vector3(); this.c = new THREE.Vector3();
   }
   push(a, c, w) { this.w = w; const l = this.p[this.p.length - 1]; if (l && Math.hypot(l[0] - a.x, l[1] - a.y) < .02) return; this.p.push([a.x, a.y, c.x, c.y, a.z - .14]); if (this.p.length > 9) this.p.shift(); }
   fade() { this.p.shift(); if (this.p.length) this.p.shift(); }
   draw() {
-    const P = this.p, n = this.n; this.m.visible = P.length > 2; if (!this.m.visible) return; const v = this.v, L = P.length - 1, W = .06 + this.w * .045, at = [];
+    const P = this.p, n = this.n; this.m.visible = P.length > 2; if (!this.m.visible) return; const v = this.v, L = P.length - 1, W = .09 + this.w * .055, at = [];
     for (let i = 0; i <= n; i++) { const u = i / n * L, j = Math.min(L - 1, Math.floor(u)), t = u - j, z = P[Math.max(0, j - 1)], a = P[j], b = P[j + 1], c = P[Math.min(L, j + 2)], cr = (k) => .5 * (2 * a[k] + (b[k] - z[k]) * t + (2 * z[k] - 5 * a[k] + 4 * b[k] - c[k]) * t * t + (3 * a[k] - z[k] - 3 * b[k] + c[k]) * t * t * t); at.push([cr(0), cr(1)]); }
     // the outer edge is the side away from the body
     let side = 0; const mid = at[n >> 1], C = P[L]; { const A = at[(n >> 1) - 1], B = at[(n >> 1) + 1], nx = -(B[1] - A[1]), ny = B[0] - A[0]; side = nx * (mid[0] - C[2]) + ny * (mid[1] - C[3]) < 0 ? -1 : 1; }
-    for (let i = 0; i <= n; i++) { const A = at[Math.max(0, i - 1)], B = at[Math.min(n, i + 1)], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1, w = W * (i / n) ** .6 * side, nx = -dy / d * w, ny = dx / d * w, [x, y] = at[i]; v.set([x - nx, y - ny, C[4], x + nx * .8, y + ny * .8, C[4]], i * 6); }
+    for (let i = 0; i <= n; i++) { const A = at[Math.max(0, i - 1)], B = at[Math.min(n, i + 1)], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1, w = W * side, nx = -dy / d * w, ny = dx / d * w, [x, y] = at[i]; v.set([x - nx, y - ny, C[4], x + nx * .8, y + ny * .8, C[4]], i * 6); }
     this.g.attributes.position.needsUpdate = true; this.m.material.uniforms.k.value = Math.min(1, P.length / 8);
   }
 }
