@@ -4,8 +4,8 @@
 // hands: [forward, up, side, elbow (+ lifts it), roll]   feet: [forward, up, side, heel up (+) or toes up (-), yaw, knee outwards]
 // fist: 0 open, 1 closed.  wrist: degrees, + bends the hand back (palm forward).  all: the whole body [pitch, yaw, roll, up].  face: [hurt, angry, mouth open]
 // size: how much bigger than normal [left hand, right hand, left foot, right foot], 0 is normal
-// goo: only for slime [melted to a puddle, rolled into a ball]   tongue: [how far out, up or down]
-export const PARTS = { hip: 3, hr: 3, ch: 3, hd: 3, lh: 5, rh: 5, lf: 6, rf: 6, fist: 2, wrist: 2, all: 4, face: 3, size: 4, goo: 2, tongue: 2 };
+// goo: only for slime [melted to a puddle, rolled into a ball, arms come out of the ball, a leg comes out of the ball]   tongue: [how far out, up or down]
+export const PARTS = { hip: 3, hr: 3, ch: 3, hd: 3, lh: 5, rh: 5, lf: 6, rf: 6, fist: 2, wrist: 2, all: 4, face: 3, size: 4, goo: 4, tongue: 2 };
 export const AT = {};
 let n = 0;
 for (const k in PARTS) { AT[k] = n; n += PARTS[k]; }
