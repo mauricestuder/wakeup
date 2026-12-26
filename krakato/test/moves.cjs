@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), { serve } = require('./shot.cjs'), f
 (async () => {
   const [s, url] = await serve(), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.goto(url + 'test/moves.html?w=quibbo&a=lp&t=0'); await p.waitForFunction(() => document.title === 'ok', null, { timeout: 60000 });
   const out = await p.evaluate(async () => {
-    const [{ LIMB }, { act }, { sample, pose, AT }, { readFigure, Quibbo, HEIGHT, TONGUE }, { Glubbok }, THREE] = await Promise.all(['../js/data.js', '../js/moves.js', '../js/pose.js', '../js/figure.js', '../js/slime.js', 'three'].map((f) => import(f))), R = {}, bad = [], P = pose({}), v = new THREE.Vector3();
+    const [{ LIMB }, { act, state, M, S }, { sample, pose, AT }, { readFigure, Quibbo, HEIGHT, TONGUE }, { Glubbok }, THREE] = await Promise.all(['../js/data.js', '../js/moves.js', '../js/pose.js', '../js/figure.js', '../js/slime.js', 'three'].map((f) => import(f))), R = {}, bad = [], P = pose({}), v = new THREE.Vector3();
     for (const w of ['quibbo', 'glubbok']) {
       const f = w === 'quibbo' ? new Quibbo(await readFigure('../models/quibbo.bin')) : new Glubbok(), k = w === 'quibbo' ? HEIGHT : 1, r = f.rig; R[w] = {};
       for (const [id, limb] of Object.entries(LIMB[w])) {
@@ -22,6 +22,8 @@ const { chromium } = require('playwright'), { serve } = require('./shot.cjs'), f
         R[w][id] = [far, Math.max(0, lo), hi].map((x) => +x.toFixed(2)); if (low > .16 && low < 9) bad.push(`${w} ${id} floats ${low.toFixed(2)}`); if (low < -.10) bad.push(`${w} ${id} is in the floor ${low.toFixed(2)}`);
       }
     }
+    // the frog's hands never go through each other, his head, his body or his legs, in no motion
+    const f = new Quibbo(await readFigure('../models/quibbo.bin')); for (const [set, of] of [[M, act], [S, state]]) for (const id of Object.keys(set.quibbo)) { let deep = 0, at = 0; for (let t = set === M ? -1 : 0; t <= (set === M ? 2 : 1); t += .025) { sample(P, of('quibbo', id), t); f.apply(P); const x = f.rig.apart(0); if (x > deep) { deep = x; at = t; } } if (deep > .05) bad.push(`quibbo ${id}: a hand goes ${(deep * 100).toFixed(0)} cm into him at ${at.toFixed(2)}`); }
     return { R, bad };
   });
   const { R, bad } = out; for (const w in R) { for (const c of ['', 'c', 'j']) for (const l of 'pk') { const [a, m, h] = ['l', 'm', 'h'].map((q) => R[w][c + q + l]); if (!a) continue; if (m[0] < a[0] - .02 && c !== 'j') bad.push(`${w} ${c}m${l} is shorter than ${c}l${l}: ${m[0]} ${a[0]}`); } }

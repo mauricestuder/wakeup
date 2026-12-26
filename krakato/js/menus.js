@@ -1,11 +1,11 @@
 // All pages of the sketchbook. Every page is a list of rows of real buttons: arrow keys or WASD move, Enter or Space chooses, Esc goes back. The mouse and Tab work too.
 import { FIGHTERS, LEVEL, WHO } from './data.js';
-import { COL, arrow, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
+import { COL, arrow, box, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
 import { PLACES, fetchPlace } from './stage.js';
 import { S, save } from './state.js';
 import { mixer, mute, muted } from './audio.js'; import { sfx } from './sounds.js';
 import { dev } from './boxes.js';
-const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b></button>`;
+const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b>${o.box ? box(o.seed) : ''}</button>`;
 // in practice, everywhere else only for developers, see boxes.js
 const boxText = () => (S.boxes ? 'Hide hitboxes' : 'Show hitboxes'), boxItem = (train) => (dev || train ? item('boxes', boxText(), { seed: 10 }) : ''), boxRow = (train) => (dev || train ? [['boxes']] : []);
 const back = (t = 'Back') => `<button class="back" data-id="back">${key('Esc')} ${t}</button>`;
@@ -63,7 +63,7 @@ export class Menus {
   boxes() { for (const b of this.o.querySelectorAll('[data-id=boxes] b')) b.textContent = boxText(); }
   loud() { return muted() ? 'Sound on' : 'Sound off'; }
   phone() {
-    this.app.scene('phone'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 300, { w: 7, seed: i + 4 })}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span><h2>${PLACES[id][0]}</h2></button>`;
+    this.app.scene('phone'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 300, { w: 7, seed: i + 4 })}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span>${box(i + 3)}<h2>${PLACES[id][0]}</h2></button>`;
     this.page('phone', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="show">${item('watch', 'Watch a fight', { cls: 'main on', seed: 4 })}<div class="cards">${C('ring', 0)}${C('temple', 1)}</div><p>To fight yourself, open this page on a PC with a keyboard.</p></div>`, [['watch'], ['p:ring', 'p:temple']]); this.marks();
   }
   watch() { this.page('watch', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1><div class="panel">${frame(400, 500, { w: 6, seed: 9 })}</div><div class="bar">${frame(900, 90, { w: 5, seed: 8, j: 4 })}${item('halt', 'Stop', { seed: 4 })}${item('arena', 'Other arena', { seed: 6 })}${item('mute', this.loud(), { seed: 8 })}${item('home', 'Menu', { seed: 12 })}${boxItem()}</div><p class="turn">Turn your phone for a bigger picture</p>`, [['halt', 'arena', 'mute', 'home'], ...boxRow()]); }
@@ -83,8 +83,8 @@ export class Menus {
     this.page('select', `<h2 class="head">${learn ? 'Who do you want to learn?' : 'Choose your fighter'}</h2>${P('quibbo', 0)}${P('glubbok', 1)}<div class="foot">${back()}<span class="hint">${key('Enter', 1)} Choose</span></div>`, [FIGHTERS], S.who);
   }
   place() {
-    this.how ??= 0; this.app.scene('place'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 270, { w: 4.5, seed: i + 4 })}${tape(i + 2)}${dashes()}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span><h2>${PLACES[id][0]}</h2><p>${PLACES[id][1]}</p></button>`;
-    const L = this.train ? HOW : LEVEL; this.page('place', `<h2 class="head">${this.train ? 'Practice' : 'Choose the arena'}</h2>${C('ring', 0)}${C('temple', 1)}<div class="levels${this.train ? ' four' : ''}"><span>${this.train ? `${WHO[FIGHTERS.find((w) => w !== S.who)].name}` : 'Computer'}</span>${L.map((t, i) => item('l:' + i, t, { seed: i + 14 })).join('')}</div><div class="start">${item('go', this.train ? 'Start' : 'Fight!', { cls: 'go', c: COL.yellow, seed: 5 })}</div><div class="foot">${back()}${this.train ? boxItem(true) : ''}</div>`, [['p:ring', 'p:temple'], [...L.map((_, i) => 'l:' + i), 'go'], ...(this.train ? boxRow(true) : [])], 'p:' + S.place); this.marks();
+    this.how ??= 0; this.app.scene('place'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 270, { w: 4.5, seed: i + 4 })}${tape(i + 2)}${dashes()}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span>${box(i + 3)}<h2>${PLACES[id][0]}</h2><p>${PLACES[id][1]}</p></button>`;
+    const L = this.train ? HOW : LEVEL; this.page('place', `<h2 class="head">${this.train ? 'Practice' : 'Choose the arena'}</h2>${C('ring', 0)}${C('temple', 1)}<div class="levels${this.train ? ' four' : ''}"><span>${this.train ? `${WHO[FIGHTERS.find((w) => w !== S.who)].name}` : 'Computer'}</span>${L.map((t, i) => item('l:' + i, t, { seed: i + 14, box: 1 })).join('')}</div><div class="start">${item('go', this.train ? 'Start' : 'Fight!', { cls: 'go', c: COL.yellow, seed: 5 })}</div><div class="foot">${back()}${this.train ? boxItem(true) : ''}</div>`, [['p:ring', 'p:temple'], [...L.map((_, i) => 'l:' + i), 'go'], ...(this.train ? boxRow(true) : [])], 'p:' + S.place); this.marks();
   }
   // a sheet of paper on top of everything
   sheet(html, rows, start) { this.stack.push({ rows: this.rows, el: this.el, root: this.root, old: document.activeElement }); const d = document.createElement('div'); d.className = 'veil'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = `<div class="sheet">${frame(780, 480, { w: 5, seed: 6 })}${tape(7)}${html}</div>`; this.o.append(d); this.root = d; this.setRows(rows, start); }

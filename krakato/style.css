@@ -95,7 +95,12 @@ svg { display: block; overflow: visible; }
 .levels > span { font-size: calc(var(--u) * 1.8); margin-right: calc(var(--u) * .6); }
 .levels .item { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 .levels .item .dashes { display: none; }
-.levels.four { gap: calc(var(--u) * .7); top: calc(var(--u) * 43); } .levels.four .item { font-size: calc(var(--u) * 2.5); }
+/* the boxes to tick: what is chosen has the tick */
+.box { display: block; overflow: visible; } .box .tick { opacity: 0; transform: scale(.4) rotate(-14deg); transform-origin: 45% 60%; } .on > .box .tick { opacity: 1; transform: none; transition: transform .2s cubic-bezier(.2, .9, .3, 1.7), opacity .06s; }
+.card .box { position: absolute; left: calc(var(--u) * 2); top: calc(var(--u) * 2); width: calc(var(--u) * 5.2); }
+.levels .item { display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * .7); } .levels .box { position: relative; width: calc(var(--u) * 3.1); flex: none; }
+#phone .card .box { left: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); width: calc(var(--u) * 2.8); }
+.levels.four { gap: calc(var(--u) * .3); top: calc(var(--u) * 43.2); } .levels.four .item { font-size: calc(var(--u) * 2.25); padding: calc(var(--u) * .5) calc(var(--u) * .8); gap: calc(var(--u) * .5); } .levels.four .box { width: calc(var(--u) * 2.5); }
 .levels p { color: var(--soft); min-width: calc(var(--u) * 16); }
 .levels.row .item.on::after { content: ''; position: absolute; }
 
