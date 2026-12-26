@@ -6,7 +6,7 @@ import { RULE as R, MOVES } from './data.js';
 import { blowOf, THROW } from './sim.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
-const name0 = (n) => (['puddle', 'geyser'].includes(n) ? 'dsp' : n);
+const name0 = (n) => (['puddle', 'geyser'].includes(n) ? 'dsp' : n === 'splash' || /^su\d$/.test(n) ? 'su' : n);
 // the same angle, but not more than half a turn away from another one: -360 and 0 look the same, so there must be no turning between them
 const near = (a, to) => a - Math.round((a - to) / 360) * 360;
 const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
@@ -62,7 +62,7 @@ export class Fighter {
   }
   // one step of the fight. draw() then shows a picture between two steps, so slow motion stays smooth
   update(p, f, o, dt) {
-    this.t += dt; const id = p.mv ? p.mv.id + p.stats.hits + '|' + (p.t <= 1 && p.seg === 0 ? (this.last = f.t) : this.last) : ''; p.n = id; if (p.walk && f.phase === 'fight') this.wp += p.vx * p.face / (this.slime ? .56 : .66);
+    const still = f.dark > 0 && f.by !== p.i; this.t += dt; const id = p.mv ? p.mv.id + p.stats.hits + '|' + (p.t <= 1 && p.seg === 0 ? (this.last = f.t) : this.last) : ''; p.n = id; if (p.walk && !still && f.phase === 'fight') this.wp += p.vx * p.face / (this.slime ? .56 : .66);
     this.old.set(this.out); this.think(p, f, o); this.from[ALL] = near(this.from[ALL], this.P[ALL]); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
     this.old[ALL] = near(this.old[ALL], this.out[ALL]);
     const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = clamp(p.x + this.off[0], -R.wall, R.wall) + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }

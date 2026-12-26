@@ -17,7 +17,7 @@ const { chromium } = require('playwright'), { serve } = require('./shot.cjs'), f
           else if (limb === 'tongue') { const q = f.tongue.tip; spot(0, q.z, q.y, .10); }
           else if (limb === 'ball') { spot(0, .74, .40, .42); }
           else if (limb === 'none') spot(0, .4, .2, .2);
-          if (id[0] !== 'j' && id !== 'dsp') low = Math.min(low, Math.min(r.p.footL.y - r.at.footL.y * (slime ? 1 : r.big[1]), r.p.footR.y - r.at.footR.y * (slime ? 1 : r.big[1])));
+          if (id[0] !== 'j' && id !== 'dsp' && id !== 'su6') low = Math.min(low, Math.min(r.p.footL.y - r.at.footL.y * (slime ? 1 : r.big[1]), r.p.footR.y - r.at.footR.y * (slime ? 1 : r.big[1])));
         }
         R[w][id] = [far, Math.max(0, lo), hi].map((x) => +x.toFixed(2)); if (low > .16 && low < 9) bad.push(`${w} ${id} floats ${low.toFixed(2)}`); if (low < -.10) bad.push(`${w} ${id} is in the floor ${low.toFixed(2)}`);
       }

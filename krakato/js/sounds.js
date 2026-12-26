@@ -61,6 +61,12 @@ export const sfx = {
   arm() { for (let i = 0; i < 5; i++) tone(70 + i * 16, .09, { type: 'sawtooth', vol: .13, to: 92 + i * 18, cut: 900, at: i * .07 }); blub(90, .18, .05); glorp(78, .32, .24, { to: 120 }); }, stretch() { noise(.26, { f: 380, to: 1900, vol: .50, q: 1.1, a: .06 }); tone(110, .24, { type: 'sawtooth', vol: .16, to: 420, cut: 1500 }); }, twang() { for (let i = 0; i < 4; i++) tone(260 - i * 36, .07, { type: 'triangle', vol: .18 - i * .035, to: 190 - i * 30, at: i * .06 }); blub(150, .10, .22); },
   puddle() { noise(.34, { f: 900, to: 220, vol: .40, q: 1.6 }); for (let i = 0; i < 7; i++) blub(r(80, 190), .15, i * .05); }, geyser() { noise(.42, { f: 300, to: 2100, vol: .50, a: .06, wet: .3 }); thump(90, .3, .5); blub(100, .26); blub(170, .2, .08); drops(7, .08, .2, .6); glorp(90, .34, .3, { to: 170, at: .04 }); },
 
+  // ---- super moves: the bar is full, the start, the wave ----
+  star(all) { (all ? [523, 659, 784, 1047] : [784, 1047]).forEach((f, i) => tone(f, all ? .4 : .2, { type: 'triangle', vol: .12, at: i * .07, wet: .3 })); },
+  full() { [392, 523, 659].forEach((f, i) => tone(f, .22, { type: 'triangle', vol: .13, at: i * .06, wet: .3 })); noise(.25, { f: 1200, to: 3600, vol: .08, a: .1 }); },
+  super(slime) { thump(52, .7, .8); crack(2600, .4, 0, .05); noise(.45, { f: 400, to: 3200, vol: .30, q: .8, a: .2, wet: .3 }); for (const [f, at] of [[147, 0], [220, .05], [294, .10], [440, .15]]) tone(f, .55, { type: 'sawtooth', vol: .07, to: f * 1.5, cut: 2200, wet: .3, at, a: .02 }); if (slime) { glorp(60, .5, .42, { to: 150, at: .05 }); for (let i = 0; i < 6; i++) blub(70 + i * 24, .16, .05 + i * .06); } else { croak(240, .12, .3, { to: 330, at: .04 }); croak(300, .34, .42, { mid: 420, to: 460, at: .17, wet: .2 }); } },
+  wave(stone) { floor(stone, 1.7); thump(48, .9, .8); noise(.75, { f: 260, to: 1700, vol: .60, q: .9, a: .08, wet: .4 }); noise(.6, { f: 1900, to: 500, vol: .26, q: 1.2, at: .16, a: .1 }); blub(80, .3); blub(130, .24, .07); drops(12, .09, .15, .7); },
+
   // ---- the fight itself ----
   bell(n = 1) { for (let i = 0; i < n; i++) for (const [f, v] of [[830, .16], [1245, .09], [2100, .06], [2900, .03]]) tone(f, 1.1, { vol: v, at: i * .24, wet: .3, a: .002 }); },
   // the big bronze bell of the temple
