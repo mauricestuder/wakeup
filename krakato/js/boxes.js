@@ -1,5 +1,5 @@
-// Only for developers: shows where a blow hits and where a body can be hit, with the same boxes that sim.js uses.
-// Put ?dev at the end of the address. Then the menus have "Show hitboxes", and the key H switches it too.
+// Shows where a blow hits and where a body can be hit, with the same boxes that sim.js uses.
+// Practice has "Show hitboxes" for everybody, and the key H switches it too. In real fights and in the main menu only for developers: put ?dev at the end of the address.
 import { Vector3 } from 'three';
 import { blowBox, bodyBox } from './sim.js';
 import { S } from './state.js';
@@ -9,10 +9,10 @@ const v = new Vector3();
 export class Boxes {
   constructor(game) {
     this.o = document.createElement('div'); this.o.id = 'boxes'; this.o.hidden = true; this.o.setAttribute('aria-hidden', 'true');
-    this.o.innerHTML = `<canvas></canvas><ul>${Object.values(LOOK).map(([c, t, dash]) => `<li><i class="${dash ? 'dash' : ''}" style="--c:${c}"></i>${t}</li>`).join('')}</ul>`; game.after(this.o); this.c = this.o.firstChild; this.x = this.c.getContext('2d');
+    this.o.innerHTML = `<canvas></canvas><ul>${Object.values(LOOK).map(([c, t, dash]) => `<li><i class="${dash ? 'dash' : ''}" style="--c:${c}"></i>${t}</li>`).join('')}<li class="off"><kbd>H</kbd>Hide</li></ul>`; game.after(this.o); this.c = this.o.firstChild; this.x = this.c.getContext('2d');
   }
   draw(G, view) {
-    const f = G.f, show = S.boxes && !!f && G.state === 'fight' && !(f.phase === 'over' && f.pt > 20); this.o.hidden = !show; if (!show) return;
+    const f = G.f, show = S.boxes && !!f && (dev || !!f.opt.train) && G.state === 'fight' && !(f.phase === 'over' && f.pt > 20); this.o.hidden = !show; if (!show) return;
     const k = Math.min(2, devicePixelRatio || 1), w = Math.round(view.w * k), h = Math.round(view.vh * k); if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; } this.x.clearRect(0, 0, w, h);
     // the picture shows a moment between two steps, the boxes move with it
     const at = f.p.map((p, i) => [G.F[i].x - G.F[i].x1, G.F[i].y - G.F[i].y1]);

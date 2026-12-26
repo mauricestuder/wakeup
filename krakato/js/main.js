@@ -29,7 +29,7 @@ ui.innerHTML = `<div class="load"><canvas></canvas><div class="bar">${swash('#e4
 { const c = ui.querySelector('canvas'); c.style.width = 'calc(var(--u) * 46)'; drawLogo(c, U() * 46, 'ink'); }
 const bar = (p) => ui.querySelector('.load')?.style.setProperty('--p', p);
 async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 4.7e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
-let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud')), boxes = dev ? new Boxes($('#game')) : null;
+let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
 
 // ---- the state of the game ----
 const G = { state: 'load', f: null, paused: false, acc: 0, hold: 0, slow: 0, rate: 1, brain: null, o: {}, ended: false, page: '' };
@@ -67,7 +67,7 @@ const menus = new Menus(ui, app);
 async function begin() {
   app.leave(); menus.clear(); if (G.state !== 'fight') G.state = 'wait'; root.classList.toggle('watching', !!G.o.watch); view.size(); const pl = S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff');
   const o = G.o, me = o.watch ? FIGHTERS[Math.random() < .5 ? 0 : 1] : S.who, you = FIGHTERS.find((w) => w !== me); G.f = newFight(me, you, { train: !!o.train }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; });
-  backEl.innerHTML = ''; const lv = o.watch ? 1.5 : S.level; G.bot = o.watch ? new Brain(0, lv) : null; G.brain = o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train }); hud.tip(!o.watch && (o.train || S.played < 3)); if (o.watch) { menus.watch(); awake(true); } letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
+  backEl.innerHTML = ''; const lv = o.watch ? 1.5 : S.level; G.bot = o.watch ? new Brain(0, lv) : null; G.brain = o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train }); hud.tip(!o.watch && (o.train || S.played < 3), o.train); if (o.watch) { menus.watch(); awake(true); } letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
   for (let i = 0; i < 2; i++) one(); view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
 }
 // one 60th of a second
@@ -128,11 +128,11 @@ function menuFrame(dt) {
   for (const q of F) { q.paint += clamp(q.want1 - q.paint, -dt * 2.6, dt * 1.7); q.fig.m.u.paint.value = q.paint; q.show_(dt); } view.draw();
 }
 let last = 0;
-function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes?.draw(G, view); }
-const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who); };
+function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes.draw(G, view); }
+const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who, !!G.o.train); };
 
 // ---- keys ----
-initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (dev && code === 'KeyH') return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
+initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (code === 'KeyH' && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
 // phones allow sound only after a whole tap, not at its beginning
 for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) pause(); else if (G.f && G.o.watch) awake(true); }); addEventListener('blur', pause); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone'); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 
