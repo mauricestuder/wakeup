@@ -12,12 +12,13 @@ import { NONE, THROW, blowOf, newFight, newRound, step, winner } from './sim.js'
 import { Brain, Dummy } from './ai.js';
 import { Hud } from './hud.js';
 import { DUMMY, Menus } from './menus.js';
-import { COL, bands, drawLogo, paper, swash } from './art.js';
+import { COL, bands, drawLogo, key, paper, swash } from './art.js';
 import { initInput, letGo, read } from './input.js';
 import { audioSleep, cheer, clap, initAudio, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
 import { S, save } from './state.js';
 import { Boxes, dev } from './boxes.js';
 import { Lesson } from './lesson.js';
+import { Finish } from './finish.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
 // a phone gets no fight of its own, only two bots to watch. Some phones say they have a fine pointer too, so small screens count as well
 const phone = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600), root = document.documentElement; root.classList.toggle('phone', phone); root.classList.toggle('dev', dev);
@@ -60,7 +61,7 @@ const app = {
   // the fight of the bots stands still or goes on
   halt() { if (G.state !== 'fight' || !G.o.watch) return false; G.paused = !G.paused; view.last = 0; return G.paused; },
   boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
-  leave() { root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  leave() { G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 
@@ -115,8 +116,19 @@ function happen(e) {
     case 'end': letGo(); if (e.ko) { G.hold = soft.matches ? .3 : .62; G.slow = 1.1; world.duo.value = 1; hud.shout('K.O.', { ms: 1500, w: 46, top: '16%', c: '#1a1613', ink: COL.cream }); sfx.ko(stone); setTimeout(() => { if (G.f === f && !G.paused) for (const i of [0, 1]) if (i !== e.win) sfx.faint(sl(i)); }, 650); cheer(1); clap(1); G.stage.cheer = 1; } else { hud.shout('Time!', { ms: 1100 }); pl === 'ring' ? sfx.bell(3) : sfx.gong(); } break;
   }
 }
+// the big finish: a film after the match, always. Enter, the button or a tap skips it
+function film(f) {
+  const w = winner(f), [W, L] = [G.F[w], G.F[1 - w]], h = $('#hud'), say = hud.words; G.hold = G.slow = G.acc = 0; world.duo.value = 0; say.innerHTML = ''; h.classList.add('film'); h.insertAdjacentHTML('beforeend', `<button class="skip" data-skip tabindex="-1">${phone ? '<b>Skip</b>' : key('Enter', 1) + ' Skip'}</button>`); letGo();
+  G.fin = new Finish(W, L, { fx, view, stage: G.stage, place: S.place, words: () => { if (f.perfect) sfx.perfect(); hud.shout(f.perfect ? 'Perfect!' : WHO[W.who].name + ' wins', { two: 1, ms: 1500, ink: COL[W.who], w: 80, low: 1 }); } });
+}
+function filmFrame(dt) {
+  const f = G.f, n = G.fin; if (G.paused) { view.draw(); return; } if (n.update(dt)) return filmed(); G.stage.update(dt * (n.stop > 0 ? 0 : 1), f); view.draw();
+}
+// the film is over: both stand where it ended
+function filmed() { const f = G.f, n = G.fin, w = winner(f), p = f.p[w], l = f.p[1 - w]; Object.assign(p, { x: G.F[w].x1, y: 0, st: 'free', t: 0, mv: null, face: n.d, vx: 0, vy: 0 }); Object.assign(l, { x: n.d * (n.last[0] > 1.5 ? -1 : 2.4), y: 0, st: 'ko', t: 99, mv: null, vx: 0, vy: 0 }); G.fin.over = true; f.pt = 205; G.acc = 0; one(); one(); }
 // a round is over: say who has won, then the next round or the last page
 function over(f) {
+  if (f.pt >= 64 && winner(f) >= 0 && !G.fin) return film(f);
   if (f.pt === 82) { if (f.perfect) sfx.perfect(); hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : WHO[f.p[f.win].who].name + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : COL[f.p[f.win].who], w: 80 }); if (f.win >= 0) { f.p[f.win].who === 'glubbok' ? sfx.glub(.4) : sfx.ribbit(.4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
   if (f.pt < 205) return; const w = winner(f); G.ended = true;
   if (w < 0) { app.wipe(() => { if (G.f !== f) return; newRound(f); G.F.forEach((q, i) => { q.reset(); q.face = i ? -1 : 1; }); fx.clear(); hud.round(); hud.tipOff(); G.ended = false; G.slow = 0; one(); view.follow(1, f, G.F[0], G.F[1], true); }); return; }
@@ -124,10 +136,10 @@ function over(f) {
   if (G.o.watch) { view.side = tall() ? 0 : .17; sfx.win(); clap(1); G.state = 'result'; menus.watched({ who: f.p[w].who, say: say[Math.floor(Math.random() * say.length)] }); return; }
   S.played++; if (w === 0) S.wins++; save(); view.side = .17; w === 0 ? (sfx.win(), clap(1)) : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, score: `${f.p[0].wins} : ${f.p[1].wins}` });
 }
-function draw(dt) { const f = G.f, al = clamp(G.acc), [a, b] = G.F; a.draw(al, dt); b.draw(al, dt); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.draw(); }
+function draw(dt) { const f = G.f, al = clamp(G.acc), [a, b] = G.F; if (G.fin?.over) { G.F[winner(f)].draw(al, dt); G.fin.update(dt); return view.draw(); } a.draw(al, dt); b.draw(al, dt); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.draw(); }
 function fightFrame(dt) {
-  const f = G.f; if (G.paused) { view.draw(); return; } let r = 1; if (G.hold > 0) { G.hold -= dt; r = 0; if (G.hold <= 0) world.duo.value = 0; } else if (G.slow > 0) { G.slow -= dt; r = .32; } else if (G.lesson) r = G.lesson.rate;
-  G.acc += dt * 60 * r; let n = 0; while (G.acc >= 1 && n++ < 4) { G.acc--; one(); if (G.hold > 0 || G.f !== f) break; } if (G.acc >= 1) G.acc = 0; if (G.f !== f) return; const d = dt * r; fx.update(d); G.stage.update(d, f); view.follow(dt * (r ? 1 : .15), f, G.F[0], G.F[1]); if (G.state === 'fight') hud.update(dt); if (G.lesson && !G.lesson.end) hud.lesson(G.lesson); draw(d);
+  const f = G.f; if (G.fin && !G.fin.over) return filmFrame(dt); if (G.paused) { view.draw(); return; } let r = 1; if (G.hold > 0) { G.hold -= dt; r = 0; if (G.hold <= 0) world.duo.value = 0; } else if (G.slow > 0) { G.slow -= dt; r = .32; } else if (G.lesson) r = G.lesson.rate;
+  G.acc += dt * 60 * r; let n = 0; while (G.acc >= 1 && n++ < 4) { G.acc--; one(); if (G.hold > 0 || G.f !== f || (G.fin && !G.fin.over)) break; } if (G.acc >= 1) G.acc = 0; if (G.f !== f || (G.fin && !G.fin.over)) return; const d = dt * r; fx.update(d); G.stage.update(d, f); view.follow(dt * (r ? 1 : .15), f, G.F[0], G.F[1]); if (G.state === 'fight') hud.update(dt); if (G.lesson && !G.lesson.end) hud.lesson(G.lesson); draw(d);
 }
 let act = 3;
 function menuFrame(dt) {
@@ -138,11 +150,13 @@ let last = 0;
 function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes.draw(G, view); }
 const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); sfx.back(); menus.pause(S.who, !!G.o.train); };
 
-const skip = () => { if (G.paused || app.wiping || G.f?.phase !== 'fight') return; sfx.move(); G.lesson?.skip(); };
+const skip = () => { if (G.fin && !G.fin.over && !G.paused && !app.wiping) { sfx.move(); G.fin.skip(); return; } if (G.paused || app.wiping || G.f?.phase !== 'fight') return; sfx.move(); G.lesson?.skip(); };
 $('#hud').addEventListener('click', (e) => { if (e.target.closest('[data-skip]')) skip(); });
+// on a phone a tap on the picture is enough
+addEventListener('click', (e) => { if (phone && G.fin && !G.fin.over && !e.target.closest('button')) skip(); });
 
 // ---- keys ----
-initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (code === 'KeyH' && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (G.lesson && (code === 'Enter' || code === 'NumpadEnter')) { e.preventDefault(); return skip(); } if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
+initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.fin && !G.fin.over && (code === 'Enter' || code === 'NumpadEnter' || code === 'Escape')) { e.preventDefault(); return skip(); } if (code === 'KeyH' && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (G.lesson && (code === 'Enter' || code === 'NumpadEnter')) { e.preventDefault(); return skip(); } if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
 // phones allow sound only after a whole tap, not at its beginning
 for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', () => { audioSleep(document.hidden); if (document.hidden) pause(); else if (G.f && G.o.watch) awake(true); }); addEventListener('blur', pause); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone'); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 

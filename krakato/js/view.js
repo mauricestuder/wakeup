@@ -25,7 +25,7 @@ export class View {
     const lim = Math.max(0, R.wall + 1.75 + (this.side ? 1 : 0) - h * asp / 2); x = Math.max(-lim, Math.min(lim, x)); if (snap) k = 1; this.x = lerp(this.x, x, k); this.h = lerp(this.h, h, h > this.h ? Math.min(1, k * 1.8) : k); y = this.h * .5 - .52; this.y = y + 0;
     this.shake *= Math.exp(-dt * 9); this.kick *= Math.exp(-dt * 8); this.place();
   }
-  place() { const s = this.shake * .045, t = this.t, d = this.h / 2 / TH, c = this.cam; c.position.set(this.x + this.kick + Math.sin(t * 71) * s, this.y + .85 + Math.sin(t * 83 + 1) * s, d); c.lookAt(this.x + this.kick, this.y + Math.sin(t * 77 + 2) * s * .6, 0); c.rotation.z += Math.sin(t * 59) * s * .05; c.updateMatrixWorld(); }
+  place() { const s = this.shake * .045, t = this.t, d = this.h / 2 / TH, c = this.cam; c.position.set(this.x + this.kick + Math.sin(t * 71) * s, this.y + .85 + Math.sin(t * 83 + 1) * s, d); c.lookAt(this.x + this.kick, this.y + Math.sin(t * 77 + 2) * s * .6, 0); c.rotation.z += Math.sin(t * 59) * s * .05 + (this.roll || 0); c.updateMatrixWorld(); }
   // the camera of the menus stands still
   still(h, y) { this.x = 0; this.h = h; this.y = y; this.shake = this.kick = 0; this.place(); }
   draw() { this.r.render(this.scene, this.cam); }
