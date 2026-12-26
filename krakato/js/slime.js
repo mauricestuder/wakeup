@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Rig } from './rig.js';
 import { AT } from './pose.js';
-import { cutMats, figureMats, hex, Splash, Streaks } from './ink.js';
+import { figureMats, hex, Splash, Streaks } from './ink.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ---- skeleton: broad shoulders, long arms ----
@@ -108,9 +108,6 @@ class Blob {
 // ---- how he is painted: light green on top, dark in the middle, a pale edge where light comes through, white-yellow spots ----
 const GOO = `
   uniform mat4 headM; uniform vec4 eyes; uniform float eyeK; uniform vec3 maw;
-  #ifdef CUT
-  uniform vec4 cut;
-  #endif
   float drop(vec2 p, vec2 c, vec2 r, float a){ p -= c; p = vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y) / r; p.y += .35 * p.x * p.x; return length(p); }
   void main(){
     vec3 n = normalize(vN), vd = normalize(cameraPosition - vW); float n1 = ns(vR * vec3(8., 3.4, 8.) + vec3(0., time * .30, 0.)), n2 = ns(vR * vec3(19., 11., 19.) + 3.), px = length(fwidth(vW)) * .7;
@@ -133,12 +130,7 @@ const GOO = `
     vec3 q = (headM * vec4(vW, 1.)).xyz; { float w = 1., on = eyeK * step(.02, q.z) * step(vA.w, .5) * step(length(q), .335); for (int i = 0; i < 2; i++) { float sd = i == 0 ? 1. : -1.; vec2 e = vec2(q.x * sd + eyes.x * sd, q.y - eyes.y); float d = drop(e, vec2(.070, .008), vec2(.030, .076 * mix(1., .12, eyes.z)), -.50), fw = .035; w = min(w, 1. - (1. - smoothstep(1. - fw, 1. + fw, d)) * on); } c = mix(${hex('#14130f')}, c, w); }
     // the mouth, only for the big finish. maw: half the width, half the height, how far below the middle of the head
     if (maw.x > .01 && q.z > .0 && vA.w < .5 && length(q) < .36) { vec2 e = (q.xy + vec2(0., maw.z)) / maw.xy; float d = length(e + .05 * sin(e.yx * 7.)); c = mix(${hex('#14130f')}, c, band(d, 1.)); c = mix(mix(${hex('#26352a')}, ${hex('#547842')}, band(-e.y - e.x * e.x * .5, .38)), c, band(d, .84)); if (d < 1.) t = .1; }
-    vec4 col = vec4(finish(c, t), 1.);
-    #ifdef CUT
-    float dc = dot(vec4(vW, 1.), cut); if (dc < 0.) discard;
-    if (!gl_FrontFacing) { float s = ns(vW * vec3(6., 6., 6.)) + .25 * ns(vW * 19.); col = vec4(finish(mix(mix(${hex('#a6c74f')}, ${hex('#d6e58a')}, band(s, .56)), ${hex('#547842')}, band(.30 - s, .0)), .8), 1.); } else if (dc < .016) col = vec4(finish(${hex('#1d2a1c')}, .1), 1.);
-    #endif
-    gl_FragColor = col;
+    gl_FragColor = vec4(finish(c, t), 1.);
   }`;
 
 // a drop: long, a little bent, thicker at one end
@@ -154,8 +146,6 @@ const tmp = V(), tmp2 = V(), back = V(), bq = new THREE.Quaternion(), lerp = (a,
 export class Glubbok {
   constructor() {
     this.rig = new Rig(BODY, true); this.o = new THREE.Group(); this.t = 0; this.headM = new THREE.Matrix4();
-    // only for the big finish: a belly like a balloon (its size in metres), somebody kicks from inside [side, up, forward, how much], a bigger head
-    this.belly = 0; this.poke = []; this.big = this.nod = 0;
     const m = this.m = figureMats({ headM: { value: new THREE.Matrix4() }, eyes: { value: new THREE.Vector4(0, 0, 0, 0) }, eyeK: { value: 1 }, maw: { value: new THREE.Vector3() }, line: { value: .0140 } }, 0, GOO);
     this.parts = [new Blob([m.fill, m.hull], 12000), new Blob([m.fill, m.hull], 10000), new Blob([m.fill, m.hull], 10000)]; for (const p of this.parts) this.o.add(...p.meshes);
     this.sh = new Streaks(this.o, 3); this.splash = [0, 1, 2].map((i) => new Splash(this.o, m.u, i));
@@ -164,7 +154,6 @@ export class Glubbok {
   apply(P, dt = 0) {
     this.t += dt; const r = this.rig; r.apply(P); const melt = Math.min(1, Math.max(0, P[AT.goo])), ball = Math.min(1, Math.max(0, P[AT.goo + 1])), p = r.p, t = this.t;
     const at = (bone, x, y, z) => { const v = V(x, y, z); const b = r.at[bone]; return v.add(b).sub(b).applyQuaternion(r.w[bone]).add(p[bone]); };
-    if (this.belly > .01) { const up = Math.max(0, this.belly - .34) * 1.25, out = Math.max(0, this.belly - .22); for (const n of r.names) { if (!/^(leg|shin|foot|toe)/.test(n)) p[n].y += up; if (/^(arm|fore|hand)/.test(n)) p[n].x += (n.endsWith('L') ? 1 : -1) * out * (n[0] === 'a' ? .55 : .85); } }
     this.jolt = Math.max(0, (this.jolt || 0) - dt * 2.6); const jo = this.jolt ** 1.5, wob = (i, k = 1) => 1 + Math.sin(t * 5.2 + i * 1.9) * .025 * k + Math.sin(t * 34 + i * 2.3) * .13 * jo;
     const body = [], add = (L, a, b, r1, r2, dark = 0, o = {}) => L.push({ a, b, r1, r2, dark, ...o });
     const g = 1 - Math.max(melt, ball), ga = Math.max(g, P[AT.goo + 2]), gl = Math.max(g, P[AT.goo + 3]), high = this.o.position.y > .10; if (g < .98) { const sq = lerp(.30, 1, g ** 1.4), arm = ga > g + .05, leg = gl > g + .05; for (const n of r.names) if (!(arm && /^(fore|hand)/.test(n)) && !(leg && /^(foot|toe)/.test(n))) p[n].y *= sq; }        // how much of the standing figure is left; arms and legs can come out of the ball on their own
@@ -172,8 +161,6 @@ export class Glubbok {
     const c = V(p.hips.x, 0, p.hips.z), heap = (v, q) => { v.x = lerp(v.x, c.x + (v.x - c.x) * lerp(1, 1.15, melt), q); return v; };
     const H = at('head', 0, .125, .05), head = V().copy(H); let hr = .232;
     if (g < 1) { const k = 1 - g, y = lerp(.47, .27, melt), f = lerp(.06, .22, melt); tmp.set(c.x, y, c.z + f); head.lerp(tmp, k); hr = lerp(hr, lerp(.262, .225, melt), k); }
-    if (this.big) { hr *= 1 + this.big; head.y += this.big * .16; }
-    if (this.belly > .01) { const b = this.belly, q = V(lerp(p.hips.x, p.chest.x, .4), Math.max(b * .86, lerp(p.hips.y, p.chest.y, .30)), lerp(p.hips.z, p.chest.z, .4) + b * .18); add(body, q, q, b * wob(4, .7), b * wob(4, .7), .02, { fy: wob(6, .7) * .98 }); add(body, V(q.x, q.y - b * .45, q.z), V(q.x, q.y - b * .5, q.z), b * .7, b * .7, .55); for (const [x, y, z, k] of this.poke) if (k > .02) { const n = V(x, y, z).normalize(), a = V().copy(q).addScaledVector(n, b * .8), e = V().copy(q).addScaledVector(n, b + k * .17); add(body, a, e, .15, .12, -.1, { k: .03 }); } const y = q.y + b * .98 + hr * .42; if (head.y < y) head.y = y; }
     // trunk
     if (g > .02) {
       const s = g * wob(7, .6), q3 = Math.sin(t * 2.1) * .012, q4 = Math.sin(t * 1.7 + 2) * .012;
@@ -213,7 +200,7 @@ export class Glubbok {
     // drops that fly around him and fall back
     back.set(0, 0, -.42).applyQuaternion(this.o.getWorldQuaternion(bq).invert());
     for (const [i, d] of this.drops.entries()) {
-      if (this.dry || (i > 5 && g < .5)) { d.o.visible = false; continue; }
+      if (i > 5 && g < .5) { d.o.visible = false; continue; }
       const u = (t * .21 + d.u) % 1, w = Math.sin(u * Math.PI) ** .6 * lerp(1, .7, 1 - g), o = d.o; o.visible = w > .1; if (!o.visible) continue;
       o.position.set(c.x + d.z * .5, Math.max(.05, lerp(lerp(.22, 1.72, d.l), lerp(lerp(.25, .85, d.l * 1.7), lerp(.15, .5, d.l * 1.7), melt), 1 - g) + Math.sin(u * 3.1) * .10), c.z + d.side * lerp(.42, .82, d.out) * lerp(1.15, 1.35, melt) * (.82 + .3 * u)); o.position.add(back); o.rotation.set(d.side * (1.05 - u * .7) + d.z * .4, 0, 0); { const q = w * (.60 + d.out * .60); o.scale.set(q * .98, q * 1.42, q * .98); } }
     // arms
@@ -230,32 +217,33 @@ export class Glubbok {
       for (let j = 0; j < 3; j++) { const v = (j - 1) * .118, x = j === 1 ? .015 : 0; add(L, h(.175 + x + .02 * o, v * (1 + .35 * o), -.035), h(.190 + x + .12 * o, v * (1 + .7 * o), .06 * fist), .080 * b, .076 * b, -.16 + j * .06, { k: .012 }); if (fist > .3) add(L, h(.175 + x, v, .085), h(.10, v * .95, .125), .064 * b * fist, .054 * b * fist, .06, { k: .012 }); }
       add(L, h(.045, -.120, .05), h(.150 + .03 * o, lerp(-.20, -.030, fist), .150 * fist + .03), .056 * b, .052 * b, -.14, { k: .011 });
     }
-    this.parts[0].build(body, CELL * (1 + Math.max(0, this.belly - .3) * .75), -.05); for (const i of [0, 1]) { const A = arms[i], l = A.length ? A.reduce((n, q) => Math.max(n, q.a.distanceTo(A[0].a), q.b.distanceTo(A[0].a)), 0) : 0; this.parts[i + 1].build(A, .027 * Math.max(1, Math.min(1.4, .72 + l * .30)), -.5, .015); } if (!this.isCut) this.parts.forEach((q, i) => { if (i) q.meshes.forEach((m) => { m.visible = arms[i - 1].length > 0; }); });
+    this.parts[0].build(body, CELL, -.05); for (const i of [0, 1]) { const A = arms[i], l = A.length ? A.reduce((n, q) => Math.max(n, q.a.distanceTo(A[0].a), q.b.distanceTo(A[0].a)), 0) : 0; this.parts[i + 1].build(A, .027 * Math.max(1, Math.min(1.4, .72 + l * .30)), -.5, .015); } this.parts.forEach((q, i) => { if (i) q.meshes.forEach((m) => { m.visible = arms[i - 1].length > 0; }); });
     this.sh.set([[p.footL, 1 - melt * .3], [p.footR, 1 - melt * .3], [c, .5 + (1 - g) * .8]], this.o.position.y);
     this.splash.forEach((q, i) => { const f = [p.footL, p.footR, c][i], k = i < 2 ? (i ? gl : g) * (1 - Math.min(1, Math.max(0, f.y - .12) * 9)) : (1 - g) * lerp(1.25, 1.75, melt); q.set(f, k, this.o.position.y); });
-    this.head = head; this.hq = this.hq || new THREE.Quaternion(); this.hq.copy(r.w.head); if (this.nod) this.hq.multiply(bq.setFromAxisAngle(tmp.set(1, 0, 0), -this.nod / 57.3));
+    this.head = head; this.hq = this.hq || new THREE.Quaternion(); this.hq.copy(r.w.head);
     this.eyes();
   }
-  // cut in two along a plane (n: up out of the cut, p: a point of it, in the world). Gives back the two parts, upper one first. split(null) joins them again
-  split(n, p) {
-    if (n && !this.half) this.half = [1, -1].map((s) => { const m = cutMats(this.m), o = this.parts.flatMap((b) => [m.fill, m.hull].map((q) => { const x = new THREE.Mesh(b.g, q); x.frustumCulled = false; this.o.add(x); return x; })); return { s, u: m.u, o }; });
-    this.isCut = !!n; for (const h of this.half || []) { for (const x of h.o) x.visible = !!n; if (n) { h.u.cut.value.set(n.x, n.y, n.z, -n.dot(p)).multiplyScalar(h.s); h.u.shift.value.identity(); } } for (const b of this.parts) for (const x of b.meshes) x.visible = !n; return this.half;
-  }
   // where the head is now, so the eyes stay on it
-  eyes() { this.o.updateMatrixWorld(true); this.headM.compose(this.head, this.hq, tmp2.setScalar(1 + this.big)).premultiply(this.o.matrixWorld); this.m.u.headM.value.copy(this.headM).invert(); }
+  eyes() { this.o.updateMatrixWorld(true); this.headM.compose(this.head, this.hq, tmp2.setScalar(1)).premultiply(this.o.matrixWorld); this.m.u.headM.value.copy(this.headM).invert(); }
 }
 
-// a small slime: a ball with eyes, for the big finish. x, y: where it is, look: degrees it is turned to the side, flat: how much it is squashed (below 0: long), eye: how far the eyes are closed, oh: how far the mouth is open
-export class Mini {
-  constructor(parent, size = 1, seed = 0) {
-    this.o = new THREE.Group(); this.o.scale.setScalar(size); parent.add(this.o); const m = this.m = figureMats({ headM: { value: new THREE.Matrix4() }, eyes: { value: new THREE.Vector4() }, eyeK: { value: 1 }, maw: { value: new THREE.Vector3() }, line: { value: .0140 } }, 0, GOO); this.b = new Blob([m.fill, m.hull], 6000); this.o.add(...this.b.meshes); this.sh = new Streaks(this.o, 1); this.t = seed * 3.1; this.s = seed; this.x = this.y = this.look = this.flat = this.eye = this.tilt = 0; this.oh = 1; this.size = size; this.M = new THREE.Matrix4(); this.o.visible = false;
+// only for the big finish: a fist as big as a house, and the arm that holds it. The fist is worked out once and then only gets bigger, the arm is new in every picture
+export class Giant {
+  constructor(parent) {
+    const mats = (line) => figureMats({ headM: { value: new THREE.Matrix4() }, eyes: { value: new THREE.Vector4() }, eyeK: { value: 0 }, maw: { value: new THREE.Vector3() }, line: { value: line } }, 0, GOO);
+    this.o = new THREE.Group(); this.g = new THREE.Group(); this.o.add(this.g); parent.add(this.o); this.m = mats(.02); this.n = mats(.02); this.fist = new Blob([this.m.fill, this.m.hull], 12000); this.arm = new Blob([this.n.fill, this.n.hull], 12000); this.g.add(...this.fist.meshes); this.o.add(...this.arm.meshes); this.t = 0; this.jolt = 0; this.o.visible = false;
+    // x: where it hits, y: up, z: to the viewer, who sees the curled fingers and the thumb over them
+    const L = [], add = (a, b, r1, r2, dark, k = .012) => L.push({ a: V(...a), b: V(...b), r1, r2, dark, k });
+    add([-.06, 0, -.01], [.075, 0, -.025], .128, .150, .30, .02); add([-.02, .05, -.03], [.08, .07, -.04], .10, .105, -.10); add([-.17, 0, -.02], [-.05, 0, -.01], .10, .125, .55, .02);
+    for (let j = 0; j < 4; j++) { const v = (1.5 - j) * .101, x = [.0, .016, .008, -.012][j]; add([.150 + x, v, -.05], [.188 + x, v * 1.02, .035], .061, .058, -.20 + j * .07, .008); add([.176 + x, v * 1.0, .088], [.085 + x, v * .97, .128], .055, .048, -.10 + j * .08, .007); }
+    add([-.005, .115, .070], [.055, .080, .150], .060, .057, -.16, .007); add([.060, .070, .162], [.128, -.012, .178], .053, .046, -.24, .006); this.fist.build(L, .0098, -9, .010);
   }
-  draw(dt) {
-    if (!this.o.visible) return; this.t += dt; const t = this.t, k = 1 - this.flat * .55, w = 1 + this.flat * .38, L = [], add = (a, b, r1, r2, dark, q = {}) => L.push({ a, b, r1, r2, dark, ...q }), q1 = Math.sin(t * 5 + this.s) * .012, l = this.tilt * .12;
-    add(V(0, .19 * k, 0), V(l * .5, .23 * k, 0), .275 * w, .265 * w, .30, { fy: k }); add(V(l, .37 * k + q1, .03), V(l, .34 * k + q1, .02), .250, .250, -.14, { k: .02 }); add(V(-.12 * w, .08, .13), V(.12 * w, .07, .12), .12 * w, .13 * w, -.05); add(V(.17 * w, .07, -.10), V(-.16 * w, .07, -.11), .13 * w, .12 * w, .45);
-    // a tuft on the head, and two stubs for arms
-    add(V(l, .60 * k + q1, -.02), V(l + Math.sin(t * 6 + this.s) * .04 - .05, .69 * k + q1, -.08), .050, .024, -.12, { k: .02 }); for (const s of [1, -1]) add(V(s * .26 * w, .24 * k, .05), V(s * (.38 + .02 * Math.sin(t * 7 + s)) * w, (.22 + .05 * Math.sin(t * 6 + s * 2)) * k, .10), .062, .055, .05, { k: .02 });
-    this.b.build(L, .027, -.02, .026); this.o.position.set(this.x, this.y, .1); this.o.rotation.y = this.look * Math.PI / 180; this.o.updateMatrixWorld(true); this.m.u.eyes.value.z = this.eye; this.m.u.maw.value.set(this.oh * .042, this.oh * .036, .088); this.m.u.headM.value.copy(this.M.makeTranslation(l, .38 * k + q1, .05).premultiply(this.o.matrixWorld)).invert(); this.sh.set([[V(0, 0, 0), .8]], this.y);
+  // S: shoulder, C: middle of the fist, R: how big it is, turn: which way it hits (degrees, 0: ahead), d: 1 or -1, flow: how far a lump of slime has come along the arm (0 to 1)
+  set(S, C, R, turn, d, flow, dt) {
+    this.t += dt; this.jolt = Math.max(0, this.jolt - dt * 1.6); const t = this.t, k = R / .235, a = turn / 57.3, w = Math.sin(t * 38) * .09 * this.jolt + Math.sin(t * 5) * .012; this.g.position.copy(C); this.g.rotation.z = a * d; this.g.scale.set(k * d * (1 + w), k * (1 - w), k); this.m.u.line.value = .012 + .011 * R; this.n.u.line.value = .012 + .006 * R;
+    const dir = V(Math.cos(a) * d, Math.sin(a), 0), W = V().copy(C).addScaledVector(dir, -R * .72), l = S.distanceTo(W), M = V().copy(W).addScaledVector(dir, -l * .42).lerp(V().copy(S).lerp(W, .5), .35), L = [], n = 9, at = (u) => { const q = 1 - u; return V().addScaledVector(S, q * q).addScaledVector(M, 2 * q * u).addScaledVector(W, u * u); }, r = (u) => lerp(.13, R * .43, u ** 1.7) * (1 + .5 * Math.exp(-(((u - flow) / .13) ** 2)) * (flow > 0 && flow < 1 ? 1 : 0) + .03 * Math.sin(u * 9 - t * 7));
+    for (let i = 0; i < n; i++) { const u = i / n, e = (i + 1) / n; L.push({ a: at(u), b: at(e), r1: r(u), r2: r(e), dark: .45 }); if (i % 2) { const q = r(u) * .5; L.push({ a: at(u).add(V(0, q, q * .8)), b: at(Math.min(1, e + .06)).add(V(0, q, q * .8)), r1: r(u) * .68, r2: r(e) * .66, dark: -.25, k: .02 }); } }
+    this.arm.build(L, Math.max(.030, .02 + .022 * R), -.02, .034);
   }
-  dispose() { this.o.removeFromParent(); this.b.g.dispose(); this.m.fill.dispose(); this.m.hull.dispose(); }
+  dispose() { this.o.removeFromParent(); for (const q of [this.fist.g, this.arm.g, this.m.fill, this.m.hull, this.n.fill, this.n.hull]) q.dispose(); }
 }
