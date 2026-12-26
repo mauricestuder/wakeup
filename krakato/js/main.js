@@ -112,7 +112,7 @@ function happen(e) {
     case 'grab': sfx.grab(sl(1 - e.i)); break;
     case 'tech': sfx.tech(); fx.block({ x: e.x, y: e.y, w: 2 }, 1); break;
     case 'fall': sfx.fall(sl(e.i), stone); fx.dust(e.x, 1.3); view.hit(.7); break;
-    case 'end': letGo(); if (e.ko) { G.hold = soft.matches ? .3 : .62; G.slow = 1.1; world.duo.value = 1; hud.shout('K.O.', { ms: 1500, w: 46, top: '16%', c: '#1a1613', ink: COL.cream }); sfx.ko(stone); setTimeout(() => G.f === f && !G.paused && sfx.faint(sl(1 - e.win)), 650); cheer(1); clap(1); G.stage.cheer = 1; } else { hud.shout('Time!', { ms: 1100 }); pl === 'ring' ? sfx.bell(3) : sfx.gong(); } break;
+    case 'end': letGo(); if (e.ko) { G.hold = soft.matches ? .3 : .62; G.slow = 1.1; world.duo.value = 1; hud.shout('K.O.', { ms: 1500, w: 46, top: '16%', c: '#1a1613', ink: COL.cream }); sfx.ko(stone); setTimeout(() => { if (G.f === f && !G.paused) for (const i of [0, 1]) if (i !== e.win) sfx.faint(sl(i)); }, 650); cheer(1); clap(1); G.stage.cheer = 1; } else { hud.shout('Time!', { ms: 1100 }); pl === 'ring' ? sfx.bell(3) : sfx.gong(); } break;
   }
 }
 // a round is over: say who has won, then the next round or the last page
