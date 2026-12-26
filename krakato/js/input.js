@@ -1,6 +1,6 @@
 // The keyboard. read() gives what sim.js wants for one step: { x, y, press }.
-// A controller can be added here later: fill x, y and push the same names (lp mp hp lk mk hk th sp) into the queue. Nothing else needs to know.
-const KEY = { KeyU: 'lp', KeyI: 'mp', KeyO: 'hp', KeyJ: 'lk', KeyK: 'mk', KeyL: 'hk', Space: 'sp' }, down = new Set();
+// A controller can be added here later: fill x, y and push the same names (lp mp hp lk mk hk th sp su) into the queue. Nothing else needs to know.
+const KEY = { KeyU: 'lp', KeyI: 'mp', KeyO: 'hp', KeyJ: 'lk', KeyK: 'mk', KeyL: 'hk', Space: 'sp', KeyE: 'su' }, down = new Set();
 // every press and release waits here in its order until the fight has seen it, so that even the quickest tap on a slow computer counts
 let queue = [];
 const turn = ([c, on]) => { if (on) down.add(c); else down.delete(c); }, flush = () => { queue.forEach(turn); queue = []; };

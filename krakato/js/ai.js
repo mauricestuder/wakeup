@@ -1,8 +1,8 @@
 // The computer's brain. It sees the fight a little late, like a person, decides every few steps, and remembers what you do often.
 import { blowOf, reach, top, NONE } from './sim.js';
 import { RULE } from './data.js';
-// see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains, spam: wits against somebody who does the same thing over and over
-export const BRAIN = [{ see: 32, wits: .18, rest: 38, combo: .08, special: .2, spam: .18 }, { see: 22, wits: .42, rest: 21, combo: .33, special: .5, spam: .9 }, { see: 16, wits: .70, rest: 11, combo: .7, special: .8, spam: .93 }];
+// see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains, spam: wits against somebody who does the same thing over and over, super: how often it thinks of the super move
+export const BRAIN = [{ see: 32, wits: .18, rest: 38, combo: .08, special: .2, spam: .18, super: .25 }, { see: 22, wits: .42, rest: 21, combo: .33, special: .5, spam: .9, super: .5 }, { see: 16, wits: .70, rest: 11, combo: .7, special: .8, spam: .93, super: .85 }];
 // 0 to 2, and everything in between
 const between = (v) => { const i = Math.min(1, Math.floor(v)), a = BRAIN[i], b = BRAIN[i + 1], t = v - i, o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.see = Math.round(o.see); return o; };
 // habits: how much somebody likes to come near, jump, throw, wait
@@ -10,13 +10,17 @@ const LIKE = { quibbo: { near: 1.4, jump: 1.1, th: .8, wait: .5, sp: .7, quick: 
 export class Brain {
   constructor(i, level = 1, rnd = Math.random, o = {}) { this.i = i; this.b = { ...between(level), ...o }; this.rnd = rnd; this.seen = []; this.plan = null; this.wait = 0; this.mem = { low: 1, over: .6, high: 2, throw: .8, jump: .8 }; this.last = -1; this.tapped = 0; this.rep = 0; this.repId = ''; }
   pick(w) { let s = 0; for (const k in w) s += Math.max(0, w[k]); let r = this.rnd() * s; for (const k in w) { r -= Math.max(0, w[k]); if (r <= 0) return k; } return Object.keys(w)[0]; }
-  think(f) {
-    const me = f.p[this.i], you = f.p[1 - this.i], B = this.b, rnd = this.rnd, L = LIKE[me.who], b = blowOf(you), out = { x: 0, y: 0, press: [] }, fwd = me.face, d = Math.abs(me.x - you.x);
-    // what was to be seen a moment ago
+  // what was to be seen a moment ago
+  look(f) {
+    const you = f.p[1 - this.i], b = blowOf(you);
     this.seen.push({ st: you.st, id: you.mv?.id, seg: you.seg, t: you.t, low: b?.low, over: b?.over, grab: b?.grab, flat: b?.flat, air: you.y > .3, block: you.block, sq: you.low, n: you.mv ? f.t - you.t : 0, b: b && !b.none ? b : null, rank: you.mv?.rank });
-    if (this.seen.length > B.see + 1) this.seen.shift(); const s = this.seen[0]; this.duck = s.sq;
+    if (this.seen.length > this.b.see + 1) this.seen.shift(); return this.seen[0];
+  }
+  think(f) {
+    const me = f.p[this.i], you = f.p[1 - this.i], B = this.b, rnd = this.rnd, L = LIKE[me.who], b = blowOf(you), out = { x: 0, y: 0, press: [] }, fwd = me.face, d = Math.abs(me.x - you.x), s = this.look(f); this.duck = s.sq;
+    const big = me.power >= 1 && d < (me.who === 'quibbo' ? 2.5 : 3.6) && you.y <= 0;
     if (s.n && s.n !== this.last && (s.b || s.flat)) {
-      this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.rep = s.id === this.repId ? this.rep + 1 : 0; const wits = this.rep >= 2 ? B.spam : B.wits; this.good = rnd() < wits; this.repId = s.id; this.repN = f.t; this.repB = s.b; this.repLow = s.low; this.repAir = s.air;
+      this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.rep = s.id === this.repId ? this.rep + 1 : 0; const wits = this.rep >= 2 ? B.spam : B.wits + (s.rank === 5 ? .2 : 0); this.good = rnd() < wits; this.repId = s.id; this.repN = f.t; this.repB = s.b; this.repLow = s.low; this.repAir = s.air;
       this.idea = this.pick({ block: 1.4, hit: 1.2, jump: s.low && !s.air ? 1 : 0, none: 2.2 * (1 - wits) });
     }
     const again = this.rep >= 2 && f.t - this.repN < 75, wits = again ? B.spam : B.wits;       // the same thing over and over
@@ -24,6 +28,7 @@ export class Brain {
     if (me.st === 'attack' && me.touch && !this.chained) {
       this.chained = true; if (rnd() < B.combo) {
         const c = me.mv.rank, hit = you.st === 'hit' || you.st === 'fly', lowly = me.mv.crouch, id = c === 1 ? this.pick({ lp: me.chain < 1 ? .8 : 0, mp: 1, mk: 1, cmk: 1, hp: hit ? .5 : 0 }) : c === 2 ? (hit || rnd() < .25 ? this.pick({ hp: 1, hk: this.duck ? 0 : 1, chk: 1, chp: d < 1.4 ? .8 : 0, sp: B.special }) : null) : c === 3 && hit && you.st !== 'fly' && rnd() < B.special ? 'sp' : null;
+        if (big && hit && you.st !== 'fly' && c > 1 && c < 5 && rnd() < B.super) return this.press(me, 'su', out);
         void lowly; if (id && (id === 'sp' || d < reach(me.M[id].seq[0], you) + me.M[id].seq[0].go + .1)) { this.press(me, id, out); return out; }
       }
     }
@@ -34,6 +39,7 @@ export class Brain {
     if (me.st === 'blocked' || (danger && this.good && (me.st === 'free' || me.st === 'land'))) {
       if (s.grab && danger) { out.press.push(rnd() < .5 ? 'th' : 'lp'); return out; }
       if (s.flat && me.st === 'free') { if (d < reach(me.M.cmk.seq[0], me) - .1 && rnd() < .4) return this.press(me, this.pick({ clk: 1, cmk: 1.4, chk: .4 }), out); out.y = d < 1.7 ? 1 : 0; if (out.y) { this.airhit = 1; return out; } out.x = -fwd; return out; }
+      if (s.id === 'su' && you.who === 'glubbok' && me.st === 'free' && left < 9 && left > -4 && rnd() < .12) { out.y = 1; out.x = d > 1.6 ? fwd : 0; this.airhit = 1; return out; }
       if (s.id === 'sp' && me.st === 'free' && left > 4 && d > 1.5) { if (you.who === 'glubbok') { if (rnd() < .5) { out.y = 1; out.x = fwd; this.airhit = 1; return out; } } else if (me.d.crouch < s.b.y[0]) { out.y = -1; return out; } }
       const up = me.st === 'free' && this.above(me, you, out); if (up) return up;
       out.x = -Math.sign(you.x - me.x) || -fwd; out.y = s.over || s.air ? 0 : s.low ? -1 : s.b && s.b.y[0] > me.d.crouch ? -1 : 0; return out;
@@ -52,9 +58,10 @@ export class Brain {
       if (this.idea === 'block' && d < 2.0 && rnd() < .92) { out.x = -fwd; out.y = this.repLow ? -1 : 0; return out; }
     }
     // they missed or their attack was blocked: hit back
-    if (you.st === 'attack' && b && !b.none && you.t > b.s + b.a && you.seg === you.mv.seq.length - 1 && this.punished !== you.mv + f.t - you.t) { const free = b.s + b.a + b.r - you.t; if (you.y > .15) { if (d < 2 && this.good) out.x = d > 1.35 ? fwd : 0; return out; } if (free > 8 && rnd() < wits * .30) { const id = this.fits(me, you, d, free, 'hard'); if (id) { this.plan = null; return this.press(me, id, out); } } }
+    if (you.st === 'attack' && b && !b.none && you.t > b.s + b.a && you.seg === you.mv.seq.length - 1 && this.punished !== you.mv + f.t - you.t) { const free = b.s + b.a + b.r - you.t; if (you.y > .15) { if (d < 2 && this.good) out.x = d > 1.35 ? fwd : 0; return out; } if (big && free > 20 && rnd() < wits * B.super * .3) return this.press(me, 'su', out); if (free > 8 && rnd() < wits * .30) { const id = this.fits(me, you, d, free, 'hard'); if (id) { this.plan = null; return this.press(me, id, out); } } }
     if (you.st === 'lie' || you.st === 'rise') { if (d < 1.3) out.x = -fwd; else if (d > 2) out.x = fwd; return out; }
     if (this.wait > 0) { this.wait--; if (this.plan) this.move(out, fwd, d); return out; }
+    if (big && !['lie', 'rise', 'fly'].includes(you.st) && rnd() < B.super * .10) return this.press(me, 'su', out);
     this.wait = Math.round(B.rest * L.quick * (.4 + rnd() * 1.2)); const mine = me.who === 'glubbok' ? 1.95 : 1.68, m = this.mem, sum = m.low + m.over + m.high + m.throw + m.jump;
     if (d > mine + .75) this.plan = this.pick({ go: 2.2 * L.near, dash: 1.0 * L.near * (.3 + .7 * B.wits), stay: .45 * L.wait, jump: .3 * L.jump, special: d < reach(me.M.sp.seq[0], you) ? B.special * .6 * L.sp : 0, slide: me.who === 'glubbok' && d < 3.2 ? .22 * B.special : 0 });
     else if (d > mine) this.plan = this.pick({ go: 1.3 * L.near, stay: .5 * L.wait, back: .35 * L.wait, hit: 1.5, jump: .4 * L.jump, special: .45 * B.special * L.sp, dash: .4 * L.near, slide: me.who === 'glubbok' ? .25 * B.special : 0 });
@@ -81,7 +88,7 @@ export class Brain {
   }
   press(me, id, out) { out.x = 0; if (id[0] === 'c') { out.y = -1; out.press.push(id.slice(1)); } else if (id === 'dsp') { out.y = -1; out.press.push('sp'); } else { out.y = 0; out.press.push(id); } return out; }
   act(f) {
-    const me = f.p[this.i], you = f.p[1 - this.i]; if (f.phase !== 'fight' || f.stop > 0) return { ...NONE, press: [] };
+    const me = f.p[this.i], you = f.p[1 - this.i]; if (f.phase !== 'fight' || f.stop > 0) return { ...NONE, press: [] }; if (f.dark > 0) { this.look(f); return { ...NONE, press: [] }; }
     if (me.st === 'air' && this.airhit) { const d = Math.abs(me.x - you.x); if (me.vy < .03 && d < 2.3) { this.airhit = 0; const id = this.pick({ mp: 1, hp: 1, mk: 1.2, hk: 1.4, lk: .4 }); return { x: 0, y: 0, press: [id] }; } return { ...NONE, press: [] }; }
     return this.think(f);
   }
