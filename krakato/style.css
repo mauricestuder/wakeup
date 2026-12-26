@@ -91,6 +91,7 @@ svg { display: block; overflow: visible; }
 .levels > span { font-size: calc(var(--u) * 1.8); margin-right: calc(var(--u) * .6); }
 .levels .item { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 .levels .item .dashes { display: none; }
+.levels.four { gap: calc(var(--u) * .7); top: calc(var(--u) * 43); } .levels.four .item { font-size: calc(var(--u) * 2.5); }
 .levels p { color: var(--soft); min-width: calc(var(--u) * 16); }
 .levels.row .item.on::after { content: ''; position: absolute; }
 
@@ -169,11 +170,11 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .sheet > .frame, .sheet > .tape { z-index: 0; } .face .disc { position: absolute; inset: 0; } .face img { -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); mask: linear-gradient(#000, #000) 0 0 / 100% 52% no-repeat, radial-gradient(circle at 50% 50%, #000 0 42%, transparent 42.5%); }
 .load canvas { display: block; margin: 0 auto; } .load .bar .swash:first-child { clip-path: none; }
 
-/* ---- hitboxes, only for developers ---- */
+/* ---- hitboxes, in practice and for developers ---- */
 #boxes canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #boxes ul { position: absolute; left: calc(var(--u) * 1.5); bottom: calc(var(--u) * 1.5); display: grid; gap: calc(var(--u) * .5); margin: 0; padding: calc(var(--u) * .8) calc(var(--u) * 1.4); list-style: none; background: var(--paper); border: calc(var(--u) * .25) solid #1a1613; font-size: calc(var(--u) * 1.7); line-height: 1.15; white-space: nowrap; }
 #boxes li { display: flex; align-items: center; gap: .5em; } #boxes i { width: 1.3em; height: .9em; border: .16em solid var(--c); background: color-mix(in srgb, var(--c) 35%, transparent); outline: .09em solid #1a1613; } #boxes i.dash { border-style: dashed; background: none; } #boxes li:nth-child(3) i { background: #8d8577; }
-#boxes:not([hidden]) ~ #hud .tip { display: none; } #title [data-id=boxes] { font-size: calc(var(--u) * 2.2); padding-block: calc(var(--u) * .3); }
+#boxes:not([hidden]) ~ #hud .tip { display: none; } .phone #boxes .off { display: none; } #boxes kbd { min-width: 0; font-size: calc(var(--u) * 1.2); } .foot [data-id=boxes] { font-size: calc(var(--u) * 2.4); } #title [data-id=boxes] { font-size: calc(var(--u) * 2.2); padding-block: calc(var(--u) * .3); }
 
 /* ---- phones: only watching ---- */
 .phone #boxes ul { bottom: calc(var(--u) * 10); }
