@@ -17,10 +17,16 @@ export const BODY = (() => {
 })();
 
 // ---- the surface ----
-const CELL = .037, MAXN = 64 * 64 * 64, F = new Float32Array(MAXN), T = new Float32Array(MAXN), IDX = new Int32Array(MAXN);
+const CELL = .037, MAXN = 64 * 64 * 64, F = new Float64Array(MAXN), T = new Float64Array(MAXN), IDX = new Int32Array(MAXN);
 // exp(-x), looked up instead of worked out: x from -8 to 3.6, joined softly to 0 at the end
-const TAB = 256, EXP = Float32Array.from({ length: Math.ceil(TAB * 11.5) }, (_, i) => Math.max(0, Math.exp(-(i / TAB - 8)) - Math.exp(-3.5)));
-const EA = [0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3], EB = [1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7];
+const TAB = 256, EXP = Float64Array.from({ length: Math.ceil(TAB * 11.5) + 2 }, (_, i) => Math.max(0, Math.exp(-(i / TAB - 8)) - Math.exp(-3.5)));
+// the logarithm, from the bits of the number: its power of two, and a table for the rest
+const FF = new Float32Array(1), FI = new Int32Array(FF.buffer), LOG = Float64Array.from({ length: 4096 }, (_, i) => Math.log(1 + (i + .5) / 4096) - 127 * Math.LN2);
+// for every row the part where he is, the cells with a point of the surface, and how the corners of a cell lie in the grid
+const LO = new Int32Array(MAXN), HI = new Int32Array(MAXN), CELLS = new Int32Array(12000), IN = new Uint8Array(12000), OFF = new Int32Array(8), CO = new Float64Array(8), WE = new Float64Array(8);
+const EA = Int32Array.of(0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3), EB = Int32Array.of(1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7);
+// for each way a cell can be cut: how many of its 12 edges, and which
+const CUTS = new Uint8Array(256 * 13); for (let m = 0; m < 256; m++) for (let q = 0; q < 12; q++) if ((m >> EA[q] & 1) !== (m >> EB[q] & 1)) CUTS[m * 13 + ++CUTS[m * 13]] = q;
 class Blob {
   constructor(mats, max = 9000) {
     this.max = max; const g = this.g = new THREE.BufferGeometry();
@@ -34,37 +40,67 @@ class Blob {
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const K = KK, REACH = KK * 3.5;
     for (const q of balls) { const r = Math.max(q.r1, q.r2) * Math.max(q.fx || 1, q.fy || 1, q.fz || 1) + KK * 2; for (const p of [q.a, q.b]) { x0 = Math.min(x0, p.x - r); y0 = Math.min(y0, p.y - r); z0 = Math.min(z0, p.z - r); x1 = Math.max(x1, p.x + r); y1 = Math.max(y1, p.y + r); z1 = Math.max(z1, p.z + r); } }
     y0 = Math.max(y0, floor - cell * 1.01); let h = cell, nx, ny, nz; for (;;) { nx = Math.ceil((x1 - x0) / h) + 2; ny = Math.ceil((y1 - y0) / h) + 2; nz = Math.ceil((z1 - z0) / h) + 2; if (nx * ny * nz < MAXN) break; h *= 1.1; }
-    const n = nx * ny * nz, sy = nx, sz = nx * ny; F.fill(0, 0, n); T.fill(0, 0, n);
+    const n = nx * ny * nz, sy = nx, sz = nx * ny; F.fill(0, 0, n); T.fill(0, 0, n); LO.fill(nx, 0, ny * nz); HI.fill(-1, 0, ny * nz);
     // every ball adds itself where it matters. The sum of exp(-distance / K) joins them softly
     for (const q of balls) {
-      const { a, b, r1, r2 } = q, dk = q.dark || 0, sx = 1 / (q.fx || 1), syy = 1 / (q.fy || 1), szz = 1 / (q.fz || 1), flat = !!(q.fx || q.fy || q.fz), ik = TAB * KK / (q.k || KK), far = Math.max(r1, r2) + REACH, far2 = flat ? 1e9 : far * far, tk = 1 / KK;
-      const rm = Math.max(r1, r2), Rx = rm * (q.fx || 1) + REACH, Ry = rm * (q.fy || 1) + REACH, Rz = rm * (q.fz || 1) + REACH, i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - Rx - x0) / h)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a.x, b.x) + Rx - x0) / h)), j0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - Ry - y0) / h)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a.y, b.y) + Ry - y0) / h)), k0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - Rz - z0) / h)), k1 = Math.min(nz - 1, Math.ceil((Math.max(a.z, b.z) + Rz - z0) / h));
-      const bx = (b.x - a.x) * sx, by = (b.y - a.y) * syy, bz = (b.z - a.z) * szz, bb = bx * bx + by * by + bz * bz || 1e-9, dr = r2 - r1;
-      for (let k = k0; k <= k1; k++) { const pz = (z0 + k * h - a.z) * szz; for (let j = j0; j <= j1; j++) { const py = (y0 + j * h - a.y) * syy; let o = k * sz + j * sy + i0; for (let i = i0; i <= i1; i++, o++) {
-        const px = (x0 + i * h - a.x) * sx; let t = (px * bx + py * by + pz * bz) / bb; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - bx * t, ey = py - by * t, ez = pz - bz * t, dd = ex * ex + ey * ey + ez * ez; if (dd > far2) continue;
-        let l = Math.sqrt(dd), d = l - r1 - dr * t; if (flat) { const u = ex * sx, v = ey * syy, w = ez * szz; d *= l / (Math.sqrt(u * u + v * v + w * w) + 1e-6); }
-        if (d < REACH) { let z = (d * tk * ik | 0) + TAB * 8; if (z < 0) z = 0; const e = z < EXP.length ? EXP[z] : 0; F[o] += e; T[o] += e * dk; }
-      } } }
+      const { a, b, r1, r2 } = q, dk = q.dark || 0, fx = q.fx || 1, fy = q.fy || 1, fz = q.fz || 1, sx = 1 / fx, syy = 1 / fy, szz = 1 / fz, flat = !!(q.fx || q.fy || q.fz), kk = q.k || KK, reach = Math.min(REACH, kk * 3.5), ik = TAB / kk;
+      // far: further away than this it adds nothing. A flat one is measured in its own stretched space
+      const rm = Math.max(r1, r2), far = rm + (flat ? reach / Math.min(fx, fy, fz) : reach), far2 = far * far, Rx = rm * fx + reach, Ry = rm * fy + reach, Rz = rm * fz + reach, X0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - Rx - x0) / h)), X1 = Math.min(nx - 1, Math.ceil((Math.max(a.x, b.x) + Rx - x0) / h)), j0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - Ry - y0) / h)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a.y, b.y) + Ry - y0) / h)), k0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - Rz - z0) / h)), k1 = Math.min(nz - 1, Math.ceil((Math.max(a.z, b.z) + Rz - z0) / h));
+      const bx = (b.x - a.x) * sx, by = (b.y - a.y) * syy, bz = (b.z - a.z) * szz, bb = bx * bx + by * by + bz * bz || 1e-9, ib = 1 / bb, dr = r2 - r1, hs = h * sx, ih = 1 / hs, ax = (x0 - a.x) * sx, A = 1 - bx * bx * ib;
+      for (let k = k0; k <= k1; k++) { const pz = (z0 + k * h - a.z) * szz; for (let j = j0; j <= j1; j++) {
+        const py = (y0 + j * h - a.y) * syy, yz = py * py + pz * pz, dot = py * by + pz * bz;
+        // the part of this row that is near enough: around the two ends, and around the bar between them
+        let u = 1e9, w = -1e9, r = far2 - yz; if (r > 0) { r = Math.sqrt(r); u = -r; w = r; } r = far2 - (py - by) * (py - by) - (pz - bz) * (pz - bz); if (r > 0) { r = Math.sqrt(r); if (bx - r < u) u = bx - r; if (bx + r > w) w = bx + r; }
+        if (A > 1e-6) { const B = dot * bx * ib, C = yz - dot * dot * ib - far2, D = B * B + A * -C; if (D > 0) { r = Math.sqrt(D); let m0 = (B - r) / A, m1 = (B + r) / A; if (bx > 1e-9) { m0 = Math.max(m0, -dot / bx); m1 = Math.min(m1, (bb - dot) / bx); } else if (bx < -1e-9) { m0 = Math.max(m0, (bb - dot) / bx); m1 = Math.min(m1, -dot / bx); } else if (dot < 0 || dot > bb) m1 = m0 - 1; if (m0 <= m1) { if (m0 < u) u = m0; if (m1 > w) w = m1; } } }
+        if (u > w) continue; const i0 = Math.max(X0, Math.floor((u - ax) * ih)), i1 = Math.min(X1, Math.ceil((w - ax) * ih)), row = k * ny + j; if (i0 > i1) continue; if (i0 < LO[row]) LO[row] = i0; if (i1 > HI[row]) HI[row] = i1;
+        // round and flat balls each have a loop of their own
+        let i = i0, o = k * sz + j * sy + i0;
+        if (flat) for (; i <= i1; i++, o++) {
+          const px = ax + i * hs; let t = (px * bx + dot) * ib; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - bx * t, ey = py - by * t, ez = pz - bz * t, l = Math.sqrt(ex * ex + ey * ey + ez * ez), u = ex * sx, v = ey * syy, w = ez * szz, d = (l - r1 - dr * t) * l / (Math.sqrt(u * u + v * v + w * w) + 1e-6);
+          if (d < reach) { let z = (d * ik | 0) + TAB * 8; if (z < 0) z = 0; const e = EXP[z]; F[o] += e; T[o] += e * dk; }
+        } else for (; i <= i1; i++, o++) {
+          const px = ax + i * hs; let t = (px * bx + dot) * ib; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - bx * t, ey = py - by * t, ez = pz - bz * t, d = Math.sqrt(ex * ex + ey * ey + ez * ez) - r1 - dr * t;
+          if (d < reach) { let z = (d * ik | 0) + TAB * 8; if (z < 0) z = 0; const e = EXP[z]; F[o] += e; T[o] += e * dk; }
+        }
+      } }
     }
-    for (let o = 0; o < n; o++) { const f = F[o]; if (f > 1e-4) { T[o] /= f; F[o] = f > 1500 ? -K * 7.3 : -K * Math.log(f); } else F[o] = K * 9.2; }
-    // the floor cuts him off flat
-    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) { const y = y0 + j * h; if (y > floor + h) break; for (let i = 0, o = k * sz + j * sy; i < nx; i++, o++) F[o] = Math.max(F[o], floor - y); }
+    // from the sum back to a distance, and the floor cuts him off flat
+    const OUT = K * 9.2, jf = Math.min(ny - 1, Math.floor((floor + h - y0) / h));
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
+      const row = k * ny + j, o0 = k * sz + j * sy, l = LO[row], r = HI[row]; F.fill(OUT, o0, o0 + Math.min(l, nx)); if (r < nx - 1) F.fill(OUT, o0 + Math.max(r + 1, l), o0 + nx);
+      for (let o = o0 + l, e = o0 + r; o <= e; o++) { const f = F[o]; if (f > 1e-4) { T[o] /= f; FF[0] = f; const b = FI[0]; F[o] = f > 1500 ? -K * 7.3 : -K * ((b >> 23) * .6931471805599453 + LOG[b >> 11 & 4095]); } else F[o] = OUT; }
+      if (j <= jf) { const y = floor - (y0 + j * h); for (let o = o0, e = o0 + nx; o < e; o++) if (F[o] < y) F[o] = y; }
+    }
     // one point in every cell the surface goes through, then squares between them
-    let nv = 0; const bk = .25 / (h * h), s2 = sz * 2, { pos, nor, a, rest, idx, max } = this, c = new Float32Array(8), off = [0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1];
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) { let o = k * sz + j * sy; for (let i = 0; i < nx - 1; i++, o++) {
-      let m = 0; for (let e = 0; e < 8; e++) { c[e] = F[o + off[e]]; if (c[e] < 0) m |= 1 << e; } IDX[o] = -1; if (m === 0 || m === 255 || nv >= max) continue;
-      let sx = 0, sy2 = 0, sz2 = 0, cnt = 0; for (let q = 0; q < 12; q++) { const u = EA[q], w = EB[q], fu = c[u], fw = c[w]; if ((fu < 0) === (fw < 0)) continue; const t = fu / (fu - fw); sx += (u & 1) + ((w & 1) - (u & 1)) * t; sy2 += (u >> 1 & 1) + ((w >> 1 & 1) - (u >> 1 & 1)) * t; sz2 += (u >> 2) + ((w >> 2) - (u >> 2)) * t; cnt++; }
-      sx /= cnt; sy2 /= cnt; sz2 /= cnt; const v = nv * 3; pos[v] = x0 + (i + sx) * h; pos[v + 1] = y0 + (j + sy2) * h; pos[v + 2] = z0 + (k + sz2) * h;
-      let gx = 0, gy = 0, gz = 0, tn = 0, fv = 0, bend = 0; for (let e = 0; e < 8; e++) { const q = o + off[e], w = (e & 1 ? sx : 1 - sx) * (e >> 1 & 1 ? sy2 : 1 - sy2) * (e >> 2 ? sz2 : 1 - sz2); gx += w * (F[q + 1] - F[q - 1]); gy += w * (F[q + sy] - F[q - sy < 0 ? q : q - sy]); gz += w * (F[q + sz] - F[q - sz < 0 ? q : q - sz]); tn += w * T[q]; fv += w * F[q]; if (q >= s2 && q < n - s2) bend += w * (F[q + 2] + F[q - 2] + F[q + sy + sy] + F[q - sy - sy] + F[q + s2] + F[q - s2] - 6 * F[q]); }
-      if (pos[v + 1] < floor + .004) gy -= .03; const gl = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-9); nor[v] = gx * gl; nor[v + 1] = gy * gl; nor[v + 2] = gz * gl;
-      a[nv * 4] = tn; a[nv * 4 + 1] = bend * bk; { const st = -fv * 2 * h * gl, lim = h * .45, q = st > lim ? lim : st < -lim ? -lim : st; if (pos[v + 1] > floor + h * .6) { pos[v] += nor[v] * q; pos[v + 1] += nor[v + 1] * q; pos[v + 2] += nor[v + 2] * q; } } a[nv * 4 + 2] = pos[v + 1] < .03 ? .8 : 1; IDX[o] = nv++;
-    } }
+    let nv = 0; const bk = .25 / (h * h), s2 = sz * 2, ty = sy * 2, { pos, nor, a, rest, idx, max } = this;
+    OFF[1] = 1; OFF[2] = sy; OFF[3] = sy + 1; OFF[4] = sz; OFF[5] = sz + 1; OFF[6] = sz + sy; OFF[7] = sz + sy + 1;
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) {
+      const row = k * ny + j, i0 = Math.max(0, Math.min(LO[row], LO[row + 1], LO[row + ny], LO[row + ny + 1]) - 1), i1 = Math.min(nx - 2, Math.max(HI[row], HI[row + 1], HI[row + ny], HI[row + ny + 1])); if (i0 > i1) continue;
+      let o = k * sz + j * sy + i0, m = (F[o] < 0 ? 2 : 0) | (F[o + sy] < 0 ? 8 : 0) | (F[o + sz] < 0 ? 32 : 0) | (F[o + sz + sy] < 0 ? 128 : 0);
+      for (let i = i0; i <= i1; i++, o++) {
+        // m: which of the 8 corners are inside. The right side of one cell is the left side of the next
+        m = m >> 1 & 85; if (F[o + 1] < 0) m |= 2; if (F[o + sy + 1] < 0) m |= 8; if (F[o + sz + 1] < 0) m |= 32; if (F[o + sz + sy + 1] < 0) m |= 128; if (m === 0 || m === 255) continue; IDX[o] = -1; if (nv >= max) continue;
+        for (let e = 0; e < 8; e++) CO[e] = F[o + OFF[e]];
+        let sx = 0, sy2 = 0, sz2 = 0; const e0 = m * 13, cnt = CUTS[e0]; for (let q = e0 + 1, e = e0 + cnt; q <= e; q++) { const c = CUTS[q], u = EA[c], fu = CO[u], t = fu / (fu - CO[EB[c]]); if (c < 4) { sx += t; sy2 += u >> 1 & 1; sz2 += u >> 2; } else if (c < 8) { sx += u & 1; sy2 += t; sz2 += u >> 2; } else { sx += u & 1; sy2 += u >> 1; sz2 += t; } }
+        const ic = 1 / cnt; sx *= ic; sy2 *= ic; sz2 *= ic; const v = nv * 3;
+        let gx = 0, gy = 0, gz = 0, tn = 0, fv = 0, bend = 0; const ux = 1 - sx, uy = 1 - sy2, uz = 1 - sz2; WE[0] = ux * uy * uz; WE[1] = sx * uy * uz; WE[2] = ux * sy2 * uz; WE[3] = sx * sy2 * uz; WE[4] = ux * uy * sz2; WE[5] = sx * uy * sz2; WE[6] = ux * sy2 * sz2; WE[7] = sx * sy2 * sz2;
+        // how the distance changes from here to the sides (that is where he faces), and how much the surface bends. Away from the edge of the grid row by row, that is quicker
+        if (j && o >= s2 && o < n - s2 - sz - sy - 3) for (let e = 0; e < 8; e += 2) {
+          const q = o + OFF[e], w = WE[e], v = WE[e + 1], c = CO[e], d = CO[e + 1], l = F[q - 1], r = F[q + 2]; gx += w * (d - l) + v * (r - c); gy += w * (F[q + sy] - F[q - sy]) + v * (F[q + sy + 1] - F[q - sy + 1]); gz += w * (F[q + sz] - F[q - sz]) + v * (F[q + sz + 1] - F[q - sz + 1]); tn += w * T[q] + v * T[q + 1]; fv += w * c + v * d;
+          bend += w * (r + F[q - 2] + F[q + ty] + F[q - ty] + F[q + s2] + F[q - s2] - 6 * c) + v * (F[q + 3] + l + F[q + ty + 1] + F[q - ty + 1] + F[q + s2 + 1] + F[q - s2 + 1] - 6 * d);
+        } else for (let e = 0; e < 8; e++) { const q = o + OFF[e], w = WE[e], c = CO[e]; gx += w * (F[q + 1] - F[q - 1]); gy += w * (F[q + sy] - F[q < sy ? q : q - sy]); gz += w * (F[q + sz] - F[q < sz ? q : q - sz]); tn += w * T[q]; fv += w * c; if (q >= s2 && q < n - s2) bend += w * (F[q + 2] + F[q - 2] + F[q + sy + sy] + F[q - sy - sy] + F[q + s2] + F[q - s2] - 6 * c); }
+        let X = x0 + (i + sx) * h, Y = y0 + (j + sy2) * h, Z = z0 + (k + sz2) * h; if (Y < floor + .004) gy -= .03; const gl = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-9); gx *= gl; gy *= gl; gz *= gl; nor[v] = gx; nor[v + 1] = gy; nor[v + 2] = gz;
+        if (Y > floor + h * .6) { const st = -fv * 2 * h * gl, lim = h * .45, q = st > lim ? lim : st < -lim ? -lim : st; X += gx * q; Y += gy * q; Z += gz * q; } pos[v] = X; pos[v + 1] = Y; pos[v + 2] = Z;
+        const w = nv * 4; a[w] = tn; a[w + 1] = bend * bk; a[w + 2] = Y < .03 ? .8 : 1; IN[nv] = i && j && k && m; CELLS[nv] = o; IDX[o] = nv++;
+      }
+    }
     let q = 0; const lim = idx.length - 6;
-    const quad = (p0, p1, p2, p3, fl) => { if (q > lim || (p0 | p1 | p2 | p3) < 0) return; if (fl) { idx[q++] = p0; idx[q++] = p1; idx[q++] = p2; idx[q++] = p2; idx[q++] = p1; idx[q++] = p3; } else { idx[q++] = p0; idx[q++] = p2; idx[q++] = p1; idx[q++] = p1; idx[q++] = p2; idx[q++] = p3; } };
-    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) { let o = k * sz + j * sy + 1; for (let i = 1; i < nx - 1; i++, o++) {
-      const f = F[o] < 0; if (f !== F[o + 1] < 0) quad(IDX[o - sy - sz], IDX[o - sz], IDX[o - sy], IDX[o], f); if (f !== F[o + sy] < 0) quad(IDX[o - 1 - sz], IDX[o - 1], IDX[o - sz], IDX[o], f); if (f !== F[o + sz] < 0) quad(IDX[o - 1 - sy], IDX[o - sy], IDX[o - 1], IDX[o], f);
-    } }
-    for (let i = 0; i < nv * 3; i++) rest[i] = pos[i];
+    // a square wherever an edge from the first corner of a cell (bit 1) to the next one (bits 2, 4 and 16) goes through the surface
+    for (let c = 0; c < nv; c++) {
+      const m = IN[c]; if (!m) continue; const f = m & 1, o = CELLS[c];
+      for (let e = 0; e < 3; e++) { if ((m >> (1 << e) & 1) === f || q > lim) continue; const A = e === 0 ? sy : 1, B = e === 2 ? sy : sz, x = IDX[o - A - B], y = IDX[o - (e === 1 ? A : B)], z = IDX[o - (e === 1 ? B : A)]; if ((x | y | z) < 0) continue; if (f) { idx[q] = x; idx[q + 1] = y; idx[q + 2] = z; idx[q + 3] = z; idx[q + 4] = y; idx[q + 5] = c; } else { idx[q] = x; idx[q + 1] = z; idx[q + 2] = y; idx[q + 3] = y; idx[q + 4] = z; idx[q + 5] = c; } q += 6; }
+    }
+    rest.set(pos.subarray(0, nv * 3));
     const g = this.g; g.setDrawRange(0, q); for (const k of ['position', 'normal', 'a', 'rest']) { const at = g.attributes[k]; at.clearUpdateRanges?.(); at.addUpdateRange?.(0, nv * at.itemSize); at.needsUpdate = true; } g.index.clearUpdateRanges?.(); g.index.addUpdateRange?.(0, q); g.index.needsUpdate = true; this.points = nv;
   }
 }
