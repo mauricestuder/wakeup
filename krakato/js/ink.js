@@ -25,13 +25,20 @@ const SKIN = `
 
 const VERT = (skin, hull) => `
   varying vec3 vN, vR, vW; varying vec4 vA; varying float vT; uniform float line;
+  #ifdef CUT
+  uniform mat4 shift;
+  #endif
   ${skin ? SKIN : 'attribute vec4 a; attribute vec3 rest;'}
   void main(){
     ${skin ? 'vec3 r = lo + position * (hi - lo); mat4 M = bones(); vec3 p = (M * vec4(r, 1.)).xyz, n = normalize(mat3(M) * normal);' : 'vec3 r = rest, p = position, n = normal;'}
     vR = r; vA = a;
     vec4 w = modelMatrix * vec4(p, 1.); vN = normalize(mat3(modelMatrix) * n);
     ${hull ? `float t = line * a.z * (.80 + .30 * smoothstep(.3, -.8, vN.y) + .16 * sin(r.x * 23. + r.y * 31. + r.z * 17.)); w.xyz += vN * t;` : ''}
-    vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; ${hull ? 'gl_Position.z += .0006 * gl_Position.w;' : ''}
+    vW = w.xyz;
+    #ifdef CUT
+    w = shift * w;
+    #endif
+    gl_Position = projectionMatrix * viewMatrix * w; ${hull ? 'gl_Position.z += .0006 * gl_Position.w;' : ''}
   }`;
 
 const HEAD = `
@@ -74,7 +81,15 @@ const QUIBBO = `
     if (part > 4.5 && part < 5.5) gl_FragColor = vec4(mix(c, air, airK * .5), 1.); else gl_FragColor = vec4(finish(c, t), 1.);
   }`;
 
-const HULL = `varying vec3 vN, vR, vW; varying vec4 vA; uniform vec3 air; uniform float airK; void main(){ gl_FragColor = vec4(mix(${hex(INK)}, air, airK * .5), 1.); }`;
+const HULL = `varying vec3 vN, vR, vW; varying vec4 vA; uniform vec3 air; uniform float airK;
+  #ifdef CUT
+  uniform vec4 cut;
+  #endif
+  void main(){
+    #ifdef CUT
+    if (dot(vec4(vW, 1.), cut) < 0.) discard;
+    #endif
+    gl_FragColor = vec4(mix(${hex(INK)}, air, airK * .5), 1.); }`;
 
 // what one figure needs: the colours, and the line around it
 export function figureMats(own, bones = 0, frag = QUIBBO) {
@@ -82,6 +97,11 @@ export function figureMats(own, bones = 0, frag = QUIBBO) {
   const fill = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, false), fragmentShader: HEAD + frag, side: THREE.DoubleSide });
   const hull = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, true), fragmentShader: HULL, side: THREE.BackSide });
   return { fill, hull, u };
+}
+// the same figure cut in two: only the part on one side of a plane is drawn, and it can be moved on its own. Where he is open, the goo inside shows
+export function cutMats(m) {
+  const u = { ...m.u, cut: { value: new THREE.Vector4() }, shift: { value: new THREE.Matrix4() } }, c = (q) => new THREE.ShaderMaterial({ uniforms: u, defines: { ...q.defines, CUT: 1 }, vertexShader: q.vertexShader, fragmentShader: q.fragmentShader, side: q.side });
+  return { fill: c(m.fill), hull: c(m.hull), u };
 }
 // the shadow on the floor: a few quick strokes of ink, thin at both ends
 export class Streaks {
