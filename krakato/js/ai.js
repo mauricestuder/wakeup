@@ -1,8 +1,8 @@
 // The computer's brain. It sees the fight a little late, like a person, decides every few steps, and remembers what you do often.
 import { blowOf, reach, top, NONE } from './sim.js';
 import { RULE } from './data.js';
-// see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains
-export const BRAIN = [{ see: 28, wits: .24, rest: 30, combo: .12, special: .25 }, { see: 19, wits: .55, rest: 15, combo: .5, special: .6 }, { see: 13, wits: .84, rest: 7, combo: .9, special: .95 }];
+// see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains, spam: wits against somebody who does the same thing over and over
+export const BRAIN = [{ see: 32, wits: .18, rest: 38, combo: .08, special: .2, spam: .18 }, { see: 22, wits: .42, rest: 21, combo: .33, special: .5, spam: .9 }, { see: 16, wits: .70, rest: 11, combo: .7, special: .8, spam: .93 }];
 // 0 to 2, and everything in between
 const between = (v) => { const i = Math.min(1, Math.floor(v)), a = BRAIN[i], b = BRAIN[i + 1], t = v - i, o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.see = Math.round(o.see); return o; };
 // habits: how much somebody likes to come near, jump, throw, wait
@@ -16,10 +16,10 @@ export class Brain {
     this.seen.push({ st: you.st, id: you.mv?.id, seg: you.seg, t: you.t, low: b?.low, over: b?.over, grab: b?.grab, flat: b?.flat, air: you.y > .3, block: you.block, sq: you.low, n: you.mv ? f.t - you.t : 0, b: b && !b.none ? b : null, rank: you.mv?.rank });
     if (this.seen.length > B.see + 1) this.seen.shift(); const s = this.seen[0]; this.duck = s.sq;
     if (s.n && s.n !== this.last && (s.b || s.flat)) {
-      this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.good = rnd() < B.wits; this.rep = s.id === this.repId ? this.rep + 1 : 0; this.repId = s.id; this.repN = f.t; this.repB = s.b; this.repLow = s.low; this.repAir = s.air;
-      this.idea = this.pick({ block: 1.4, hit: 1.2, jump: s.low && !s.air ? 1 : 0, none: 2.2 * (1 - B.wits) });
+      this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.rep = s.id === this.repId ? this.rep + 1 : 0; const wits = this.rep >= 2 ? B.spam : B.wits; this.good = rnd() < wits; this.repId = s.id; this.repN = f.t; this.repB = s.b; this.repLow = s.low; this.repAir = s.air;
+      this.idea = this.pick({ block: 1.4, hit: 1.2, jump: s.low && !s.air ? 1 : 0, none: 2.2 * (1 - wits) });
     }
-    const again = this.rep >= 2 && f.t - this.repN < 75;       // the same thing over and over
+    const again = this.rep >= 2 && f.t - this.repN < 75, wits = again ? B.spam : B.wits;       // the same thing over and over
     // chains: go on when the blow has landed
     if (me.st === 'attack' && me.touch && !this.chained) {
       this.chained = true; if (rnd() < B.combo) {
@@ -40,19 +40,19 @@ export class Brain {
     }
     if (me.st !== 'free') return out;
     const up = this.above(me, you, out); if (up) return up;
-    if (this.freed) { this.freed = false; if (again && d < 1.7 && rnd() < B.wits) { this.wait = 0; const id = this.fits(me, you, d, 9, 'hard'); if (id) return this.press(me, id, out); } }
+    if (this.freed) { this.freed = false; if (again && d < 1.7 && rnd() < wits) { this.wait = 0; const id = this.fits(me, you, d, 9, 'hard'); if (id) return this.press(me, id, out); } }
     // they do the same thing over and over: block it, jump over it, or hit first
     if (again && d < 2.6 && !['hit', 'fly', 'lie', 'rise'].includes(you.st) && this.idea !== 'none') {
       if (this.repId === 'dsp' && you.st === 'free' && d < 1.9) { out.x = -fwd; return out; }
       const r = this.repB, high = r && !this.repAir && r.y[0] > me.d.crouch;
       if (this.idea === 'hit' && ((you.st === 'attack' && b && you.t > b.s + b.a) || rnd() < .10)) { const id = this.fits(me, you, d, 26, 'hard'); if (id) return this.press(me, id, out); }
       if (this.idea === 'jump' && you.st === 'free' && d > 1.2) { out.y = 1; out.x = fwd; this.airhit = 1; this.idea = 'hit'; return out; }
-      if (high) { out.y = -1; if (rnd() < .2 * B.wits) return this.press(me, this.pick({ cmk: 1, chp: d < 1.4 ? 1 : 0, chk: .7 }), out); return out; }
-      if (this.repAir && you.st === 'air' && rnd() < .08 * B.wits) return this.press(me, me.who === 'quibbo' && rnd() < .6 ? 'dsp' : 'chp', out);
+      if (high) { out.y = -1; if (rnd() < .2 * wits) return this.press(me, this.pick({ cmk: 1, chp: d < 1.4 ? 1 : 0, chk: .7 }), out); return out; }
+      if (this.repAir && you.st === 'air' && rnd() < .08 * wits) return this.press(me, me.who === 'quibbo' && rnd() < .6 ? 'dsp' : 'chp', out);
       if (this.idea === 'block' && d < 2.0 && rnd() < .92) { out.x = -fwd; out.y = this.repLow ? -1 : 0; return out; }
     }
     // they missed or their attack was blocked: hit back
-    if (you.st === 'attack' && b && !b.none && you.t > b.s + b.a && you.seg === you.mv.seq.length - 1 && this.punished !== you.mv + f.t - you.t) { const free = b.s + b.a + b.r - you.t; if (you.y > .15) { if (d < 2 && this.good) out.x = d > 1.35 ? fwd : 0; return out; } if (free > 8 && rnd() < B.wits * .30) { const id = this.fits(me, you, d, free, 'hard'); if (id) { this.plan = null; return this.press(me, id, out); } } }
+    if (you.st === 'attack' && b && !b.none && you.t > b.s + b.a && you.seg === you.mv.seq.length - 1 && this.punished !== you.mv + f.t - you.t) { const free = b.s + b.a + b.r - you.t; if (you.y > .15) { if (d < 2 && this.good) out.x = d > 1.35 ? fwd : 0; return out; } if (free > 8 && rnd() < wits * .30) { const id = this.fits(me, you, d, free, 'hard'); if (id) { this.plan = null; return this.press(me, id, out); } } }
     if (you.st === 'lie' || you.st === 'rise') { if (d < 1.3) out.x = -fwd; else if (d > 2) out.x = fwd; return out; }
     if (this.wait > 0) { this.wait--; if (this.plan) this.move(out, fwd, d); return out; }
     this.wait = Math.round(B.rest * L.quick * (.4 + rnd() * 1.2)); const mine = me.who === 'glubbok' ? 1.95 : 1.68, m = this.mem, sum = m.low + m.over + m.high + m.throw + m.jump;
