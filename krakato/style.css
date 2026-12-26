@@ -17,6 +17,10 @@ svg { display: block; overflow: visible; }
 .sk { font-family: var(--big); line-height: 1; color: var(--paper); -webkit-text-stroke: calc(var(--u) * .30) var(--ink); paint-order: stroke fill; }
 .co { --d: calc(var(--u) * .16); font-family: var(--big); line-height: 1; color: var(--orange); -webkit-text-stroke: calc(var(--u) * .52) var(--ink); paint-order: stroke fill; text-shadow: var(--d) var(--d) 0 var(--ink), calc(var(--d) * 2) calc(var(--d) * 2) 0 var(--ink), calc(var(--d) * 3) calc(var(--d) * 3) 0 var(--ink); }
 
+/* version, small in the corner: next to the rings of the sketchbook, and right in the corner when the arena fills the screen */
+#version { position: fixed; left: calc(env(safe-area-inset-left, 0px) + max(18px, var(--u) * 3.6)); top: calc(env(safe-area-inset-top, 0px) + max(3px, var(--u) * .7)); font-size: max(10px, var(--u) * 1.25); line-height: 1.1; color: #aba7a1; pointer-events: none; }
+#hud:not([hidden]) ~ #version { left: calc(env(safe-area-inset-left, 0px) + max(5px, var(--u) * .9)); }
+
 /* ---- screens ---- */
 .screen { position: absolute; inset: 0; }
 .head { position: absolute; left: calc(50% - var(--u) * 44.5); top: calc(var(--u) * 2.6); font-size: calc(var(--u) * 4.3); }
@@ -216,6 +220,7 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
   #phone .show > p { margin-top: calc(var(--v) * 3 + var(--free) * .06); font-size: calc(var(--v) * 3.9); }
   .phone.watching { --rest: max(0px, var(--full) - var(--v) * 184); --pt: calc(var(--v) * 23 + var(--rest) * .4); --ph: min(var(--v) * 122, var(--full) - var(--v) * 62); }
   .phone.watching #game, .phone.watching #boxes, .phone.watching #hud, #watch .panel { position: absolute; left: calc(50% - var(--v) * 47); width: calc(var(--v) * 94); top: var(--pt); height: var(--ph); right: auto; bottom: auto; }
+  .phone.watching #hud ~ #version { left: 18px; }
   .phone.watching #hud { --u: calc(var(--v) * .94); } #watch .panel { display: block; pointer-events: none; } #watch .panel .frame { width: 100%; height: 100%; }
   .phone #hud .name { font-size: calc(var(--u) * 3.3); top: calc(var(--u) * 7.4); }
   #watch .logo { display: block; position: absolute; left: 50%; top: calc(var(--v) * 3 + var(--rest) * .22); width: calc(var(--v) * 62); transform: translateX(-50%); }
