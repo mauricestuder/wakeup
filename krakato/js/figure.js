@@ -30,14 +30,20 @@ class Tongue {
     const m = figureMats({ line: { value: .0125 } }, 0, RED); for (const k of ['paint', 'flash', 'sweep']) m.u[k] = m.fill.uniforms[k] = m.hull.uniforms[k] = u[k];
     this.o = [m.fill, m.hull].map((q) => { const o = new THREE.Mesh(g, q); o.frustumCulled = false; o.visible = false; parent.add(o); return o; }); this.to = 0;
   }
+  // it lies on the lower jaw as far as the lip, and only then goes its own way
   set(rig, P, t = 0) {
-    const k = P[AT.tongue], on = k > .012; this.o.forEach((o) => { o.visible = on; }); if (!on) return; const { N, M, pos } = this;
-    const from = rig.place(v1, 'jaw', v2.copy(rig.at.jaw).add(v3.set(0, .022, .16))), L = (this.to ? this.to : TONGUE) / SIZE * k, far = k > .3, q = new THREE.Quaternion().copy(rig.w.head), dir = v2.set(0, 0, 1).applyQuaternion(q); if (far) dir.lerp(v3.set(0, 0, 1), .8).normalize(); dir.y += P[AT.tongue + 1]; this.tip ||= new THREE.Vector3();
+    const k = P[AT.tongue], on = k > .012; this.o.forEach((o) => { o.visible = on; }); if (!on) return; const { N, M, pos } = this, far = k > .3, L = (this.to ? this.to : TONGUE) / SIZE * k + (far ? .143 : .11), jaw = (out, y, z) => rig.place(out, 'jaw', out.copy(rig.at.jaw).add(v3.set(0, y, z)));
+    const from = jaw(v1, .074, .05), lip = jaw(v2, .042, .292), l0 = from.distanceTo(lip), slope = sl.copy(lip).sub(from).normalize(), dir = v4.set(0, 0, 1).applyQuaternion(rig.w.head); if (far) dir.lerp(v3.set(0, 0, 1), .8).normalize(); dir.y += P[AT.tongue + 1] + (far ? .024 : 0); dir.normalize();
+    const c = this.c ||= Array.from({ length: N + 1 }, V), rest = Math.max(0, L - l0), n0 = rest > 0 ? 5 : N; let last = lip;
     for (let i = 0; i <= N; i++) {
-      const u = i / N, e = Math.min(1, u * 1.02), r = (far ? .034 : .030) + (far ? .052 : .012) * Math.exp(-(((u - .955) / .05) ** 2)), end = u > .97 ? Math.sqrt(Math.max(0, 1 - ((u - .97) / .03) ** 2)) : 1, w = far ? Math.sin(u * 7 - t * 30) * .028 * Math.sin(u * Math.PI) : 0;
-      const x = from.x + dir.x * L * e, y = from.y + dir.y * L * e + w - (far ? Math.sin(u * Math.PI) * .03 : u * u * .05), z = from.z + dir.z * L * e;
-      for (let j = 0; j < M; j++) { const A = j / M * Math.PI * 2, o = (i * M + j) * 3; pos[o] = x + Math.cos(A) * r * end * 1.15; pos[o + 1] = y + Math.sin(A) * r * end * .8; pos[o + 2] = z; }
-      if (i === N) this.tip.set(x, y, z);
+      if (i <= n0) { c[i].copy(from).addScaledVector(slope, Math.min(L, l0) * i / n0); continue; } const u = (i - n0) / (N - n0);
+      if (far) { c[i].copy(lip).addScaledVector(dir, rest * u); c[i].y += Math.sin(u * 7 - t * 30) * .028 * Math.sin(u * Math.PI) - Math.sin(u * Math.PI) * .03; } else { v3.copy(slope).lerp(dir, Math.min(1, u * 2.2)).normalize(); c[i].copy(last).addScaledVector(v3, rest / (N - n0)); last = c[i]; }
+    }
+    this.tip ||= V(); this.tip.copy(c[N]);
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, r = (far ? .034 : .032) + (far ? .052 : .004) * Math.exp(-(((u - .955) / .05) ** 2)), e0 = far ? .97 : .80, end = u > e0 ? Math.sqrt(Math.max(0, 1 - ((u - e0) / (1 - e0)) ** 2)) : 1;
+      dz.copy(c[Math.min(N, i + 1)]).sub(c[Math.max(0, i - 1)]).normalize(); dx.set(1, 0, 0).applyQuaternion(rig.w.jaw); dx.addScaledVector(dz, -dx.dot(dz)).normalize(); dy.crossVectors(dz, dx);
+      for (let j = 0; j < M; j++) { const A = j / M * Math.PI * 2, o = (i * M + j) * 3, x = Math.cos(A) * r * end * 1.15, y = Math.sin(A) * r * end * .8; for (let q = 0; q < 3; q++) pos[o + q] = c[i].getComponent(q) + dx.getComponent(q) * x + dy.getComponent(q) * y; }
     }
     this.g.attributes.position.needsUpdate = true; this.g.attributes.rest.needsUpdate = true; this.g.computeVertexNormals();
   }
@@ -73,4 +79,4 @@ export class Quibbo {
   }
 }
 export const HEIGHT = SIZE;
-const inv = new THREE.Matrix4(), bas = new THREE.Matrix4(), V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), out = V(), dx = V(), dy = V(), dz = V();
+const inv = new THREE.Matrix4(), bas = new THREE.Matrix4(), V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), sl = V(), out = V(), dx = V(), dy = V(), dz = V();

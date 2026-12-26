@@ -26,7 +26,7 @@ export class Rig {
       this.w[n] = Q(); this.p[n] = this.at[n].clone(); this.s[n] = 1;
     }
     this.dir = {}; for (const S of 'LR') for (const [n, m2] of [['arm', 'fore'], ['fore', 'hand'], ['leg', 'shin'], ['shin', 'foot']]) this.dir[n + S] = this.at[m2 + S].clone().sub(this.at[n + S]).normalize();
-    this.fingers = this.names.some((n) => n === 'a1L'); this.all = Q();
+    this.t = { L: V(), R: V() }; this.fingers = this.names.some((n) => n === 'a1L'); this.all = Q();
     this.L = {}; const at = this.at, dir = (x, y) => at[y].clone().sub(at[x]).normalize(), rest = (x, y, hinge) => frame(new THREE.Matrix4(), dir(x, y), hinge).clone().transpose();
     for (const [S, s1] of SIDES) {
       const hinge = V().crossVectors(dir('arm' + S, 'fore' + S), dir('fore' + S, 'hand' + S)).normalize(), s = V().set(1, 0, 0);     // elbows and knees bend around these
@@ -62,8 +62,8 @@ export class Rig {
     for (const n of ['spine', 'chest', 'neck', 'head']) this.joint(n);
     sc.head = this.big[2];
     if (p.jaw) { w.jaw.copy(w.head).multiply(q.setFromAxisAngle(X, g('face', 2) * 24 * R)); this.joint('jaw'); }
-    SIDES.forEach(([S, s, H, F], i) => {
-      const L = this.L[S], C = 'clav' + S, A = 'arm' + S, E = 'fore' + S, N = 'hand' + S, t = world(d, H);
+    const arm = ([S, s, H], i) => {
+      const L = this.L[S], C = 'clav' + S, A = 'arm' + S, E = 'fore' + S, N = 'hand' + S, t = this.t[S];
       // shoulder: goes a little towards the hand
       this.joint(C); w[C].copy(w.chest); this.joint(A);
       a.copy(t).sub(p[A]); const far = a.length() / (L.ua + L.fa); a.normalize(); b.copy(L.clav).applyQuaternion(w.chest); c.copy(b).addScaledVector(a, .34 * Math.min(1, Math.max(0, far - .45) * 1.6)); c.y += Math.max(0, a.y) * .25; c.normalize(); q.setFromUnitVectors(b, c); w[C].premultiply(q); this.joint(A);
@@ -91,8 +91,11 @@ export class Rig {
         w['t1' + S].copy(w[N]).multiply(q.setFromAxisAngle(L.hd, 88 * f * R * s)); this.joint('t1' + S);
         w['t2' + S].copy(w['t1' + S]).multiply(q.setFromAxisAngle(L.hd, 62 * f * R * s)); this.joint('t2' + S);
       }
+    };
+    SIDES.forEach(([S, s, , F], i) => {
+      const L = this.L[S];
       // leg
-      const U = 'leg' + S, K = 'shin' + S, O = 'foot' + S; this.joint(U); a.copy(feet[S]).sub(p[U]); D = a.length(); a.normalize();
+      const U = 'leg' + S, K = 'shin' + S, O = 'foot' + S; this.joint(U); a.copy(feet[S]).sub(p[U]); let D = a.length(); a.normalize();
       const lx0 = (L.ul + L.sl) * .998, ln = g(F, 1) > .2 || this.stretch ? Math.min(this.more[1], Math.max(1, D / lx0)) : 1, ul = L.ul * ln, sl = L.sl * ln; this.st[U] = this.st[K] = ln; D = Math.min(lx0 * ln, Math.max(D, .16));
       const cl = (ul * ul + D * D - sl * sl) / (2 * ul * D), lx = ul * cl, ly = Math.sqrt(Math.max(0, ul * ul - lx * lx)), ky = (g(F, 4) * .7 + g('hr', 0) * .3 + s * g(F, 5)) * R;
       b.set(Math.sin(ky), .12, Math.cos(ky)); if (Math.abs(b.dot(a)) > .75) b.y += 1.2; b.addScaledVector(a, -b.dot(a)).normalize();       // where the knee points
@@ -102,11 +105,26 @@ export class Rig {
       if (air) { q.copy(w[K]).multiply(q2.setFromAxisAngle(X, up * R)); w[O].slerp(q, air); w[T].slerp(q, air); }      // a foot in the air follows its leg
       this.joint(T);
     });
+    for (const [S, , H] of SIDES) world(this.t[S], H); SIDES.forEach(arm);
+    const free = 1 - Math.min(1, g('goo', 0) + g('goo', 1)); if (free > 0) for (let i = 0; i < 3 && this.apart(free) > .004; i++) SIDES.forEach(arm);
     // the whole body can turn around its middle (falls, spins)
     if (g('all', 0) || g('all', 1) || g('all', 2) || g('all', 3)) {
       const mid = at.hips.y * .98, up = mid + g('all', 3) * k;
       for (const n of this.names) if (!this.loose?.has(n)) { p[n].y -= mid; p[n].applyQuaternion(this.all); p[n].y += up; w[n].premultiply(this.all); }
     }
+  }
+  // no hand goes through the other hand and arm, the head, the body or a leg: moves the places the hands want to go to. Gives back how deep the worst one was, in metres
+  apart(free) {
+    const { p, s, w, stretch: goo } = this, r = goo ? .085 : .05, H = this.hc ||= { L: [V(), V()], R: [V(), V()] }; let worst = 0;
+    for (const S of 'LR') { const k = s['hand' + S], n = 'hand' + S; h.copy(this.L[S].hd).applyQuaternion(w[n]); H[S][0].copy(p[n]).addScaledVector(h, .03 * k); H[S][1].copy(p[n]).addScaledVector(h, (goo ? .12 : .10) * k); }
+    const push = (S, x, y, R, part = 1) => { const [e, f] = H[S], l = between(e, f, x, y), over = R - l; worst = Math.max(worst, over); if (over < .004) return; h.y += .02; h.x += (S === 'L' ? 1 : -1) * .035; h.normalize(); const k = Math.min(over, .09) * free * part; this.t[S].addScaledVector(h, k); e.addScaledVector(h, k); f.addScaledVector(h, k); if (part < 1) { const O = S === 'L' ? 'R' : 'L'; this.t[O].addScaledVector(h, -k); H[O][0].addScaledVector(h, -k); H[O][1].addScaledVector(h, -k); } };
+    push('L', H.R[0], H.R[1], r * (s.handL + s.handR), .5);
+    for (const [S, O] of ['LR', 'RL']) {
+      const R = r * s['hand' + S]; push(S, p['fore' + O], p['hand' + O], R + (goo ? .05 : .034));
+      const q = w.head; c.set(0, .06, .02).applyQuaternion(q).add(p.head); d.set(0, .06, goo ? .06 : .16).applyQuaternion(q).add(p.head); push(S, c, d, R + (goo ? .16 : .10)); push(S, p.hips, p.chest, R + (goo ? .15 : .09));
+      for (const l of 'LR') push(S, p['leg' + l], p['shin' + l], R + (goo ? .10 : .088));
+    }
+    return worst;
   }
   // a place given in the rest pose, moved along with a bone
   place(out, bone, rest) { return out.copy(rest).sub(this.at[bone]).multiplyScalar(this.s[bone]).applyQuaternion(this.w[bone]).add(this.p[bone]); }
@@ -118,3 +136,9 @@ export class Rig {
   }
 }
 const m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4();
+// how far two lines are from each other. h is then the way from the second to the first
+const n1 = V(), n2 = V(), n3 = V();
+function between(p1, q1, p2, q2) {
+  n1.copy(q1).sub(p1); n2.copy(q2).sub(p2); n3.copy(p1).sub(p2); const A = n1.lengthSq() || 1e-9, E = n2.lengthSq() || 1e-9, F = n2.dot(n3), C = n1.dot(n3), B = n1.dot(n2), D = A * E - B * B, cl = (x) => Math.min(1, Math.max(0, x));
+  let s = D > 1e-9 ? cl((B * F - C * E) / D) : .5, t = cl((B * s + F) / E); s = cl((B * t - C) / A); h.copy(p1).addScaledVector(n1, s).sub(p2).addScaledVector(n2, -t); return h.length();
+}
