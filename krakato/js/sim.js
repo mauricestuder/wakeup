@@ -58,7 +58,7 @@ function control(f, p, o, inp) {
   if (!low && inp.x && !p.guard) { p.walk = inp.x * p.face; p.vx = inp.x * p.d.walk * (p.walk < 0 ? R.walkBack : 1); } else p.vx = 0;
 }
 function dash(f, p, x) { p.st = 'dash'; p.t = 0; p.walk = x * p.face; p.vx = x * (p.walk > 0 ? p.d.dash : p.d.back); p.block = p.guard = p.low = false; if (p.walk < 0) p.safe = 6; ev(f, 'dash', { i: p.i, x: p.x, dir: x }); }
-export const top = (p) => (isFlat(p) ? .40 : p.low && grounded(p) ? p.d.crouch : p.d.tall);
+export const top = (p) => (isFlat(p) ? .40 : p.low && grounded(p) ? (p.st === 'attack' && p.d.bent) || p.d.crouch : p.d.tall);
 export function guards(p, b) { if (!p.block || !grounded(p) || !(p.st === 'free' || p.st === 'blocked')) return false; if (b.low) return p.low; if (b.over) return !p.low; return true; }
 const old = (p) => Math.min(6, Math.max(0, (p.same || 0) - 2));
 // the bar for the super move. Being hit fills it faster than hitting, so whoever is behind gets it first
@@ -82,7 +82,8 @@ export const bodyBox = (v) => ({ x0: v.x - v.d.wide, x1: v.x + v.d.wide, y0: v.y
 // soon: the blow is on its way, on: now, done: it has hit already. v: the enemy, who can also be hit when they stand a little behind
 export function blowBox(a, v) {
   const b = blowOf(a); if (!b || b.none) return null; const f = b.run ? Math.min(b.far, b.from + b.run * Math.max(0, a.t - b.s)) : b.far, p = a.x + a.face * (b.run ? Math.max(0, f - b.tail) : v.d.wide - .25), q = a.x + a.face * f;
-  return { x0: Math.min(p, q), x1: Math.max(p, q), y0: a.y + b.y[0], y1: a.y + b.y[1], soon: a.t < b.s, on: a.t >= b.s && a.t < b.s + b.a, done: a.hitSeg === a.seg, grab: !!b.grab };
+  const up = b.drop ? b.drop * Math.max(0, 1 - Math.max(0, a.t - b.s) / 11) ** 1.6 : 0;        // comes from over the head
+  return { x0: Math.min(p, q), x1: Math.max(p, q), y0: a.y + b.y[0] + up, y1: a.y + b.y[1] + up, soon: a.t < b.s, on: a.t >= b.s && a.t < b.s + b.a, done: a.hitSeg === a.seg, grab: !!b.grab };
 }
 export const touch = (p, q) => p.x0 <= q.x1 && p.x1 >= q.x0 && p.y0 <= q.y1 && p.y1 >= q.y0;
 function strike(f, a, v) {
@@ -102,7 +103,7 @@ function startThrow(f, a, v, b) {
   a.st = 'throw'; a.t = 0; a.grip = b; v.st = 'thrown'; v.t = 0; v.mv = null; v.vx = v.vy = 0; v.block = v.guard = v.low = false; a.stats.throws++; f.stop = 4; ev(f, 'grab', { i: a.i, x: v.x, y: 1.3 });
 }
 // at: when they hit the ground, len: when the thrower can move again, x: how far in front they land
-export const THROW = { quibbo: { len: 56, at: 33, x: 1.5 }, glubbok: { len: 62, at: 40, x: 1.05 } };
+export const THROW = { quibbo: { len: 56, at: 33, x: 1.5 }, glubbok: { len: 62, at: 40, x: 1.05 }, rukko: { len: 66, at: 42, x: 1.2 } };
 function motion(f, p, o) {
   p.t++; if (p.safe > 0) p.safe--; const fr = () => { p.vx *= .86; };
   if (p.st === 'free') { if (!p.walk) p.vx = 0; }
@@ -112,6 +113,7 @@ function motion(f, p, o) {
   else if (p.st === 'attack') {
     const b = blowOf(p); fr(); if (p.t < (b.safe || 0)) p.safe = 1;
     const from = b.wait || (b.none ? b.s * .7 : b.s * .3), to = b.none ? b.s + b.a : b.s + 1; if (b.go && p.t < to && p.t > from) { const v = b.go / (to - from), d = Math.abs(o.x - p.x); if (d > (b.none ? .75 : 1.0) || Math.sign(o.x - p.x) !== p.face) p.x += p.face * v; else if (b.none && p.t > b.s + 2) p.t = b.s + b.a; }
+    if (b.ride && p.t >= b.s && p.t < b.s + b.a) { const d = (o.x - p.x) * p.face, over = Math.abs(o.y - p.y) > 1.1; if (p.touch) p.t = b.s + b.a; else if (d < 0 || d > .9 || over) p.x += p.face * b.ride / b.a; if (Math.abs(p.x) >= R.wall && Math.sign(p.x) === p.face) { p.t = b.s + b.a; ev(f, 'wall', { i: p.i, x: p.x }); } }
     if (b.hop) { const u = Math.min(1, Math.max(0, (p.t - b.s * .6) / (b.a + b.s * .4 + 9))); p.y = Math.sin(u * Math.PI) * b.hop; if (u >= 1 && !p.fell) { p.fell = 1; ev(f, 'land', { i: p.i, x: p.x, heavy: 1 }); } if (u < 1) p.fell = 0; }
     if (p.t >= b.s + b.a + b.r) { if (p.seg < p.mv.seq.length - 1) { p.seg++; p.t = 0; p.touch = 0; if (o.st !== 'fly') p.face = Math.sign(o.x - p.x) || p.face; ev(f, 'next', { i: p.i, act: blowOf(p).act, x: p.x }); } else { p.st = 'free'; p.t = 0; p.mv = null; p.low = false; p.y = 0; p.caught = 0; } }
   } else if (p.st === 'hit' || p.st === 'blocked') {
@@ -142,9 +144,10 @@ export function step(f, inputs) {
   }
   return f.ev;
 }
+const rides = (p) => p.st === 'attack' && blowOf(p)?.ride && p.t >= blowOf(p).s;
 function fence(f) {
   const [a, b] = f.p, W = R.wall; for (const p of f.p) p.x = Math.max(-W, Math.min(W, p.x));
-  const out = ['throw', 'thrown', 'ko', 'lie']; if (out.includes(a.st) || out.includes(b.st) || Math.abs(a.y - b.y) > 1.15) return; const thin = isFlat(a) || isFlat(b), dx = b.x - a.x, min = thin ? .7 : R.push * 2, over = min - Math.abs(dx);
+  const out = ['throw', 'thrown', 'ko', 'lie']; if (out.includes(a.st) || out.includes(b.st) || Math.abs(a.y - b.y) > 1.15) return; const thin = isFlat(a) || isFlat(b), dx = b.x - a.x, min = thin ? .7 : rides(a) || rides(b) ? .88 : R.push * 2, over = min - Math.abs(dx);
   if (over > 0) { const s = Math.sign(dx) || (a.face > 0 ? 1 : -1), k = Math.min(1, .35 + over); a.x -= s * over / 2 * k; b.x += s * over / 2 * k; for (const [p, o] of [[a, b], [b, a]]) { if (p.x > W) { o.x -= p.x - W; p.x = W; } if (p.x < -W) { o.x += -W - p.x; p.x = -W; } } }
 }
 // has somebody won the whole fight? -1: not yet

@@ -21,6 +21,11 @@ const FOE = {
     punish('dsp', 1.0, 1.3, { title: 'Against Moon Hop', text: 'Block the kick with [back]. Hit while the frog is landing.', fail: 'Hold [back] first. Hit after the kick.' }),
     punish('su', 1.2, 1.7, { goal: 1, title: 'Against Frog Frenzy', text: 'When the blue bar is full, six hits come. Hold [back] until the end, then hit.', fail: 'Keep holding [back] until the flying kick is over.' }),
   ],
+  rukko: [
+    dodge('sp', 'air', 2.3, 3.0, { title: 'Against Rock Throw', text: 'Rukko rips a stone out of the floor and throws it. Jump over it with [W].', fail: 'Wait until the stone flies, then jump.' }),
+    dodge('dsp', 'air', 2.0, 2.6, { title: 'Against Boulder Roll', text: 'Rukko curls up and rolls at you. Jump over the ball with [W].', fail: 'Jump when the ball starts to roll.' }),
+    punish('su', 1.2, 1.6, { goal: 1, title: 'Against Landslide', text: 'When the blue bar is full, three giant blows come. Hold [back] until the floor breaks, then hit.', fail: 'Keep holding [back] until both fists are in the floor.' }),
+  ],
 };
 export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Walk', text: 'Go to the enemy with [fwd] and away again with [back].', goal: ['Close', 'Away'], foe: 'stand', still: 1, tick(L) { if (L.gap < 1.45) L.got(0); if (L.gap > 2.7 && L.have[0]) L.got(1); } },
