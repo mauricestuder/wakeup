@@ -68,9 +68,17 @@ svg { display: block; overflow: visible; }
 .spec { display: block; margin-bottom: calc(var(--u) * .8); }
 .spec b { display: block; font: calc(var(--u) * 1.5) / 1.1 var(--big); }
 .spec p { color: var(--soft); font-size: calc(var(--u) * 1.3); line-height: 1.22; margin-top: calc(var(--u) * .15); }
-.pick:not(.on) .info { color: #8b7f74; } .pick:not(.on) .info p { color: #a89c8e; } .pick:not(.on) .marks path { fill: #a89c8e; }
+.pick:not(.on):not(.set) .info { color: #8b7f74; } .pick:not(.on):not(.set) .info p { color: #a89c8e; } .pick:not(.on):not(.set) .marks path { fill: #a89c8e; }
 .pick .box { position: absolute; left: calc(var(--u) * .2); top: calc(var(--u) * 1.4); width: calc(var(--u) * 4); }
 .item.go { font-size: calc(var(--u) * 5.4); } .start { position: absolute; right: calc(50% - var(--u) * 41.5); top: calc(var(--u) * 40.4); }
+
+/* a check mark: chosen, and it stays. The brush (.on) is only where the mouse or the keys are */
+.item.set b { color: var(--orange); }
+.start .need { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: calc(var(--u) * 1.6); color: var(--soft); } .start:not(.ready) .item:not(.on) b { opacity: .45; }
+.ask { animation: ask .4s; } @keyframes ask { 25% { translate: -7px 0; } 50% { translate: 7px 0; } 75% { translate: -4px 0; } }
+.foot [data-id=adapt] { position: absolute; left: calc(var(--u) * 11.3); bottom: calc(var(--u) * -.5); display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * .7); font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); } .foot [data-id=adapt] .box { position: relative; width: calc(var(--u) * 2.7); flex: none; } .foot [data-id=adapt] .dashes { display: none; }
+[data-id=adapt] small { margin-left: calc(var(--u) * 1.2); font: calc(var(--u) * 1.6) var(--pen); color: var(--soft); -webkit-text-stroke: 0; text-shadow: none; }
+.result .learned { margin: calc(var(--u) * .8) 0 0; font-size: calc(var(--u) * 1.6); color: var(--orange); }
 
 /* arena and level */
 .card { position: absolute; top: calc(var(--u) * 9.8); width: calc(var(--u) * 36); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.1) calc(var(--u) * 4.6); background: #fffaf0; transition: transform .2s; }
@@ -81,7 +89,7 @@ svg { display: block; overflow: visible; }
 .card .pic { display: block; position: relative; aspect-ratio: 16 / 8.6; overflow: hidden; }
 .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .card img.c { -webkit-mask: var(--mask) no-repeat; mask: var(--mask) no-repeat; -webkit-mask-size: 135% 100%; mask-size: 135% 100%; -webkit-mask-position: 386% 0; mask-position: 386% 0; }
-.card.on img.c { -webkit-mask-position: 0 0; mask-position: 0 0; transition: -webkit-mask-position .55s, mask-position .55s; }
+.card.on img.c, .card.set img.c { -webkit-mask-position: 0 0; mask-position: 0 0; transition: -webkit-mask-position .55s, mask-position .55s; }
 .card h2 { position: absolute; left: calc(var(--u) * 1.6); bottom: calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.95); }
 .card p { position: absolute; right: calc(var(--u) * 1.6); bottom: calc(var(--u) * 1.35); color: var(--soft); font-size: calc(var(--u) * 1.2); }
 .card .dashes { position: absolute; right: calc(100% + var(--u) * .5); top: calc(var(--u) * -1.4); width: calc(var(--u) * 3.4); transform: rotate(42deg); opacity: 0; }
@@ -89,11 +97,11 @@ svg { display: block; overflow: visible; }
 .card.on .dashes { opacity: 1; }
 .levels { position: absolute; left: calc(50% - var(--u) * 43); top: calc(var(--u) * 45.2); display: flex; align-items: center; gap: calc(var(--u) * 1.6); }
 .levels > span { width: calc(var(--u) * 8.2); font-size: calc(var(--u) * 1.8); }
-.levels.foes { top: calc(var(--u) * 37.7); } .foes .item { min-width: calc(var(--u) * 20); } .foes .face { position: relative; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none; margin: calc(var(--u) * -.4) 0; } .foes .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .foes .item:not(.on) .face { opacity: .55; }
+.levels.foes { top: calc(var(--u) * 37.7); } .foes .item { min-width: calc(var(--u) * 20); } .foes .face { position: relative; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none; margin: calc(var(--u) * -.4) 0; } .foes .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .foes .item:not(.on):not(.set) .face { opacity: .55; }
 .levels .item { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 .levels .item .dashes { display: none; }
 /* the boxes to tick: what is chosen has the tick */
-.box { display: block; overflow: visible; } .box .tick { opacity: 0; transform: scale(.4) rotate(-14deg); transform-origin: 45% 60%; } .on > .box .tick { opacity: 1; transform: none; transition: transform .2s cubic-bezier(.2, .9, .3, 1.7), opacity .06s; }
+.box { display: block; overflow: visible; } .box .tick { opacity: 0; transform: scale(.4) rotate(-14deg); transform-origin: 45% 60%; } .set > .box .tick { opacity: 1; transform: none; transition: transform .2s cubic-bezier(.2, .9, .3, 1.7), opacity .06s; }
 .card .box { position: absolute; left: calc(var(--u) * 2); top: calc(var(--u) * 2); width: calc(var(--u) * 5.2); }
 .levels .item { display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * .7); } .levels .box { position: relative; width: calc(var(--u) * 3.1); flex: none; }
 #phone .card .box { left: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); width: calc(var(--u) * 2.8); }
