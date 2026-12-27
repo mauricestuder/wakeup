@@ -146,9 +146,11 @@ export function step(f, inputs) {
   return f.ev;
 }
 const rides = (p) => p.st === 'attack' && blowOf(p)?.ride && p.t >= blowOf(p).s;
+// the golem needs more room than others, and most of all while both fists come down
+const bulk = (p) => (!p.d.bulk ? 0 : p.st === 'attack' && p.mv?.rank === 5 && (p.seg < 2 || p.t < blowOf(p).s + blowOf(p).a) ? .34 : p.d.bulk);
 function fence(f) {
   const [a, b] = f.p, W = R.wall; for (const p of f.p) p.x = Math.max(-W, Math.min(W, p.x));
-  const out = ['throw', 'thrown', 'ko', 'lie']; if (out.includes(a.st) || out.includes(b.st) || Math.abs(a.y - b.y) > 1.15) return; const thin = isFlat(a) || isFlat(b), dx = b.x - a.x, min = thin ? .7 : rides(a) || rides(b) ? .88 : R.push * 2, over = min - Math.abs(dx);
+  const out = ['throw', 'thrown', 'ko', 'lie']; if (out.includes(a.st) || out.includes(b.st) || Math.abs(a.y - b.y) > 1.15) return; const thin = isFlat(a) || isFlat(b), dx = b.x - a.x, min = thin ? .7 : rides(a) || rides(b) ? .88 : R.push * 2 + bulk(a) + bulk(b), over = min - Math.abs(dx);
   if (over > 0) { const s = Math.sign(dx) || (a.face > 0 ? 1 : -1), k = Math.min(1, .35 + over); a.x -= s * over / 2 * k; b.x += s * over / 2 * k; for (const [p, o] of [[a, b], [b, a]]) { if (p.x > W) { o.x -= p.x - W; p.x = W; } if (p.x < -W) { o.x += -W - p.x; p.x = -W; } } }
 }
 // has somebody won the whole fight? -1: not yet
