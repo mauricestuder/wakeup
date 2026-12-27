@@ -17,8 +17,9 @@ const SPLAY = { a: -1, b: 0, c: 1 };
 
 export class Rig {
   // big: how much bigger hands, feet and head are than built.  stretch: arms and legs may get as long as they like (slime). more: how much longer arms and legs may get in a blow (1: not at all)
-  constructor(body, stretch = false, more = [1, 1], big = [1, 1, 1]) {
-    this.body = body; this.stretch = stretch; this.more = stretch ? [9, 9] : more; this.st = {}; this.big = big; this.height = body.height; this.k = body.height / 1.8;
+  // fat: how thick everything is, so that no hand goes through it
+  constructor(body, stretch = false, more = [1, 1], big = [1, 1, 1], fat = null) {
+    this.fat = fat || (stretch ? { r: .085, fore: .05, head: .16, body: .15, leg: .10, hand: .12 } : { r: .05, fore: .034, head: .10, body: .09, leg: .088, hand: .10 }); this.body = body; this.stretch = stretch; this.more = stretch ? [9, 9] : more; this.st = {}; this.big = big; this.height = body.height; this.k = body.height / 1.8;
     this.names = Object.keys(body.bones); this.at = {}; this.off = {}; this.w = {}; this.p = {}; this.s = {}; this.par = {};
     for (const n of this.names) {
       const [par, x, y, z] = body.bones[n];
@@ -115,14 +116,14 @@ export class Rig {
   }
   // no hand goes through the other hand and arm, the head, the body or a leg: moves the places the hands want to go to. Gives back how deep the worst one was, in metres
   apart(free) {
-    const { p, s, w, stretch: goo } = this, r = goo ? .085 : .05, H = this.hc ||= { L: [V(), V()], R: [V(), V()] }; let worst = 0;
-    for (const S of 'LR') { const k = s['hand' + S], n = 'hand' + S; h.copy(this.L[S].hd).applyQuaternion(w[n]); H[S][0].copy(p[n]).addScaledVector(h, .03 * k); H[S][1].copy(p[n]).addScaledVector(h, (goo ? .12 : .10) * k); }
-    const push = (S, x, y, R, part = 1) => { const [e, f] = H[S], l = between(e, f, x, y), over = R - l; worst = Math.max(worst, over); if (over < .004) return; h.y += .02; h.x += (S === 'L' ? 1 : -1) * .035; h.normalize(); const k = Math.min(over, .09) * free * part; this.t[S].addScaledVector(h, k); e.addScaledVector(h, k); f.addScaledVector(h, k); if (part < 1) { const O = S === 'L' ? 'R' : 'L'; this.t[O].addScaledVector(h, -k); H[O][0].addScaledVector(h, -k); H[O][1].addScaledVector(h, -k); } };
+    const { p, s, w, stretch: goo, fat: T } = this, r = T.r, H = this.hc ||= { L: [V(), V()], R: [V(), V()] }; let worst = 0;
+    for (const S of 'LR') { const k = s['hand' + S], n = 'hand' + S; h.copy(this.L[S].hd).applyQuaternion(w[n]); H[S][0].copy(p[n]).addScaledVector(h, .03 * k); H[S][1].copy(p[n]).addScaledVector(h, T.hand * k); }
+    const push = (S, x, y, R, part = 1) => { const [e, f] = H[S], l = between(e, f, x, y), over = R - l; worst = Math.max(worst, over); if (over < .004) return; h.y += .02; h.x += (S === 'L' ? 1 : -1) * .035; h.normalize(); const k = Math.min(over, Math.max(.09, r)) * free * part; this.t[S].addScaledVector(h, k); e.addScaledVector(h, k); f.addScaledVector(h, k); if (part < 1) { const O = S === 'L' ? 'R' : 'L'; this.t[O].addScaledVector(h, -k); H[O][0].addScaledVector(h, -k); H[O][1].addScaledVector(h, -k); } };
     push('L', H.R[0], H.R[1], r * (s.handL + s.handR), .5);
     for (const [S, O] of ['LR', 'RL']) {
-      const R = r * s['hand' + S]; push(S, p['fore' + O], p['hand' + O], R + (goo ? .05 : .034));
-      const q = w.head; c.set(0, .06, .02).applyQuaternion(q).add(p.head); d.set(0, .06, goo ? .06 : .16).applyQuaternion(q).add(p.head); push(S, c, d, R + (goo ? .16 : .10)); push(S, p.hips, p.chest, R + (goo ? .15 : .09));
-      for (const l of 'LR') push(S, p['leg' + l], p['shin' + l], R + (goo ? .10 : .088));
+      const R = r * s['hand' + S]; push(S, p['fore' + O], p['hand' + O], R + T.fore);
+      const q = w.head; c.set(0, .06, .02).applyQuaternion(q).add(p.head); d.set(0, .06, goo ? .06 : .16).applyQuaternion(q).add(p.head); push(S, c, d, R + T.head); push(S, p.hips, p.chest, R + T.body);
+      for (const l of 'LR') push(S, p['leg' + l], p['shin' + l], R + T.leg);
     }
     return worst;
   }
