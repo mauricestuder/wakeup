@@ -98,10 +98,6 @@ export const sfx = {
   scrape(k = 0) { noise(.30, { f: 2700 + k * 220, to: 1900 + k * 160, vol: .55, q: 4, a: .05 }); tone(1500 + k * 120, .26, { type: 'sawtooth', vol: .04, to: 1180 + k * 90, a: .05 }); grind(.25, .16); pebbles(2, .10, .12, .15); },
   // the air goes out of the fist like out of a balloon
   deflate(d) { for (let i = 0; i < 12; i++) tone(520 - i * 26 + (i % 2) * 90, d / 12 + .02, { type: 'sawtooth', vol: .07, to: 420 - i * 24 + (i % 3) * 60, cut: 1700, at: i * d / 12 }); noise(d, { f: 1500, to: 420, vol: .30, q: 1.6, a: .03 }); glorp(120, .24, .24, { to: 80, at: d - .1 }); },
-  // into the middle of the moon
-  moon() { thump(40, 1.5, 1); thump(66, .6, .7, .04); crack(1500, .5, 0, .08); noise(1.1, { f: 900, to: 70, vol: .45, wet: .7 }); for (const [f, at] of [[196, .02], [147, .10], [98, .2]]) tone(f, 1.2, { type: 'triangle', vol: .14, to: f * .8, at, wet: .6 }); for (let i = 0; i < 7; i++) crack(r(500, 1300), .10, .15 + i * .09); },
-  // up there it is almost silent: air, a small far away scream, a chime
-  space(d) { noise(d, { f: 160, vol: .20, type: 'lowpass', a: .3 }); for (const [f, at] of [[1175, .1], [1568, .5], [1319, .95], [1760, 1.4]]) if (at < d) tone(f, .9, { vol: .05, at, a: .02, wet: .7 }); }, by() { noise(.55, { f: 300, to: 2600, vol: .5, q: 1.1, a: .3 }); noise(.4, { f: 2200, to: 300, vol: .32, q: 1, at: .4 }); croak(360, .5, .30, { mid: 560, to: 300, deep: .5, at: .12, wet: .4 }); },
   whistle(d) { tone(1900, d, { type: 'triangle', vol: .15, to: 420, a: .1, wet: .2 }); tone(1910, d, { vol: .08, to: 425, a: .1 }); noise(d, { f: 2600, to: 700, vol: .14, q: 3, a: d * .7 }); },
 
   // ---- the fight itself ----

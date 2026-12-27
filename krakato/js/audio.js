@@ -8,9 +8,9 @@ export const side = (x = 0) => { if (ctx) bus = sides[Math.round(Math.max(-1, Ma
 export const mixer = () => { if (!ctx) return; set(music, gain('music') * .55); set(fx, gain('sfx')); set(crowd, gain('crowd')); };
 // everything silent, for the button on the phone
 let off = false; export const mute = (v) => { off = v; if (ctx) set(master, v ? 0 : 1); return off; }, muted = () => off;
-export const audioSleep = (z) => { if (ctx) (z ? ctx.suspend() : ctx.resume())?.catch?.(() => {}); };
+let sleeps = false; export const asleep = () => ctx?.state, audioSleep = (z) => { sleeps = z; if (ctx) (z ? ctx.suspend() : ctx.resume())?.catch?.(() => {}); };
 export function initAudio() {
-  if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  if (ctx) { if (ctx.state !== 'running' && !sleeps) ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, cp = ctx.createDynamicsCompressor(); cp.threshold.value = -14; cp.connect(G(.5, ctx.destination)); master = G(off ? 0 : 1, cp); music = G(gain('music') * .55, master); fx = G(gain('sfx'), master); sides = [-3, -2, -1, 0, 1, 2, 3].map((i) => { if (!i || !ctx.createStereoPanner) return fx; const q = ctx.createStereoPanner(); q.pan.value = i * .2; q.connect(fx); return q; }); bus = fx; crowd = G(gain('crowd'), master);
   nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   verb = ctx.createConvolver(); const L = ctx.sampleRate * 1.4 | 0, ir = ctx.createBuffer(2, L, ctx.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / L) ** 3.2 * .5; } verb.buffer = ir; verb.connect(G(.6, master));
