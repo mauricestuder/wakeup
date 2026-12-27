@@ -1,6 +1,6 @@
 // All numbers of the fight. Times are steps, 60 a second. Lengths are metres. deal, take, guard: how much of the super bar one point of damage fills, and one block
 import { REACH } from './reach.js';
-export const RULE = { hp: 100, round: 60, wins: 2, wall: 4.6, start: 1.45, push: .56, stale: .88, gravity: .0125, buffer: 8, scale: .84, scaleMin: .4, chip: .1, counter: 1.25, juggle: 2, walkBack: .82, dash: 18, lie: 34, rise: 26, deal: .004, take: .008, guard: .012 };
+export const RULE = { hp: 100, round: 60, wins: 2, wall: 4.6, start: 1.45, push: .56, stale: .88, gravity: .0125, buffer: 8, superBuffer: 30, scale: .84, scaleMin: .4, chip: .1, counter: 1.25, juggle: 2, walkBack: .82, dash: 18, lie: 34, rise: 26, deal: .004, take: .008, guard: .012 };
 export const LEVEL = ['Easy', 'Normal', 'Hard'];
 
 // which part of the body hits

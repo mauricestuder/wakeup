@@ -37,14 +37,16 @@ function mayChain(p, id) {
   const m = p.mv, n = p.M[id]; if (!m || !p.touch || p.st !== 'attack' || !m.rank || !n.rank || n.air) return false; const b = blowOf(p); if (b.grab || p.t > b.s + b.a + 10 || m.rank === 5 || (m.rank === 4 && n.rank < 5)) return false;
   return n.rank > m.rank || (n.rank === 1 && m.rank === 1 && p.chain < 2);
 }
+// how long a press waits for its turn. The super waits longer, so that it is not lost when it is pressed in the middle of a slow kick
+const keep = (b) => (b === 'su' ? R.superBuffer : R.buffer);
 function control(f, p, o, inp) {
-  p.tap = p.tap.map((t) => Math.max(0, t - 1)); for (const b of inp.press) p.buf.push({ b, t: R.buffer, x: inp.x, y: inp.y }); p.buf = p.buf.filter((q) => q.t-- > 0);
+  p.tap = p.tap.map((t) => Math.max(0, t - 1)); for (const b of inp.press) p.buf.push({ b, t: keep(b), x: inp.x, y: inp.y }); p.buf = p.buf.filter((q) => q.t-- > 0);
   // light punch and light kick together are a throw, also when one finger is a little late
   const a = p.buf.find((q) => q.b === 'lp'), k = p.buf.find((q) => q.b === 'lk'); if (a && k) { p.buf = p.buf.filter((q) => q !== a && q !== k); p.buf.unshift({ b: 'th', t: R.buffer, x: inp.x, y: inp.y }); }
   else if ((a || k) && p.st === 'attack' && p.seg === 0 && p.t <= 3 && !p.touch && ((k && ['lp', 'clp'].includes(p.mv.id)) || (a && ['lk', 'clk'].includes(p.mv.id)))) { p.buf = p.buf.filter((q) => q !== a && q !== k); go(f, p, 'th'); return; }
   if (inp.x !== p.lastX && inp.x) { const n = inp.x + 1; if (p.tap[n] && p.st === 'free' && grounded(p) && inp.y >= 0) dash(f, p, inp.x); p.tap[n] = 13; } p.lastX = inp.x;
   // the oldest press first; quick fingers can be up to three presses ahead
-  if (p.buf.length > 3) p.buf.splice(0, p.buf.length - 3); const used = (q) => { p.buf.splice(0, p.buf.indexOf(q) + 1); for (const r of p.buf) r.t = R.buffer + 3; };
+  if (p.buf.length > 3) p.buf.splice(0, p.buf.length - 3); const used = (q) => { p.buf.splice(0, p.buf.indexOf(q) + 1); for (const r of p.buf) r.t = Math.max(r.t, R.buffer + 3); };
   const back = inp.x === -p.face, low = inp.y < 0;
   for (const q of [...p.buf]) {
     const id = meaning(p, q.b, { x: q.x || inp.x, y: q.y || inp.y }); if (!id) continue;
@@ -130,8 +132,8 @@ export function step(f, inputs) {
   f.ev.length = 0; f.t++; const [a, b] = f.p; f.pt++;
   if (f.phase === 'ready') { if (f.pt === 1) ev(f, 'round', { n: f.round }); if (f.pt >= (f.opt.quick ? 1 : f.round === 1 ? 170 : 110)) { f.phase = 'fight'; f.pt = 0; ev(f, 'go'); } return f.ev; }
   if (f.phase === 'over') { for (const [p, o] of [[a, b], [b, a]]) { if (p.st === 'free' || p.st === 'dash' || p.st === 'land') { p.vx = 0; p.walk = 0; p.block = p.guard = p.low = false; p.st = 'free'; p.t++; } else motion(f, p, o); } fence(f); return f.ev; }
-  if (f.stop > 0) { f.stop--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: R.buffer, x: inputs[p.i].x, y: inputs[p.i].y }); return f.ev; }
-  if (f.dark > 0) { f.dark--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: R.buffer, x: inputs[p.i].x, y: inputs[p.i].y }); motion(f, f.p[f.by], f.p[1 - f.by]); fence(f); return f.ev; }
+  if (f.stop > 0) { f.stop--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); return f.ev; }
+  if (f.dark > 0) { f.dark--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); motion(f, f.p[f.by], f.p[1 - f.by]); fence(f); return f.ev; }
   if (!f.opt.train) f.time--;
   for (const [p, o] of [[a, b], [b, a]]) { if (['free', 'land'].includes(p.st) || (p.st === 'attack' && p.t < 3 && p.seg === 0)) { const s = Math.sign(o.x - p.x); if (s && Math.abs(o.x - p.x) > .05) p.face = s; } }
   for (const [p, o] of [[a, b], [b, a]]) control(f, p, o, inputs[p.i]);
