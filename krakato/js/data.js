@@ -56,7 +56,7 @@ export const WHO = {
   },
   // the heavy one: slow, but whatever lands really hurts
   rukko: {
-    name: 'Rukko', kind: 'Golem', hp: 110, pow: .89, walk: .031, super: ['Landslide', 'Left, right, then both fists break the floor. Block it, then hit back.'], jump: .198, leap: .046, dash: .088, back: .078, wide: .36, bulk: .05, tall: 1.98, crouch: 1.02, bent: 1.32, stats: { speed: 1, power: 5, reach: 3 }, special: [['Rock Throw', 'A stone flies across the whole arena. Jump over it.'], ['Boulder Roll', 'Rolls right over you, unless you jump over it.']],
+    name: 'Rukko', kind: 'Golem', hp: 110, pow: .89, walk: .031, super: ['Landslide', 'Left, right, both fists. Block it, then hit back.'], jump: .198, leap: .046, dash: .088, back: .078, wide: .36, bulk: .05, tall: 1.98, crouch: 1.02, bent: 1.32, stats: { speed: 1, power: 5, reach: 3 }, special: [['Rock Throw', 'A stone flies across the whole arena. Jump over it.'], ['Boulder Roll', 'Rolls right over you, unless you jump over it.']],
     say: ['Rukko. Rock. Same thing.', 'I was a wall once. Still am.', 'That tickled. Moss is sensitive.'],
     moves: {
       lp: mv(blow(7, 3, 14, 7, { plus: 4, gives: -1, go: .06, w: 1, push: .035 }), L), mp: mv(blow(12, 4, 22, 12, { plus: 5, gives: -4, go: .12, push: .09, w: 2 }), M), hp: mv(blow(22, 5, 27, 20, { plus: 5, gives: -12, go: .26, push: .13, over: 1, stop: 16 }), H),
