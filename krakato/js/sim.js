@@ -2,7 +2,7 @@
 // An input: { x: -1 / 0 / 1 (left, right), y: -1 down / 1 up, press: ['lp', ...] }. Holding away from the other one blocks.
 import { RULE as R, WHO, MOVES } from './data.js';
 export const NONE = { x: 0, y: 0, press: [] };
-const fresh = { y: 0, vx: 0, vy: 0, st: 'free', t: 0, mv: null, seg: 0, hitSeg: -1, low: false, block: false, guard: false, stun: 0, safe: 0, combo: 0, taken: 0, juggle: 0, walk: 0, pull: 0, touch: 0, caught: 0 };
+const fresh = { y: 0, vx: 0, vy: 0, st: 'free', t: 0, mv: null, seg: 0, hitSeg: -1, low: false, block: false, guard: false, stun: 0, safe: 0, firm: 0, combo: 0, taken: 0, juggle: 0, walk: 0, pull: 0, touch: 0, caught: 0 };
 export function fighter(who, i, opt = {}) {
   const hp = Math.round(WHO[who].hp * (opt.hp || 1)); return { i, who, power: opt.power || 0, d: WHO[who], M: MOVES[who], hp, max: hp, pow: WHO[who].pow * (opt.pow || 1), wins: 0, x: 0, face: 1, buf: [], tap: [0, 0, 0], at: 'head', heavy: 1, hitN: 0, ...fresh, stats: { hits: 0, best: 0, blocks: 0, dmg: 0, throws: 0, specials: 0, supers: 0 } };
 }
@@ -89,7 +89,7 @@ export const touch = (p, q) => p.x0 <= q.x1 && p.x1 >= q.x0 && p.y0 <= q.y1 && p
 function strike(f, a, v) {
   const b = blowOf(a), box = blowBox(a, v), body = bodyBox(v), flying = v.y > 0, caught = a.mv?.rank === 5 && a.base >= 0 && v.st === 'fly' && v.juggle < 9; if (!box?.on || box.done || (body.safe && !caught) || !touch(box, body)) return;
   if (body.flat && !b.low && box.y0 > .1) return;        // a puddle: only low kicks and things that come down on it
-  if (b.grab) { if (flying || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
+  if (b.grab) { if (flying || v.firm > 0 || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
   a.hitSeg = a.seg; a.touch = 1;
   if (guards(v, b)) {
     v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > R.wall - .05) a.vx = -a.face * b.push * .9; const chip = a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) v.hp = Math.max(1, v.hp - chip);
@@ -105,7 +105,7 @@ function startThrow(f, a, v, b) {
 // at: when they hit the ground, len: when the thrower can move again, x: how far in front they land
 export const THROW = { quibbo: { len: 56, at: 33, x: 1.5 }, glubbok: { len: 62, at: 40, x: 1.05 }, rukko: { len: 66, at: 42, x: 1.2 } };
 function motion(f, p, o) {
-  p.t++; if (p.safe > 0) p.safe--; const fr = () => { p.vx *= .86; };
+  p.t++; if (p.safe > 0) p.safe--; if (p.firm > 0) p.firm--; const fr = () => { p.vx *= .86; };
   if (p.st === 'free') { if (!p.walk) p.vx = 0; }
   else if (p.st === 'dash') { if (p.t > 9) p.vx *= .8; if (p.t >= R.dash) { p.st = 'free'; p.t = 0; } }
   else if (p.st === 'air' || p.st === 'airhit') { p.y += p.vy; p.vy -= R.gravity; if (p.st === 'airhit' && p.t >= p.mv.len) { p.st = 'air'; p.mv = null; } if (p.y <= 0) { p.y = 0; p.vy = 0; p.vx = 0; p.stun = p.st === 'airhit' ? 7 : 4; p.st = 'land'; p.t = 0; p.mv = null; ev(f, 'land', { i: p.i, x: p.x }); } }
@@ -120,7 +120,8 @@ function motion(f, p, o) {
     fr(); if (p.pull && p.st === 'hit') { const want = o.x + o.face * p.pull; p.x += (want - p.x) * .16; }
     if (p.t >= p.stun) { p.st = 'free'; p.t = 0; p.taken = 0; o.combo = 0; p.pull = 0; }
   } else if (p.st === 'fly') { p.y += p.vy; p.vy -= R.gravity * .82; if (p.y <= 0) { p.y = 0; p.vy = 0; p.st = p.hp <= 0 ? 'ko' : 'lie'; p.t = 0; ev(f, 'fall', { i: p.i, x: p.x }); } }
-  else if (p.st === 'lie') { fr(); if (p.t >= R.lie) { p.st = 'rise'; p.t = 0; p.taken = 0; o.combo = 0; p.juggle = 0; } } else if (p.st === 'rise') { p.vx = 0; if (p.t >= R.rise) { p.st = 'free'; p.t = 0; p.safe = 5; } } else if (p.st === 'ko') fr();
+  else if (p.st === 'lie') { fr(); if (p.t >= R.lie) { p.st = 'rise'; p.t = 0; p.taken = 0; o.combo = 0; p.juggle = 0; } } else if (p.st === 'rise') { p.vx = 0; if (p.t >= R.rise) { p.st = 'free'; p.t = 0; p.safe = 5; p.firm = 16; }        // firm: just got up, nobody can throw them yet
+    } else if (p.st === 'ko') fr();
   else if (p.st === 'throw') { const T = THROW[p.who]; p.vx = 0; if (p.t === T.at) { o.x = Math.max(-R.wall, Math.min(R.wall, p.x + p.face * T.x)); hurt(f, p, o, { ...p.grip, act: 'throw', at: 'body', y: [.1, .3], down: 1, push: .05, w: 3 }, { throw: 1 }); o.st = 'fly'; o.y = .12; o.vy = -.02; o.vx = p.face * .035; o.juggle = 9; } if (p.t >= T.len) { p.st = 'free'; p.t = 0; p.mv = null; } }
   else if (p.st === 'thrown') { if (o.st !== 'throw') { p.st = 'free'; p.t = 0; } else { const u = Math.min(1, o.t / 8), want = o.x + o.face * 1.0; p.x += (want - p.x) * .3 * u; } }
   p.x += p.vx;

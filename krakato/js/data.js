@@ -39,7 +39,7 @@ export const WHO = {
   },
   // the middle: not fast, not slow, but arms as long as he wants
   glubbok: {
-    name: 'Glubbok', kind: 'Slime', hp: 100, pow: .83, walk: .043, super: ['Big Splash', 'A wave runs over the whole floor. Jump over it.'], jump: .202, leap: .054, dash: .110, back: .100, wide: .32, tall: 1.86, crouch: .92, stats: { speed: 3, power: 3, reach: 5 }, special: [['Long Arm', 'A punch across half the ring. Jump over it.'], ['Puddle', 'Slides under high attacks. Kick low to hit it.']],
+    name: 'Glubbok', kind: 'Slime', hp: 100, pow: .81, walk: .043, super: ['Big Splash', 'A wave runs over the whole floor. Jump over it.'], jump: .202, leap: .054, dash: .110, back: .100, wide: .32, tall: 1.86, crouch: .92, stats: { speed: 3, power: 3, reach: 5 }, special: [['Long Arm', 'A punch across half the ring. Jump over it.'], ['Puddle', 'Slides under high attacks. Kick low to hit it.']],
     say: ['Glub.', 'Somebody bring a mop.', 'You are stuck on me now. Really. Sorry.'],
     moves: {
       lp: mv(blow(6, 3, 11, 5, { plus: 4, gives: -1, go: .05 }), L), mp: mv(blow(10, 4, 16, 8, { plus: 4, gives: -4, go: .10, push: .08 }), M), hp: mv(blow(18, 5, 25, 13, { plus: 4, gives: -11, go: .22, push: .11, over: 1 }), H),
@@ -56,7 +56,7 @@ export const WHO = {
   },
   // the heavy one: slow, but whatever lands really hurts
   rukko: {
-    name: 'Rukko', kind: 'Golem', hp: 110, pow: .88, walk: .031, super: ['Landslide', 'Left, right, then both fists break the floor. Slow, but nothing hits harder. Block it, then hit back.'], jump: .198, leap: .046, dash: .088, back: .078, wide: .36, tall: 1.98, crouch: 1.02, bent: 1.32, stats: { speed: 1, power: 5, reach: 3 }, special: [['Rock Throw', 'Rips a stone out of the floor. It flies through the whole arena. Jump over it.'], ['Boulder Roll', 'Rolls over everything that stands in the way. Jump over it.']],
+    name: 'Rukko', kind: 'Golem', hp: 110, pow: .89, walk: .031, super: ['Landslide', 'Left, right, then both fists break the floor. Slow, but nothing hits harder. Block it, then hit back.'], jump: .198, leap: .046, dash: .088, back: .078, wide: .36, tall: 1.98, crouch: 1.02, bent: 1.32, stats: { speed: 1, power: 5, reach: 3 }, special: [['Rock Throw', 'Rips a stone out of the floor. It flies through the whole arena. Jump over it.'], ['Boulder Roll', 'Rolls over everything that stands in the way. Jump over it.']],
     say: ['Rukko. Rock. Same thing.', 'I was a wall once. Still am.', 'That tickled. Moss is sensitive.'],
     moves: {
       lp: mv(blow(7, 3, 14, 7, { plus: 4, gives: -1, go: .06, w: 1, push: .035 }), L), mp: mv(blow(12, 4, 22, 12, { plus: 5, gives: -4, go: .12, push: .09, w: 2 }), M), hp: mv(blow(22, 5, 27, 20, { plus: 5, gives: -12, go: .26, push: .13, over: 1, stop: 16 }), H),

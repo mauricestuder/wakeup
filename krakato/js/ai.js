@@ -25,7 +25,7 @@ export class Brain {
       this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.rep = s.id === this.repId ? this.rep + 1 : 0; const wits = this.rep >= 2 ? B.spam : B.wits + (s.rank === 5 ? .2 : 0); this.good = rnd() < wits; this.repId = s.id; this.repN = f.t; this.repB = s.b; this.repLow = s.low; this.repAir = s.air;
       this.idea = this.pick({ block: 1.4, hit: 1.2, jump: s.low && !s.air ? 1 : 0, none: 2.2 * (1 - wits) });
     }
-    const again = this.rep >= 2 && f.t - this.repN < 75, wits = again ? B.spam : B.wits;       // the same thing over and over
+    const again = this.rep >= 2 && f.t - this.repN < (this.repId === 'th' ? 170 : 75), wits = again ? B.spam : B.wits;       // the same thing over and over
     // chains: go on when the blow has landed
     if (me.st === 'attack' && me.touch && !this.chained) {
       this.chained = true; if (rnd() < B.combo) {
@@ -60,7 +60,7 @@ export class Brain {
       if (this.idea === 'block' && d < 2.0 && rnd() < .92) { out.x = -fwd; out.y = this.repLow ? -1 : 0; return out; }
     }
     // throws all the time, and he is too slow to see them coming: keep them away with long arms
-    if (again && this.repId === 'th' && me.who === 'rukko' && d < 2.2 && you.st !== 'lie' && you.st !== 'rise' && rnd() < wits * .5) { const id = this.pick({ lp: 1, clp: 1, mp: d > 1.5 ? 1.5 : 0, th: d < 1.6 ? .5 : 0 }); if (d < reach(me.M[id].seq[0], you) + .1) return this.press(me, id, out); }
+    if (again && this.repId === 'th' && me.who === 'rukko' && d < 2.2 && you.st !== 'lie' && you.st !== 'rise' && (me.st === 'free') && rnd() < wits) { const id = this.pick({ lp: 1, clp: 1, mp: d > 1.5 ? 2 : 0, cmk: 1 }); if (d < reach(me.M[id].seq[0], you) + .1) return this.press(me, id, out); }
     // they missed or their attack was blocked: hit back
     if (you.st === 'attack' && b && !b.none && you.t > b.s + b.a && you.seg === you.mv.seq.length - 1 && this.punished !== you.mv + f.t - you.t) { const free = b.s + b.a + b.r - you.t; if (you.y > .15) { if (d < 2 && this.good) out.x = d > 1.35 ? fwd : 0; return out; } if (big && free > 20 && rnd() < wits * B.super * .3) return this.press(me, 'su', out); if (free > 8 && rnd() < wits * .30) { const id = this.fits(me, you, d, free, 'hard'); if (id) { this.plan = null; return this.press(me, id, out); } } }
     if (you.st === 'lie' || you.st === 'rise') { if (d < 1.3) out.x = -fwd; else if (d > 2) out.x = fwd; return out; }
