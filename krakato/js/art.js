@@ -1,7 +1,7 @@
 // Drawings for the menus, made with the pen: the page of the sketchbook, brush strokes, dashes, frames. As SVG, so they are sharp at every size.
 import { INK, PAPER, brush, curve, path, Pen, rnd, stroke } from './pen.js';
 import { logo } from './logo.js';
-export const COL = { orange: '#d9602f', yellow: '#f2bf4b', quibbo: '#e9a63f', glubbok: '#8bb23a', plum: '#8f7aa3', cream: '#fff6df', sand: '#e4d6bb' };
+export const COL = { orange: '#d9602f', yellow: '#f2bf4b', quibbo: '#e9a63f', glubbok: '#8bb23a', rukko: '#d6588c', plum: '#8f7aa3', cream: '#fff6df', sand: '#e4d6bb' };
 export const svg = (w, h, inner, o = '') => `<svg viewBox="0 0 ${w} ${h}" ${o} aria-hidden="true" focusable="false">${inner}</svg>`;
 const P = (d, c = INK, o = '') => `<path d="${d}" fill="${c}" ${o}/>`;
 export const line = (p, w, o = {}) => stroke(curve(p, false, 5), w, o);

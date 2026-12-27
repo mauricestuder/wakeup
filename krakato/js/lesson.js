@@ -21,6 +21,11 @@ const FOE = {
     punish('dsp', 1.0, 1.3, { title: 'Against Moon Hop', text: 'Block the kick with [back]. Hit while the frog is landing.', fail: 'Hold [back] first. Hit after the kick.' }),
     punish('su', 1.2, 1.7, { goal: 1, title: 'Against Frog Frenzy', text: 'When the blue bar is full, six hits come. Hold [back] until the end, then hit.', fail: 'Keep holding [back] until the flying kick is over.' }),
   ],
+  rukko: [
+    dodge('sp', 'air', 2.3, 3.0, { title: 'Against Rock Throw', text: 'Rukko rips a stone out of the floor and throws it. Jump over it with [W].', fail: 'Wait until the stone flies, then jump.' }),
+    dodge('dsp', 'air', 2.0, 2.6, { title: 'Against Boulder Roll', text: 'Rukko curls up and rolls at you. Jump over the ball with [W].', fail: 'Jump when the ball starts to roll.' }),
+    punish('su', 1.2, 1.6, { goal: 1, title: 'Against Landslide', text: 'When the blue bar is full, three giant blows come. Hold [back] until the floor breaks, then hit.', fail: 'Keep holding [back] until both fists are in the floor.' }),
+  ],
 };
 export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Walk', text: 'Go to the enemy with [fwd] and away again with [back].', goal: ['Close', 'Away'], foe: 'stand', still: 1, tick(L) { if (L.gap < 1.45) L.got(0); if (L.gap > 2.7 && L.have[0]) L.got(1); } },
@@ -28,8 +33,8 @@ export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Dash', text: 'Press [fwd] twice quickly.', goal: 2, foe: 'stand', still: 1, see(e, L) { if (e.k === 'dash' && e.i === 0) L.point(); } },
   { title: 'Punch and kick', text: 'Punch: [U][I][O]. Kick: [J][K][L]. Light is quick, heavy is slow but hurts.', goal: ['Light', 'Medium', 'Heavy'], foe: 'stand', see(e, L) { if (hitBy(e, 0)) L.got(e.w - 1); } },
   { title: 'Combo', text: 'Light, medium, heavy: [U] [I] [O]. Quickly, one after the other.', fail: 'Go close first, then press all three quickly.', goal: 2, foe: 'stand', see(e, L) { if (hitBy(e, 0) && e.combo === 3) L.point(); if (e.k === 'move' && e.i === 0 && e.id === 'hp' && L.f.p[0].combo < 2) L.oops(); } },
-  { title: 'Block', text: 'Hold [back], away from the enemy. That blocks.', fail: 'Hold [back] before the fist arrives.', goal: 3, foe: { id: 'mp', near: .9, far: 1.25 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
-  { title: 'Block low kicks', text: 'Low kicks go under your guard. Hold [S] and [back] together.', fail: 'Hold both keys, [S] and [back].', goal: 3, foe: { id: 'cmk', near: .9, far: 1.2 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
+  { title: 'Block', text: 'Hold [back], away from the enemy. That blocks.', fail: 'Hold [back] before the fist arrives.', goal: 3, foe: { id: 'mp', near: .9, far: 1.3 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
+  { title: 'Block low kicks', text: 'Low kicks go under your guard. Hold [S] and [back] together.', fail: 'Hold both keys, [S] and [back].', goal: 3, foe: { id: 'cmk', near: .9, far: 1.28 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
   { title: 'Throw', text: 'Now the enemy blocks everything. Go close and press [U] and [J] together.', goal: 2, foe: 'guard', see(e, L) { if (e.k === 'grab' && e.i === 0) L.point(); if (e.k === 'block' && e.i === 1) L.oops('Blocked. Only a throw helps: [U] and [J] together.'); } },
   { title: 'Special moves', text: `[Space] is ${M.special[0][0]}. [S] + [Space] is ${M.special[1][0]}.`, goal: [M.special[0][0], M.special[1][0]], foe: 'stand', see(e, L) { if (e.k === 'move' && e.i === 0 && e.rank === 4) L.got(e.id === 'sp' ? 0 : 1); } },
   F[0], F[1], F[2],
