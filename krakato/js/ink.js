@@ -9,7 +9,7 @@ const hex = (c) => { const n = parseInt(c.slice(1), 16); return `vec3(${(n >> 16
 // light comes from above, a little from the left and from the front
 export const LIGHT = new THREE.Vector3(-.42, .72, .55).normalize();
 // shared by everything that is drawn. tint: the light of the place, air: colour of the shadows there
-export const world = { light: { value: LIGHT }, tint: { value: new THREE.Color(1, 1, 1) }, air: { value: new THREE.Color(0, 0, 0) }, airK: { value: 0 }, time: { value: 0 }, duo: { value: 0 } };
+export const world = { light: { value: LIGHT }, tint: { value: new THREE.Color(1, 1, 1) }, air: { value: new THREE.Color(0, 0, 0) }, airK: { value: 0 }, time: { value: 0 }, duo: { value: 0 }, cut: { value: -1e3 } };
 
 export const COMMON = `
   float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -80,10 +80,12 @@ const HULL = `varying vec3 vN, vR, vW; varying vec4 vA; uniform vec3 air; unifor
     gl_FragColor = vec4(mix(${hex(INK)}, air, airK * .5), 1.); }`;
 
 // what one figure needs: the colours, and the line around it
+// what is under this height in the world is not drawn (somebody who is stuck in the floor)
+const cut = (s) => s.replace(/void main\(\)\s*\{/, 'uniform float cut; void main(){ if (vW.y < cut) discard;');
 export function figureMats(own, bones = 0, frag = QUIBBO) {
   const u = { ...world, line: { value: .0125 }, paint: { value: 1 }, flash: { value: 0 }, seed: { value: 0 }, sweep: { value: new THREE.Vector2(-1, 2.4) }, ...own }, defines = bones ? { BONES: bones } : {};
-  const fill = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, false), fragmentShader: HEAD + frag, side: THREE.DoubleSide });
-  const hull = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, true), fragmentShader: HULL, side: THREE.BackSide });
+  const fill = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, false), fragmentShader: cut(HEAD + frag), side: THREE.DoubleSide });
+  const hull = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, true), fragmentShader: cut(HULL), side: THREE.BackSide });
   return { fill, hull, u };
 }
 // the shadow on the floor: a few quick strokes of ink, thin at both ends

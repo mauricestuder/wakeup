@@ -94,6 +94,8 @@ export const sfx = {
   strain() { for (let i = 0; i < 9; i++) tone(300 + i * 26, .05, { type: 'sawtooth', vol: .05 + i * .008, to: 350 + i * 30, cut: 1800, at: i * .062 }); noise(.6, { f: 700, to: 2600, vol: .22, q: 2, a: .5 }); },
   // somebody hits the glass of the screen: a wet slap, and the glass cracks
   splat() { thump(58, .7, 1); noise(.10, { f: 900, to: 300, vol: .9, q: .7 }); noise(.34, { f: 1700, to: 260, vol: .5, q: 1.4, at: .03 }); blub(110, .34, .04); blub(170, .24, .12); drops(10, .10, .06, .5); }, glass() { crack(4200, .6, 0, .05); for (let i = 0; i < 9; i++) crack(r(3200, 6800), r(.12, .3), .02 + i * r(.02, .05), .03); for (const f of [3520, 4699, 5588, 7040]) tone(f, .5, { vol: .035, a: .002, at: r(0, .12), wet: .5 }); },
+  // stone slides down the glass
+  scrape(k = 0) { noise(.30, { f: 2700 + k * 220, to: 1900 + k * 160, vol: .20, q: 7, a: .05 }); tone(1500 + k * 120, .26, { type: 'sawtooth', vol: .015, to: 1180 + k * 90, a: .05 }); grind(.2, .08); pebbles(2, .06, .12, .15); },
   // the air goes out of the fist like out of a balloon
   deflate(d) { for (let i = 0; i < 12; i++) tone(520 - i * 26 + (i % 2) * 90, d / 12 + .02, { type: 'sawtooth', vol: .07, to: 420 - i * 24 + (i % 3) * 60, cut: 1700, at: i * d / 12 }); noise(d, { f: 1500, to: 420, vol: .30, q: 1.6, a: .03 }); glorp(120, .24, .24, { to: 80, at: d - .1 }); },
   // into the middle of the moon

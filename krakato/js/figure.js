@@ -69,7 +69,7 @@ export class Quibbo {
   apply(P, dt = 0) { this.rig.apply(P); this.m.u.gape.value = P[AT.face + 2] > .04 ? 1 : 0; this.tails(dt); this.tongue.set(this.rig, P, this.time); this.rig.matrices(this.B); this.sh.set([[this.rig.p.footL, .9], [this.rig.p.footR, .9]], this.o.position.y); }
   // the ends of the belt hang and swing: small weights on a string, in the world, so every movement pulls at them
   tails(dt) {
-    const r = this.rig; this.o.updateMatrixWorld(); const M = this.o.matrixWorld, I = inv.copy(M).invert(), first = !this.hung, steps = first ? 90 : Math.min(4, Math.max(1, Math.round(dt * 120))), h = first ? 1 / 60 : dt / steps; this.time = (this.time || 0) + dt; this.hung = true;
+    const r = this.rig; this.o.updateMatrixWorld(); const M = this.o.matrixWorld, I = inv.copy(M).invert(), first = !this.hung, steps = first ? 90 : Math.min(4, Math.max(1, Math.round(dt * 120))), h = first ? 1 / 60 : dt / steps, low = .045 + Math.min(0, this.o.position.y); this.time = (this.time || 0) + dt; this.hung = true;
     const size = M.getMaxScaleOnAxis(), leg = [r.p.legL, r.p.shinL, r.p.legR, r.p.shinR].map((v) => v.clone().applyMatrix4(M));
     for (const t of this.belt) {
       const top = r.place(v1, 'hips', r.at[t[0].n]).applyMatrix4(M); out.set(0, 0, 1).applyQuaternion(r.w.hips).transformDirection(M);
@@ -78,7 +78,7 @@ export class Quibbo {
         t.forEach((j, i) => { if (!i) { j.p.copy(top); j.o.copy(top); return; } const g = 1 - 2.2 * h; v2.copy(j.p).sub(j.o).multiplyScalar(g); j.o.copy(j.p); j.p.add(v2); const w = this.time * 1.7 + i * .5 + j.s * 2; j.p.y -= 7.5 * h * h; j.p.x += (Math.sin(w) * .5 + j.s * 1.4 * this.wind) * h * h * i * .5; j.p.addScaledVector(out, .9 * h * h); });
         for (let k = 0; k < 4; k++) t.forEach((j, i) => { if (!i) return; const q = t[i - 1]; v2.copy(j.p).sub(q.p); const d = v2.length() || 1e-6, e = (d - j.l * size) / d; if (i === 1) j.p.addScaledVector(v2, -e); else { j.p.addScaledVector(v2, -e * .5); q.p.addScaledVector(v2, e * .5); }
           // not through the legs, not through the floor
-          for (let b = 0; b < 4; b += 2) { v3.copy(leg[b + 1]).sub(leg[b]); const u = Math.min(1, Math.max(0, v2.copy(j.p).sub(leg[b]).dot(v3) / v3.lengthSq())); v2.copy(leg[b]).addScaledVector(v3, u).sub(j.p).negate(); const l = v2.length(), R = .150 * size; if (l < R && l > 1e-5) j.p.addScaledVector(v2, (R - l) / l); } if (j.p.y < .045) { j.p.y = .045; j.o.x += (j.p.x - j.o.x) * .5; j.o.z += (j.p.z - j.o.z) * .5; } });
+          for (let b = 0; b < 4; b += 2) { v3.copy(leg[b + 1]).sub(leg[b]); const u = Math.min(1, Math.max(0, v2.copy(j.p).sub(leg[b]).dot(v3) / v3.lengthSq())); v2.copy(leg[b]).addScaledVector(v3, u).sub(j.p).negate(); const l = v2.length(), R = .150 * size; if (l < R && l > 1e-5) j.p.addScaledVector(v2, (R - l) / l); } if (j.p.y < low) { j.p.y = low; j.o.x += (j.p.x - j.o.x) * .5; j.o.z += (j.p.z - j.o.z) * .5; } });
       }
       // from the weights to the bones: down along the string, flat side to the viewer
       t.forEach((j) => { r.p[j.n].copy(j.p).applyMatrix4(I); });
