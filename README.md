@@ -357,3 +357,7 @@ A street fighting game in realistic 3D: one against one, all through a city. It 
 
 ## Krakato
 The drawn fighting game has its own repository now: https://github.com/mauricestuder/krakato. Play it at https://mauricestuder.github.io/krakato/. `krakato/` here only forwards old links.
+
+## Rim Crab (3D creature)
+
+A small mechanical scavenger with a car rim as its shell: model, animations and viewer are in `creatures/rim-crab/` (see the README there). It starts at https://mauricestuder.github.io/wakeup/creatures/rim-crab/
