@@ -1,6 +1,7 @@
 // Shows the rim crab in two places: a sunny meadow and a cold shipyard. Everything around the crab is made in code.
 import * as THREE from 'three';
 import { loadCrowd } from './crab-crowd.js';
+import { Herd } from './crab-herd.js';
 import { brush, painter, setMood, mood } from './painterly.js';
 
 const $ = id => document.getElementById(id), TAU = Math.PI * 2, TILE = 6;
@@ -143,15 +144,15 @@ function place(kind) {
   const o = new THREE.Group(), meadow = kind === 'meadow'; o.things = [];
   const dome = new THREE.Group(), pic = sky[kind](); pic.wrapS = THREE.RepeatWrapping; pic.repeat.x = 2; pic.colorSpace = THREE.SRGBColorSpace;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 15, 64, 1, true), new THREE.MeshBasicMaterial({ map: pic, side: THREE.BackSide, fog: false, toneMapped: false })); wall.position.y = 7.2;
-  const lid = new THREE.Mesh(new THREE.CircleGeometry(24.2, 48), new THREE.MeshBasicMaterial({ color: meadow ? '#2f6fae' : '#26323b', side: THREE.BackSide, fog: false, toneMapped: false })); lid.rotation.x = -Math.PI / 2; lid.position.y = 14.6; dome.add(wall, lid); o.add(dome);
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(24.2, 48), new THREE.MeshBasicMaterial({ color: meadow ? '#2f6fae' : '#26323b', side: THREE.BackSide, fog: false, toneMapped: false })); lid.rotation.x = -Math.PI / 2; lid.position.y = 14.6; dome.add(wall, lid); o.add(dome); o.dome = dome;
   const map = floor[kind](); map.wrapS = map.wrapT = THREE.RepeatWrapping; const size = 60, per = TILE / 2; map.repeat.set(size / per, size / per);
   const mat = brush(new THREE.MeshStandardMaterial({ map, roughness: 1 }), { size: 1.4, ragged: .12, flat: 1, ink: false });
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64), mat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; o.add(ground); o.map = map; o.per = per;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64), mat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; o.add(ground); o.ground = ground; o.map = map; o.per = per;
   const put = (m, x, z, turn = rnd() * TAU, y = 0) => { m.rotation.y = turn; m.position.set(x, y, z); m.userData.home = [x, z]; o.things.push(m); o.add(m); return m; };
   put(tin(), -.56, .33, 2.4);
   if (meadow) {
     const warm = ['#a88a6c', '#b4967a', '#97795f'], grey = ['#6d6a68', '#7b7672', '#625f61'], stones = [[.27, -1.0, -.72, grey], [.13, -.62, -1.02, warm], [.34, 1.15, -1.15, grey], [.16, .72, -1.32, warm], [.075, .86, .62, warm], [.05, -.78, .72, grey], [.24, -1.75, .55, warm], [.11, 1.5, -.55, warm], [.2, 1.7, 1.5, grey], [.3, -.5, 2.4, grey], [.15, .3, -2.1, warm]];
-    o.add(plants(stones)); for (const [r, x, z, t] of stones) put(rock(r, t), x, z); put(pool(1.7, .95), -.35, -1.75, .25, .004); put(pool(.9, .5), 1.25, .15, -.4, .004);
+    o.plants = plants(stones); o.add(o.plants); for (const [r, x, z, t] of stones) put(rock(r, t), x, z); put(pool(1.7, .95), -.35, -1.75, .25, .004); put(pool(.9, .5), 1.25, .15, -.4, .004);
   }
   else {
     put(pool(1.5, .8, '#7d8c96'), .75, -1.7, .2, .004); put(pool(.8, .45, '#7d8c96'), -1, .95, -.5, .004);
@@ -161,32 +162,39 @@ function place(kind) {
     for (const y of [-.08, .08]) { const r = solid(new THREE.TorusGeometry(.151, .006, 6, 32), '#8a531c', .6, .3); r.rotation.x = Math.PI / 2; r.position.y = y; drum.add(r); }
   }
   const sun = new THREE.DirectionalLight(meadow ? '#fff0cf' : '#a9cbe6', meadow ? 3.3 : 1.7); sun.position.set(...(meadow ? [-1.7, 2.7, 1.6] : [1.6, 2.6, -1.2])); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .004; sun.shadow.radius = meadow ? 2 : 5;
-  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: .5, far: 7 }); o.add(sun); o.sun = sun;
+  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: .5, far: 7 }); o.add(sun, sun.target); o.sun = sun; o.rays = sun.position.clone();
   if (!meadow) { const lamp = new THREE.SpotLight('#ffa860', 4.2, 0, .5, .8, 0); lamp.position.set(-2.4, 1.7, 1.9); lamp.target.position.set(0, .2, 0); o.add(lamp, lamp.target); }
   o.fog = new THREE.Fog(meadow ? '#cfdcc9' : '#7e8e93', 3.5, meadow ? 20 : 17);
+  o.shade = new THREE.Color(meadow ? '#a4ae4c' : '#596064').multiply(new THREE.Color().setRGB(...(meadow ? [.30, .41, .56] : [.19, .26, .33])));
   o.mood = meadow ? { sunHi: [1.24, 1.14, .93], sunLo: [.80, .66, .54], shadeUp: [.30, .41, .56], shadeDown: [.27, .29, .20], glint: [1.0, 1.06, 1.05] } : { sunHi: [.72, .88, 1.0], sunLo: [.50, .63, .74], shadeUp: [.19, .26, .33], shadeDown: [.13, .16, .19], glint: [.62, .76, .84] };
   return o;
 }
 
 // ---- the crab, the buttons, the camera ------------------------------------------------------
-const places = {}; let here, crowd, many = 1, clip = ask.get('clip') || 'Idle', speed = new THREE.Vector2();
+const places = {}; let here, crowd, herd, many = 1, clip = ask.get('clip') || 'Idle', speed = new THREE.Vector2();
 const mark = (box, v) => { for (const b of $(box).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
-function go(kind) { if (here) scene.remove(here); here = places[kind] ??= place(kind); scene.add(here); scene.fog = here.fog; setMood(here.mood); light(); mark('places', kind); }
-function play(name) { clip = name; mark('clips', name); for (const c of crowd?.crabs ?? []) c.play(name); }
-function gather(n) {                                       // one crab in the middle, or a whole herd around it
-  many = n; mark('herd', String(n)); const old = crowd.crabs.length, wide = Math.ceil(Math.sqrt(n) * (n > 100 ? 1.16 : 1)), gapWide = n > 100 ? .95 : 1.05; for (let i = old; i < n; i++) crowd.add(); while (crowd.crabs.length > n) crowd.remove(crowd.crabs.at(-1));
-  const spots = Array.from({ length: wide * wide }, (_, i) => [i % wide - (wide >> 1), Math.floor(i / wide) - (wide >> 1)]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  crowd.crabs.forEach((c, i) => { const [x, z] = spots[i]; c.position.set(x * gapWide + (i ? S(i * 7) * .1 : 0), 0, z * gapWide + (i ? S(i * 5) * .1 : 0)); c.clip = clip; if (!i) c.time = 0; });
-  if (!ask.has('far')) look.far = n === 1 ? 1.95 : Math.min(12, 1.6 + wide * .78); light();
+function go(kind) { if (here) scene.remove(here); here = places[kind] ??= place(kind); scene.add(here); scene.fog = here.fog; setMood(here.mood); if (herd) herd.stale = true; stage(); mark('places', kind); }
+function play(name) { clip = name; mark('clips', name); herd?.play(name); }
+function gather(n) {                                       // one crab in the middle, or a herd around it
+  many = n; herd.gather(n); $('many').value = Math.log10(n) * 100; $('many').setAttribute('aria-valuetext', n + (n === 1 ? ' crab' : ' crabs')); $('amount').textContent = n.toLocaleString('en') + (n === 1 ? ' crab' : ' crabs');
+  if (!ask.has('far')) look.far = n === 1 ? 1.95 : herd.reach < 17 ? Math.min(12, 2.9 + herd.reach * 1.5) : 12 + (herd.reach - 17) * .12; stage();
 }
-function light() { for (const p of Object.values(places)) { const c = p.sun.shadow.camera, r = many === 1 ? 1.2 : 1 + Math.ceil(Math.sqrt(many)) * .62; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: many === 1 ? .5 : -r, far: many === 1 ? 7 : r + 8 }); c.updateProjectionMatrix(); for (const t of p.things) t.visible = many === 1; } }
-$('places').onclick = e => e.target.dataset.v && go(e.target.dataset.v); $('herd').onclick = e => e.target.dataset.v && crowd && gather(+e.target.dataset.v); $('clips').onclick = e => e.target.dataset.v && play(e.target.dataset.v);
+function stage() {                                         // a big herd needs a wide land and a far sky
+  if (!herd || !here) return; const k = Math.max(1, (herd.reach + 12) * 1.25 / 24); cam.near = Math.min(.5, .05 * k); cam.far = 60 * k * 1.4; cam.updateProjectionMatrix(); here.dome.scale.setScalar(k); for (const t of here.things) t.visible = many === 1; if (here.plants) here.plants.visible = k === 1;
+  if (here.k !== k) { here.k = k; here.ground.geometry.dispose(); here.ground.geometry = new THREE.CircleGeometry(30 * k, 64); here.map.repeat.setScalar(60 * k / here.per); }
+}
+const from = new THREE.Vector3();
+function light() {                                         // the shadow picture follows the camera in big herds
+  const s = here.sun, c = s.shadow.camera, all = herd.reach + 1.2, big = all > 14, r = many === 1 ? 1.2 : Math.min(all, 14); from.set(0, 0, 0); if (big) { from.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw)).multiplyScalar(8).add(cam.position); from.set(Math.round(from.x), 0, Math.round(from.z)); }
+  s.position.copy(here.rays).add(from); s.target.position.copy(from); s.target.updateMatrixWorld(); if (c.right !== r) { Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: many === 1 ? .5 : -r, far: many === 1 ? 7 : r + 8 }); c.updateProjectionMatrix(); }
+}
+$('places').onclick = e => e.target.dataset.v && go(e.target.dataset.v); $('many').oninput = e => { if (!herd) return; const n = 10 ** (e.target.value / 100), k = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); gather(Math.round(n / k) * k); }; $('clips').onclick = e => e.target.dataset.v && play(e.target.dataset.v);
 
 const num = (k, d) => ask.has(k) ? +ask.get(k) : d, look = { yaw: num('yaw', 28) * Math.PI / 180, pitch: num('pitch', 13) * Math.PI / 180, far: num('far', 1.95), touched: ask.has('yaw') || matchMedia('(prefers-reduced-motion: reduce)').matches };
 const fingers = new Map(); const el = $('view');
 el.onpointerdown = e => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); look.touched = true; };
 el.onpointerup = el.onpointercancel = e => fingers.delete(e.pointerId);
-const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, zoom = k => { look.far = Math.min(many === 1 ? 3.4 : 13, Math.max(.75, look.far * k)); };
+const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, zoom = k => { look.far = Math.min(many === 1 ? 3.4 : Math.max(13, herd.reach * .9), Math.max(.75, look.far * k)); };
 el.onpointermove = e => { const f = fingers.get(e.pointerId); if (!f) return; const two = fingers.size === 2 && gap(), dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; if (two) zoom(two / gap()); else if (fingers.size === 1) { look.yaw -= dx * .007; look.pitch = Math.min(1.35, Math.max(.03, look.pitch + dy * .006)); } };
 el.addEventListener('wheel', e => { e.preventDefault(); look.touched = true; zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 function size() { paint.size(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
@@ -198,16 +206,16 @@ function frame(dt) {
   const want = SPEED[clip]; const k = 1 - Math.exp(-dt * 9); speed.x += (want[0] - speed.x) * k; speed.y += (want[1] - speed.y) * k; roll.value.addScaledVector(speed, dt);
   here.map.offset.set(roll.value.x / here.per, -roll.value.y / here.per);
   for (const m of here.things) { const w = v => ((v + TILE / 2) % TILE + TILE) % TILE - TILE / 2; m.position.x = w(m.userData.home[0] - roll.value.x); m.position.z = w(m.userData.home[1] - roll.value.y); const d = Math.hypot(m.position.x, m.position.z), s = 1 - Math.min(1, Math.max(0, (d - TILE * .42) / (TILE * .08))); m.scale.setScalar(Math.max(.001, s)); }
-  const far = look.far * Math.max(1, .95 / cam.aspect); here.fog.near = Math.max(3.5, far * 1.15); here.fog.far = here.fog.near + 17; cam.position.set(Math.sin(look.yaw) * Math.cos(look.pitch) * far, .24 + Math.sin(look.pitch) * far, Math.cos(look.yaw) * Math.cos(look.pitch) * far); cam.position.y = Math.max(.05, cam.position.y); cam.lookAt(0, .23, 0);
-  crowd?.update(dt, cam); gl.info.reset(); paint.render(scene, cam);
+  const far = look.far * Math.max(1, .95 / cam.aspect); here.fog.near = Math.max(3.5, far * 1.15); here.fog.far = here.fog.near + 17 * (here.k ?? 1); cam.position.set(Math.sin(look.yaw) * Math.cos(look.pitch) * far, .24 + Math.sin(look.pitch) * far, Math.cos(look.yaw) * Math.cos(look.pitch) * far); cam.position.y = Math.max(.05, cam.position.y); cam.lookAt(0, .23, 0);
+  if (herd) { light(); if (herd.stale && many > 1) herd.shoot(here.rays, here.shade); herd.update(dt, cam); } gl.info.reset(); paint.render(scene, cam);
 }
 go(ask.get('place') === 'shipyard' ? 'shipyard' : 'meadow'); mark('clips', clip); frame(0);
 gl.info.autoReset = false; let pictures = 0, since = performance.now();
 function count() {                                         // pictures a second, and what is really drawn
-  pictures++; const now = performance.now(); if (now - since < 700) return; const n = crowd.counts, tris = n.reduce((s, k, i) => s + k * crowd.levels[i].triangles, 0);
-  $('numbers').textContent = `${Math.round(pictures * 1000 / (now - since))} fps, ${tris.toLocaleString('en')} crab triangles` + (many > 1 ? ` (${n[0]} close, ${n[1]} medium, ${n[2]} far)` : ''); pictures = 0; since = now;
+  pictures++; const now = performance.now(); if (now - since < 700) return; const n = crowd.counts, tris = n.reduce((s, k, i) => s + k * crowd.levels[i].triangles, 0) + herd.flat * 2;
+  $('numbers').textContent = `${Math.round(pictures * 1000 / (now - since))} fps, ${tris.toLocaleString('en')} crab triangles` + (many > 1 ? `, ${(n[0] + n[1] + n[2]).toLocaleString('en')} models and ${herd.flat.toLocaleString('en')} pictures in view` : ''); pictures = 0; since = now;
 }
 loadCrowd('', { max: 1000, near: ask.has('level') ? [[99, 99], [0, 99], [0, 0]][+ask.get('level')] : undefined, material: (m, vertex) => { if (m.map) m.map.anisotropy = 8; return brush(m, { size: 3.2, ragged: .075, vertex }); } }).then(c => {
-  crowd = c; scene.add(c.group); gather(num('herd', 1)); $('wait').remove();
+  crowd = c; herd = new Herd(gl, c); herd.clip = clip; scene.add(c.group, herd.group); gather(num('herd', 1)); $('wait').remove();
   if (ask.has('t')) { frame(0); frame(+ask.get('t')); } else gl.setAnimationLoop(() => { const dt = clock.getDelta(); ease(Math.min(dt, .2)); frame(Math.min(.05, dt)); count(); }); document.body.dataset.ready = 1;
 }, e => { $('wait').textContent = 'The crab could not be loaded. Please reload the page.'; console.error(e); });

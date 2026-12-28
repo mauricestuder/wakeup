@@ -17,6 +17,9 @@ button,a{font:inherit;color:inherit;background:none;border:0;min-height:44px;pad
 button[aria-pressed=true]{background:#a63d25}
 button:hover:not([aria-pressed=true]),a:hover{background:#3a4144}
 :focus-visible{outline:3px solid #f0b04a;outline-offset:-3px}
+#herd{align-items:center;gap:12px;padding:0 15px;min-height:44px}
+#amount{min-width:8.6em;font-variant-numeric:tabular-nums}
+#many{width:min(300px,46vw);height:44px;accent-color:#e0573a;cursor:pointer}
 #numbers{margin-top:6px;font-size:15px;font-variant-numeric:tabular-nums}
 #wait{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-shadow:0 1px 8px #1b2a34}
 </style>
@@ -29,7 +32,7 @@ button:hover:not([aria-pressed=true]),a:hover{background:#3a4144}
 <nav>
 <div role="group" aria-label="Movement" id="clips"><button data-v="Idle">Idle</button><button data-v="Walk">Walk</button><button data-v="Scuttle">Scuttle</button></div>
 <div role="group" aria-label="Place" id="places"><button data-v="meadow">Meadow</button><button data-v="shipyard">Shipyard</button></div>
-<div role="group" aria-label="Number of crabs" id="herd"><button data-v="1">1 crab</button><button data-v="10">10</button><button data-v="50">50</button><button data-v="100">100</button><button data-v="1000">1000</button></div>
+<div id="herd"><label for="many" id="amount">1 crab</label><input type="range" id="many" min="0" max="600" step="1" value="0" aria-label="Number of crabs"></div>
 <div><a href="rim-crab.glb" download>Download GLB</a></div>
 </nav>
 <script type="module" src="view.js"></script>

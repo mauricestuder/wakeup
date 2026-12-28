@@ -17,7 +17,7 @@ function record(gltf) {                                    // one row for every 
     act.stop(); }
   const t = new THREE.DataTexture(data, w, rows, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return { meshes, clips, t };
 }
-const pose = t => function posed(s) {                      // puts the recorded bones into a shader
+export const pose = t => function posed(s) {                      // puts the recorded bones into a shader
   s.uniforms.poses = { value: t };
   s.vertexShader = `uniform sampler2D poses; attribute vec4 skinIndex, skinWeight; attribute vec3 moment;
     mat4 bone(int row, int k) { return transpose(mat4(texelFetch(poses, ivec2(k, row), 0), texelFetch(poses, ivec2(k + 1, row), 0), texelFetch(poses, ivec2(k + 2, row), 0), vec4(0., 0., 0., 1.))); }
@@ -41,12 +41,13 @@ export async function loadCrowd(folder = '', { max = 100, near = [2.6, 6], mater
       const mat = material(o.material, pose(t)), m = new THREE.InstancedMesh(o.geometry, mat, max); m.instanceMatrix = place; o.geometry.setAttribute('moment', moment); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
       m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customDepthMaterial.onBeforeCompile = pose(t); m.customDepthMaterial.customProgramCacheKey = () => 'crab shadow'; group.add(m); return m;
     });
-    return { drawn, clips, place, moment, triangles: drawn.reduce((s, m) => s + m.geometry.index.count / 3, 0) };
+    return { drawn, clips, t, place, moment, triangles: drawn.reduce((s, m) => s + m.geometry.index.count / 3, 0) };
   });
   return {
     group, crabs, levels, counts: [0, 0, 0],
     add() { if (crabs.length >= max) throw new Error('This crowd holds ' + max + ' crabs'); const c = new Crab(levels[0].clips); crabs.push(c); return c; },
     remove(c) { const i = crabs.indexOf(c); if (i >= 0) crabs.splice(i, 1); },
+    sees: ball => cone.intersectsSphere(ball),
     update(dt, cam, seenFrom = 1.6) {                      // crabs out of sight are left out; seenFrom leaves room for their shadows
       cam.updateMatrixWorld(); cone.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.counts.fill(0);
       for (const c of crabs) {
