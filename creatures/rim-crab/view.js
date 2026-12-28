@@ -174,12 +174,12 @@ const mark = (box, v) => { for (const b of $(box).children) b.setAttribute('aria
 function go(kind) { if (here) scene.remove(here); here = places[kind] ??= place(kind); scene.add(here); scene.fog = here.fog; setMood(here.mood); light(); mark('places', kind); }
 function play(name) { clip = name; mark('clips', name); for (const c of crowd?.crabs ?? []) c.play(name); }
 function gather(n) {                                       // one crab in the middle, or a whole herd around it
-  many = n; mark('herd', String(n)); const old = crowd.crabs.length, wide = Math.ceil(Math.sqrt(n)); for (let i = old; i < n; i++) crowd.add(); while (crowd.crabs.length > n) crowd.remove(crowd.crabs.at(-1));
+  many = n; mark('herd', String(n)); const old = crowd.crabs.length, wide = Math.ceil(Math.sqrt(n) * (n > 100 ? 1.16 : 1)), gapWide = n > 100 ? .95 : 1.05; for (let i = old; i < n; i++) crowd.add(); while (crowd.crabs.length > n) crowd.remove(crowd.crabs.at(-1));
   const spots = Array.from({ length: wide * wide }, (_, i) => [i % wide - (wide >> 1), Math.floor(i / wide) - (wide >> 1)]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  crowd.crabs.forEach((c, i) => { const [x, z] = spots[i]; c.position.set(x * 1.05 + (i ? S(i * 7) * .1 : 0), 0, z * 1.05 + (i ? S(i * 5) * .1 : 0)); c.clip = clip; if (!i) c.time = 0; });
-  if (!ask.has('far')) look.far = n === 1 ? 1.95 : 1.6 + wide * .78; light();
+  crowd.crabs.forEach((c, i) => { const [x, z] = spots[i]; c.position.set(x * gapWide + (i ? S(i * 7) * .1 : 0), 0, z * gapWide + (i ? S(i * 5) * .1 : 0)); c.clip = clip; if (!i) c.time = 0; });
+  if (!ask.has('far')) look.far = n === 1 ? 1.95 : Math.min(12, 1.6 + wide * .78); light();
 }
-function light() { for (const p of Object.values(places)) { const c = p.sun.shadow.camera, r = many === 1 ? 1.2 : 1 + Math.ceil(Math.sqrt(many)) * .62; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: many === 1 ? .5 : -6, far: many === 1 ? 7 : 14 }); c.updateProjectionMatrix(); for (const t of p.things) t.visible = many === 1; } }
+function light() { for (const p of Object.values(places)) { const c = p.sun.shadow.camera, r = many === 1 ? 1.2 : 1 + Math.ceil(Math.sqrt(many)) * .62; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: many === 1 ? .5 : -r, far: many === 1 ? 7 : r + 8 }); c.updateProjectionMatrix(); for (const t of p.things) t.visible = many === 1; } }
 $('places').onclick = e => e.target.dataset.v && go(e.target.dataset.v); $('herd').onclick = e => e.target.dataset.v && crowd && gather(+e.target.dataset.v); $('clips').onclick = e => e.target.dataset.v && play(e.target.dataset.v);
 
 const num = (k, d) => ask.has(k) ? +ask.get(k) : d, look = { yaw: num('yaw', 28) * Math.PI / 180, pitch: num('pitch', 13) * Math.PI / 180, far: num('far', 1.95), touched: ask.has('yaw') || matchMedia('(prefers-reduced-motion: reduce)').matches };
@@ -207,7 +207,7 @@ function count() {                                         // pictures a second,
   pictures++; const now = performance.now(); if (now - since < 700) return; const n = crowd.counts, tris = n.reduce((s, k, i) => s + k * crowd.levels[i].triangles, 0);
   $('numbers').textContent = `${Math.round(pictures * 1000 / (now - since))} fps, ${tris.toLocaleString('en')} crab triangles` + (many > 1 ? ` (${n[0]} close, ${n[1]} medium, ${n[2]} far)` : ''); pictures = 0; since = now;
 }
-loadCrowd('', { max: 100, near: ask.has('level') ? [[99, 99], [0, 99], [0, 0]][+ask.get('level')] : undefined, material: (m, vertex) => { if (m.map) m.map.anisotropy = 8; return brush(m, { size: 3.2, ragged: .075, vertex }); } }).then(c => {
+loadCrowd('', { max: 1000, near: ask.has('level') ? [[99, 99], [0, 99], [0, 0]][+ask.get('level')] : undefined, material: (m, vertex) => { if (m.map) m.map.anisotropy = 8; return brush(m, { size: 3.2, ragged: .075, vertex }); } }).then(c => {
   crowd = c; scene.add(c.group); gather(num('herd', 1)); $('wait').remove();
   if (ask.has('t')) { frame(0); frame(+ask.get('t')); } else gl.setAnimationLoop(() => { const dt = clock.getDelta(); ease(Math.min(dt, .2)); frame(Math.min(.05, dt)); count(); }); document.body.dataset.ready = 1;
 }, e => { $('wait').textContent = 'The crab could not be loaded. Please reload the page.'; console.error(e); });
