@@ -1,4 +1,4 @@
-"""python3 build.py [folder for the pictures] [fast]   builds, bakes and exports ../rim-crab.glb   (pip install bpy numpy pillow)"""
+"""python3 build.py [close|medium|far] [folder for the pictures] [fast]   builds, bakes and exports ../rim-crab.glb, ../rim-crab-medium.glb or ../rim-crab-far.glb   (pip install bpy numpy pillow)"""
 import sys, os, math, time
 import bpy, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -6,9 +6,9 @@ import kit, rig, crab
 from mathutils import Matrix
 
 
-def make():
+def make(level):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    crab.build(); M = kit.MESH
+    crab.build(level); M = kit.MESH
     me = bpy.data.meshes.new('RimCrab'); me.from_pydata(M.v, [], M.f); names = list(dict.fromkeys(M.m))
     for n in names: me.materials.append(bpy.data.materials.new(n))
     me.polygons.foreach_set('material_index', [names.index(m) for m in M.m]); me.validate(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(30))
@@ -62,12 +62,12 @@ def look(path, views, size=900, spp=24):
 
 VIEWS = [('front', (.75, -1.45, .75), (0, -.03, .22), 60), ('top', (.35, -.75, 1.35), (0, -.02, .25), 60), ('side', (1.6, .1, .32), (0, 0, .22), 60), ('low', (-.5, -1.0, .12), (-.02, -.1, .22), 60)]
 if __name__ == '__main__':
-    ob = make(); gap = clearance()
+    args = sys.argv[1:]; level = args.pop(0) if args and args[0] in ('close', 'medium', 'far') else 'close'; ob = make(level); gap = clearance()
     if 'look' in sys.argv:
         C = dict(red=(.42, .07, .04), cream=(.7, .6, .42), ochre=(.7, .38, .06), steel=(.12, .13, .14), iron=(.2, .09, .05), alloy=(.5, .5, .48), chrome=(.6, .6, .6), rubber=(.03, .03, .03), brass=(.6, .4, .12), wood=(.3, .13, .05), wire_red=(.5, .03, .02), wire_ochre=(.7, .4, .03), wire_black=(.02, .02, .02), wire_teal=(.03, .25, .25), moss=(.2, .3, .05), lens=(1, .4, .02), darkglass=(.02, .02, .03))
         for m in ob.data.materials: m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*C[m.name], 1); b.inputs['Roughness'].default_value = .5
         look(sys.argv[-1], VIEWS)
     else:
         import paint, export
-        tex = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'out'); small = 'fast' in sys.argv
-        paint.bake(ob, tex, *((1024, 1024, 4) if small else ())); export.save(ob, os.path.abspath(os.path.join(HERE, '..', 'rim-crab.glb')), tex)
+        small = 'fast' in args; tex = args[0] if args and args[0] != 'fast' else os.path.join(HERE, 'out', level); size = {'close': 2048, 'medium': 1024, 'far': 512}[level]
+        paint.bake(ob, tex, size // 2 if small else size, spp=4 if small else 8); export.save(ob, os.path.abspath(os.path.join(HERE, '..', {'close': 'rim-crab.glb'}.get(level, f'rim-crab-{level}.glb'))), tex)

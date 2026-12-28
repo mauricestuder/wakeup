@@ -82,7 +82,7 @@ export function painter(gl) {
         vec3 c = best / sum; c = mix(c, see(at), .22);
         float d = dist(at), w = 1.15 * wide; vec2 x = vec2(px.x, 0.) * w, y = vec2(0., px.y) * w;
         float step2 = max(abs(dist(at + x) + dist(at - x) - 2. * d), abs(dist(at + y) + dist(at - y) - 2. * d)); // a bend in depth, not a slope
-        float line = smoothstep(.010, .028, step2 / d) * (1. - smoothstep(3., 5., d)); c = mix(c, c * vec3(.36, .33, .40), line * .62 * texture2D(pic, at).a);
+        float line = smoothstep(.010, .028, step2 / d) * (1. - smoothstep(3., 5., d)); c = mix(c, c * vec3(.36, .33, .40), line * .42 * texture2D(pic, at).a);
         c = c * c; c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .99); c = mix(c, 1. - exp(-(c - .6) / .4) * .4, step(.6, c));   // soft top end
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>

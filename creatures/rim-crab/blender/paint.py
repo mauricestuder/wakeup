@@ -92,10 +92,10 @@ def unwrap(ob):
     a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; print('texture used', round(float(abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2), 2))
 
 
-def bake(ob, folder, size=2048, ship=2048, spp=8):
+def bake(ob, folder, size=2048, spp=8):
     t = time.time(); ob.data.calc_loop_triangles(); unwrap(ob); print('unwrapped', round(time.time() - t))
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = spp; s.cycles.use_adaptive_sampling = False; s.cycles.max_bounces = 0
-    s.render.bake.margin = 6; s.render.bake.use_clear = True; s.view_settings.view_transform = 'Standard'
+    s.render.bake.margin = max(3, size // 340); s.render.bake.use_clear = True; s.view_settings.view_transform = 'Standard'
     made = [(m, *paint(m)) for m in ob.data.materials]; os.makedirs(folder, exist_ok=True)
     for kind in ('color', 'orm', 'normal'):
         im = bpy.data.images.new(kind, size, size, float_buffer=False); im.colorspace_settings.name = 'sRGB' if kind == 'color' else 'Non-Color'
@@ -103,5 +103,5 @@ def bake(ob, folder, size=2048, ship=2048, spp=8):
             m.node_tree.links.new(src[kind], out.inputs[0]); node = m.node_tree.nodes.new('ShaderNodeTexImage'); node.image = im; m.node_tree.nodes.active = node
         bpy.ops.object.bake(type='NORMAL' if kind == 'normal' else 'EMIT')
         im.filepath_raw = f'{folder}/{kind}.png'; im.file_format = 'PNG'; im.save()
-        a = Image.open(f'{folder}/{kind}.png').convert('RGB').resize((ship, ship), Image.BOX); a.save(f'{folder}/{kind}.png')
+        Image.open(f'{folder}/{kind}.png').convert('RGB').save(f'{folder}/{kind}.png')
         print(kind, round(time.time() - t), 's', flush=True)
