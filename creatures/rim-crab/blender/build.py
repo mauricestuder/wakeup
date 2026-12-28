@@ -11,7 +11,8 @@ def make():
     crab.build(); M = kit.MESH
     me = bpy.data.meshes.new('RimCrab'); me.from_pydata(M.v, [], M.f); names = list(dict.fromkeys(M.m))
     for n in names: me.materials.append(bpy.data.materials.new(n))
-    me.polygons.foreach_set('material_index', [names.index(m) for m in M.m]); me.validate(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(38))
+    me.polygons.foreach_set('material_index', [names.index(m) for m in M.m]); me.validate(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(30))
+    me.attributes.new('own', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', [c for p in M.own for c in p])
     ob = bpy.data.objects.new('RimCrab', me); bpy.context.collection.objects.link(ob)
     for b in rig.PARENT: ob.vertex_groups.new(name=b)
     groups = {}
@@ -63,7 +64,7 @@ VIEWS = [('front', (.75, -1.45, .75), (0, -.03, .22), 60), ('top', (.35, -.75, 1
 if __name__ == '__main__':
     ob = make(); gap = clearance()
     if 'look' in sys.argv:
-        C = dict(red=(.42, .07, .04), cream=(.7, .6, .42), ochre=(.7, .38, .06), steel=(.12, .13, .14), iron=(.2, .09, .05), alloy=(.5, .5, .48), chrome=(.6, .6, .6), rubber=(.03, .03, .03), brass=(.6, .4, .12), wood=(.3, .13, .05), wire_red=(.5, .03, .02), wire_ochre=(.7, .4, .03), wire_black=(.02, .02, .02), wire_teal=(.03, .25, .25), lens=(1, .4, .02), darkglass=(.02, .02, .03))
+        C = dict(red=(.42, .07, .04), cream=(.7, .6, .42), ochre=(.7, .38, .06), steel=(.12, .13, .14), iron=(.2, .09, .05), alloy=(.5, .5, .48), chrome=(.6, .6, .6), rubber=(.03, .03, .03), brass=(.6, .4, .12), wood=(.3, .13, .05), wire_red=(.5, .03, .02), wire_ochre=(.7, .4, .03), wire_black=(.02, .02, .02), wire_teal=(.03, .25, .25), moss=(.2, .3, .05), lens=(1, .4, .02), darkglass=(.02, .02, .03))
         for m in ob.data.materials: m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*C[m.name], 1); b.inputs['Roughness'].default_value = .5
         look(sys.argv[-1], VIEWS)
     else:

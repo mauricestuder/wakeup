@@ -2,24 +2,26 @@
 import bpy, os, time
 import numpy as np
 from PIL import Image
-#        colour a, colour b, metal, rough, rust, chips (bare metal at edges), grime
+#        two colours and a faded one, metal, rough, rust, chips (bare metal at edges), grime
 LOOK = {
-    'red':    ((.330, .062, .034), (.500, .130, .070), 0, .66, .36, 1.0, .65),
-    'cream':  ((.520, .430, .285), (.700, .610, .430), 0, .60, .34, 1.0, .8),
-    'ochre':  ((.480, .215, .026), (.680, .350, .055), 0, .60, .36, 1.0, .8),
-    'steel':  ((.135, .142, .145), (.245, .250, .242), .30, .56, .24, .7, .55),
-    'iron':   ((.200, .080, .040), (.370, .160, .075), .10, .80, .50, .3, .55),
-    'alloy':  ((.440, .440, .420), (.570, .568, .540), .50, .44, .12, .6, .85),
-    'chrome': ((.420, .430, .440), (.620, .620, .610), .85, .28, .12, .3, .6),
-    'rubber': ((.018, .018, .020), (.040, .039, .038), 0, .85, 0, .15, .5),
-    'brass':  ((.380, .190, .050), (.600, .350, .110), .75, .40, .10, .4, .7),
-    'wood':   ((.170, .058, .022), (.300, .120, .045), 0, .75, 0, .5, .6),
-    'wire_red':   ((.330, .022, .016), (.460, .045, .028), 0, .55, 0, .1, .5),
-    'wire_ochre': ((.480, .230, .020), (.620, .330, .040), 0, .55, 0, .1, .5),
-    'wire_black': ((.016, .017, .020), (.034, .034, .036), 0, .55, 0, .1, .5),
-    'wire_teal':  ((.020, .130, .130), (.035, .200, .190), 0, .55, 0, .1, .5),
-    'darkglass':  ((.006, .008, .012), (.016, .022, .034), 0, .12, 0, 0, .1),
+    'red':    ('a0442f', 'c2603f', 'e09c7c', 0, .66, .34, .8, .6),
+    'cream':  ('cfb68c', 'e6cfa4', 'f0dfbe', 0, .60, .33, 1.0, .7),
+    'ochre':  ('bb8630', 'd6a245', 'e6c176', 0, .60, .33, 1.0, .7),
+    'steel':  ('5a5856', '76716c', '928a80', .20, .60, .26, .7, .5),
+    'iron':   ('70452f', '8f6143', 'ab7e58', 0, .80, .40, .3, .5),
+    'alloy':  ('9fa19d', 'b9b9b1', 'd2cfc3', .22, .50, .20, .5, .7),
+    'chrome': ('b2b4b2', 'ccccc4', 'dedcd0', .80, .28, .12, .3, .5),
+    'rubber': ('2a2828', '3a3735', '4a4541', 0, .85, 0, .15, .4),
+    'brass':  ('a37a3a', 'c49a52', 'd8b878', .60, .40, .10, .4, .6),
+    'wood':   ('6e3b25', '8d5034', 'a56a48', 0, .75, 0, .5, .5),
+    'moss':   ('5f7a2a', '7d9636', 'a3b84a', 0, .95, 0, 0, .85),
+    'wire_red':   ('9c2f24', 'b8402f', 'c85a44', 0, .55, 0, .1, .4),
+    'wire_ochre': ('bf8424', 'd69c34', 'e0b050', 0, .55, 0, .1, .4),
+    'wire_black': ('2a2829', '383536', '454141', 0, .55, 0, .1, .4),
+    'wire_teal':  ('2d6660', '3c7d76', '55948a', 0, .55, 0, .1, .4),
+    'darkglass':  ('12151a', '1e252e', '3a4a58', 0, .12, 0, 0, .1),
 }
+lin = lambda h: tuple((lambda c: c / 12.92 if c < .04045 else ((c + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4))
 
 
 class Nodes:
@@ -41,46 +43,44 @@ class Nodes:
 
 
 def paint(mat):
-    a, b, metal, rough, rust, chips, grime = LOOK.get(mat.name, LOOK['darkglass'])
-    mat.use_nodes = True; n = Nodes(mat.node_tree); geo = n.new('NewGeometry'); pos = geo.outputs['Position']
-    # brush dabs: cells with a wobbly edge, each with its own value
-    wob = n.new('TexNoise', {'Vector': pos, 'Scale': 26., 'Detail': 2.}).outputs[1]
-    p = n.new('VectorMath', {0: wob, 1: (.5, .5, .5)}, operation='SUBTRACT').outputs[0]
-    p = n.new('VectorMath', {0: p, 'Scale': .045}, operation='SCALE').outputs[0]; p = n.new('VectorMath', {0: pos, 1: p}, operation='ADD').outputs[0]
+    a, b, c, metal, rough, rust, chips, grime = LOOK.get(mat.name, LOOK['darkglass']); a, b, c = lin(a), lin(b), lin(c)
+    mat.use_nodes = True; n = Nodes(mat.node_tree); geo = n.new('NewGeometry'); pos = geo.outputs['Position']; own = n.new('Attribute', attribute_name='own').outputs['Vector']
+    vec = lambda op, x, y: n.new('VectorMath', {0: x, ('Scale' if op == 'SCALE' else 1): y}, operation=op).outputs[0]
+    # flat brush strokes with square ends, laid along each part; the edge is a little unsteady
+    wob = vec('SCALE', vec('SUBTRACT', n.new('TexNoise', {'Vector': own, 'Scale': 60., 'Detail': 3.}).outputs[1], (.5, .5, .5)), .010); p = vec('ADD', own, wob)
     def dabs(scale, stretch):
-        q = n.new('VectorMath', {0: p, 1: stretch}, operation='MULTIPLY').outputs[0]
-        c = n.new('TexVoronoi', {'Vector': q, 'Scale': scale, 'Smoothness': .35}, feature='SMOOTH_F1').outputs['Color']
-        return n.new('SeparateColor', {0: c}).outputs[0]
-    d1, d2 = dabs(38., (1., 1., .55)), dabs(95., (1., .6, 1.))
-    tone = n.m('ADD', n.m('MULTIPLY', d1, .62), n.m('MULTIPLY', d2, .38))
-    col = n.mix(n.step(tone, .22, .78), a, b)
+        q = n.new('TexVoronoi', {'Vector': vec('MULTIPLY', p, stretch), 'Scale': scale, 'Randomness': .85}, feature='F1', distance='CHEBYCHEV').outputs['Color']
+        return n.new('SeparateColor', {0: q}).outputs[0]
+    d1, d2, d3 = dabs(24., (.6, 1.1, .7)), dabs(75., (.4, 1.2, 1.)), dabs(60., (1.2, 1.2, .35))
+    col = n.mix(n.step(d1, .44, .50), a, b); col = n.mix(n.m('MULTIPLY', n.step(d1, .80, .83), .8), col, c)
+    col = n.mix(n.m('MULTIPLY', n.step(d2, .70, .74), .45), col, b); col = n.mix(n.m('MULTIPLY', n.step(d2, .30, .26), .40), col, a); col = n.mix(n.m('MULTIPLY', n.step(d3, .90, .93), .5), col, c); tone = d1
     # masks
-    soft = n.new('Bevel', {'Radius': .0035}, samples=6).outputs[0]
+    soft = n.new('Bevel', {'Radius': .003}, samples=6).outputs[0]
     dot = n.new('VectorMath', {0: soft, 1: geo.outputs['Normal']}, operation='DOT_PRODUCT').outputs['Value']
     ao = n.new('AmbientOcclusion', {'Distance': .055}, samples=8).outputs['AO']; near = n.step(ao, .15, .85)
-    edge = n.m('MULTIPLY', n.step(dot, .992, .93), n.step(ao, .35, .75)); big = n.noise(pos, 13., 4., .6); fine = n.noise(p, 70., 3.)
-    z = n.new('SeparateXYZ', {0: pos}).outputs[2]
-    # bare metal where the paint rubbed off, a light brush stroke along the edges
-    chip = n.m('MULTIPLY', n.step(n.m('ADD', edge, n.m('MULTIPLY', n.m('SUBTRACT', fine, .5), 1.5)), .50, .72), chips, True)
-    bare = n.mix(d2, (.20, .19, .175), (.40, .385, .35)) if not metal else n.mix(d2, tuple(min(1, x * 1.5) for x in b), tuple(min(1, x * 1.9) for x in b))
-    col = n.mix(n.m('MULTIPLY', edge, .35), col, tuple(min(1, x * 1.5 + .03) for x in b)); col = n.mix(chip, col, bare)
-    # broad rust patches, more of them in corners, around chips and low on the legs
-    r = n.m('ADD', n.m('ADD', big, n.m('MULTIPLY', n.m('SUBTRACT', 1., near), .20)), n.m('ADD', n.m('MULTIPLY', edge, .07), n.m('MULTIPLY', n.m('SUBTRACT', fine, .5), .16)))
-    r = n.m('MULTIPLY', n.step(r, .80 - .45 * rust, .86 - .45 * rust), min(1, rust * 9))
-    rc = n.mix(n.step(d2, .2, .8), (.165, .058, .026), (.360, .140, .052)); rc = n.mix(n.step(fine, .52, .68), rc, (.420, .175, .055))
-    col = n.mix(r, col, rc)
-    # grime in corners, dried mud at the feet
-    g = n.m('MULTIPLY', n.m('SUBTRACT', 1., near), grime * .72); col = n.mix(g, col, (.052, .043, .034))
-    mud = n.m('MULTIPLY', n.step(n.m('ADD', z, n.m('MULTIPLY', big, .06)), .085, .040), .75); col = n.mix(mud, col, (.115, .082, .048))
-    if mat.name == 'alloy':                                         # brake dust and a breath of green in the hollow barrel
-        moss = n.m('MULTIPLY', n.step(n.noise(pos, 9., 3.), .50, .62), n.m('SUBTRACT', 1., near)); col = n.mix(n.m('MULTIPLY', moss, .6), col, (.085, .110, .030))
+    edge = n.m('MULTIPLY', n.step(dot, .992, .94), n.step(ao, .35, .70)); big = n.noise(pos, 13., 3., .55); fine = n.noise(p, 70., 2.)
+    z = n.new('SeparateXYZ', {0: pos}).outputs[2]; top = n.new('SeparateXYZ', {0: geo.outputs['Normal']}).outputs[2]
+    # a light line along the edges, paint rubbed off in short pieces
+    chip = n.m('MULTIPLY', n.m('MULTIPLY', n.step(edge, .40, .60), n.step(d2, .62, .68)), chips, True)
+    bare = lin('8d8478') if not metal else tuple(min(1, x * 1.25) for x in c)
+    col = n.mix(n.m('MULTIPLY', n.step(edge, .25, .60), .60), col, tuple(min(1, x * 1.12 + .02) for x in c)); col = n.mix(chip, col, bare)
+    # rust: brown strokes with clear edges and runs that go straight down
+    r = n.m('ADD', n.m('ADD', big, n.m('MULTIPLY', n.m('SUBTRACT', 1., near), .16)), n.m('MULTIPLY', n.m('SUBTRACT', d2, .5), .16))
+    r = n.m('MULTIPLY', n.step(r, .80 - .45 * rust, .825 - .45 * rust), min(1, rust * 9))
+    rc = n.mix(n.step(d2, .48, .54), lin('7a4a33'), lin('9a6544')); col = n.mix(n.m('MULTIPLY', r, .88), col, rc)
+    run = n.m('MULTIPLY', n.step(n.noise(vec('MULTIPLY', pos, (1., 1., .10)), 150., 2.), .655, .685), n.step(n.noise(pos, 26., 2.), .50, .56)); run = n.m('MULTIPLY', run, .55 if rust else 0.); col = n.mix(run, col, lin('5e4030'))
+    # shade in corners, dried mud at the feet, a breath of moss on what looks up
+    g = n.m('MULTIPLY', n.step(ao, .52, .20), grime * .8); col = n.mix(g, col, lin('3a3230') if mat.name != 'moss' else lin('3c5226'))
+    mud = n.m('MULTIPLY', n.step(n.m('ADD', z, n.m('MULTIPLY', n.m('ADD', big, d2), .03)), .068, .062), .8); col = n.mix(mud, col, n.mix(n.step(d2, .5, .55), lin('6b5238'), lin('86694a')))
+    if rust and not metal > .5:
+        green = n.m('MULTIPLY', n.step(top, .35, .55), n.step(n.m('ADD', n.noise(pos, 17., 3.), n.m('MULTIPLY', d2, .06)), .625, .645)); col = n.mix(n.m('MULTIPLY', green, .85), col, n.mix(n.step(d2, .5, .55), lin('6d852f'), lin('8fa440')))
     dirt = n.m('MAXIMUM', n.m('MAXIMUM', r, mud), g)
     ro = n.m('ADD', n.m('ADD', rough, n.m('MULTIPLY', n.m('SUBTRACT', tone, .5), .22)), n.m('MULTIPLY', dirt, .88 - rough), True)
     me = n.m('MULTIPLY', n.m('MAXIMUM', metal, n.m('MULTIPLY', chip, .65)), n.m('SUBTRACT', 1., dirt), True)
     wide = n.new('AmbientOcclusion', {'Distance': .12}, samples=8).outputs['AO']
     orm = n.new('CombineColor', {0: wide, 1: ro, 2: me}).outputs[0]
     h = n.m('ADD', n.m('MULTIPLY', r, .5), n.m('ADD', n.m('MULTIPLY', chip, -.6), n.m('MULTIPLY', d1, .35)))
-    bump = n.new('Bump', {'Height': h, 'Strength': .35, 'Distance': .0011, 'Normal': soft}).outputs[0]
+    bump = n.new('Bump', {'Height': h, 'Strength': .25, 'Distance': .0006, 'Normal': soft}).outputs[0]
     out = n.new('OutputMaterial'); return {'color': n.new('Emission', {0: col}).outputs[0], 'orm': n.new('Emission', {0: orm}).outputs[0], 'normal': n.new('BsdfDiffuse', {'Normal': bump}).outputs[0]}, out
 
 

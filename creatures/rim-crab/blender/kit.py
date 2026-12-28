@@ -8,12 +8,14 @@ ALONG_X, ALONG_Y = R(90, 'Y'), R(-90, 'X')      # turn something that stands alo
 
 
 class Mesh:
-    def __init__(s): s.v, s.w, s.f, s.m = [], [], [], []
+    def __init__(s): s.v, s.w, s.f, s.m, s.own, s.parts = [], [], [], [], [], 0
 
     def add(s, bm, M, bone, mat):
         """bone: a name, or a list with one {bone: weight} per vertex"""
         bm.verts.index_update(); at = len(s.v); flip = M.determinant() < 0
+        s.parts += 1; k = s.parts; move = V((k * .618 % 1, k * .414 % 1, k * .732 % 1)) * 7       # every part has its own brush strokes
         for i, v in enumerate(bm.verts):
+            s.own.append(v.co + move)
             s.v.append(M @ v.co); s.w.append({bone: 1.0} if isinstance(bone, str) else bone[i])
         for f in bm.faces:
             ids = [at + v.index for v in f.verts]
@@ -117,6 +119,33 @@ def tube(mat, ctrl, r=.003, seg=6, step=.012, stiff=False):
         rings.append([p + (up * math.cos(2 * math.pi * k / seg) + side * math.sin(2 * math.pi * k / seg)) * r for k in range(seg)])
         w += [{b: q for b, q in ws[i].items() if q > .001}] * seg
     MESH.add(finish(skin_rings(rings), 0), Matrix(), w, mat)
+
+
+def armour(bone, mat, M, sections, bevel=.0014, tip=0):
+    """plate shell along X like on the big walkers: flat back, two sides, two slanted planes and a narrow front. sections: (x, width, back z, side z, front z, front width)"""
+    MESH.add(finish(skin_rings([[(x + (tip if abs(y) < w * .4 and z == f else 0), y, z) for y, z in ((-w / 2, b), (w / 2, b), (w / 2, s), (n / 2, f), (-n / 2, f), (-w / 2, s))] for x, w, b, s, f, n in sections]), bevel, 1, 16), M, bone, mat)
+
+
+def moss(bone, spots, seed=1):
+    """soft clumps with leafy edges. spots: (point, size, up direction)"""
+    import random; r = random.Random(seed)
+    for p, size, up in spots:
+        up = V(up).normalized(); q = up.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        for k in range(7):
+            a = r.uniform(0, 6.28); d = size * r.uniform(0, .8) * (k > 0); s = size * r.uniform(.35, .62)
+            bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2 if s > .008 else 1, radius=1)
+            for v in bm.verts: v.co = v.co * (1 + .30 * math.sin(v.co.x * 5 + k) * math.sin(v.co.y * 6 + a) + r.uniform(-.13, .13)); v.co.x *= s; v.co.y *= s * r.uniform(.8, .95); v.co.z *= s * .48
+            MESH.add(bm, T(*V(p)) @ q @ T(math.cos(a) * d, math.sin(a) * d, s * .12) @ R(math.degrees(a), 'Z'), bone, 'moss')
+
+
+def vine(bone, pts, leaf=.010, seed=1):
+    """a hanging strand with pointed leaves"""
+    import random; r = random.Random(seed); tube('moss', [(p, bone) for p in pts], .0013, 4, .02); P = [V(p) for p in pts]
+    for i in range(len(P) - 1):
+        n = max(1, round((P[i + 1] - P[i]).length / (leaf * .62)))
+        for k in range(n):
+            s = leaf * r.uniform(.7, 1.15) * (1 - .45 * (i + k / n) / (len(P) - 1)); M = T(*P[i].lerp(P[i + 1], k / n)) @ R(r.uniform(0, 360), 'Z') @ R(r.uniform(35, 75), 'Y')
+            MESH.add(finish(skin_rings([[(0, -s * .1, 0), (s * .45, -s * .36, s * .1), (s * 1.1, 0, -s * .1), (s * .45, s * .36, s * .1)], [(0, s * .1, -.0008), (s * .45, -s * .34, s * .1 - .0012), (s * 1.08, 0, -s * .1 - .0008), (s * .45, s * .34, s * .1 - .0012)]]), 0), M, bone, 'moss')
 
 
 def boolean(base, cutters, bevel):
