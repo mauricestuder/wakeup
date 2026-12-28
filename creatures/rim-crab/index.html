@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rim Crab</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#8fb4d0;color:#f6f1e2;font:16px/1.4 "Avenir Next","Segoe UI",Roboto,sans-serif;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:fixed;left:max(20px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 10px #1b2a3499}
+h1{font-size:clamp(30px,5vw,46px);line-height:1;font-weight:700}
+nav{position:fixed;inset:auto 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;padding:12px 16px max(16px,env(safe-area-inset-bottom))}
+nav div{display:flex;background:#23282ae6;border-radius:8px;overflow:hidden}
+button,a{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 15px;display:flex;align-items:center;text-decoration:none;cursor:pointer}
+button[aria-pressed=true]{background:#a63d25}
+button:hover:not([aria-pressed=true]),a:hover{background:#3a4144}
+:focus-visible{outline:3px solid #f0b04a;outline-offset:-3px}
+#wait{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-shadow:0 1px 8px #1b2a34}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D model of the rim crab. Drag to turn, scroll or pinch to zoom."></canvas>
+<header><h1>Rim Crab</h1></header>
+<p id="wait">Loading the crab…</p>
+<nav>
+<div role="group" aria-label="Movement" id="clips"><button data-v="Idle">Idle</button><button data-v="Walk">Walk</button><button data-v="Scuttle">Scuttle</button></div>
+<div role="group" aria-label="Place" id="places"><button data-v="meadow">Meadow</button><button data-v="shipyard">Shipyard</button></div>
+<div><a href="rim-crab.glb" download>Download GLB</a></div>
+</nav>
+<script type="module" src="view.js"></script>
+</body>
+</html>
