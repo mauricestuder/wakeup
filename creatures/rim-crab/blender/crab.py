@@ -11,8 +11,8 @@ def rim():
     """a 16 inch, 6.5J alloy wheel: 444 mm over the flanges, 181 mm deep, five spokes, 5x100 bolts"""
     o = [(.222, .088), (.222, .081), (.2165, .077), (.2095, .0745), (.2045, .070), (.2025, .050), (.198, .044), (.182, .036), (.179, .031), (.179, .004), (.182, -.002), (.198, -.012), (.2025, -.018), (.2025, -.046), (.2045, -.070), (.2095, -.0745), (.2165, -.077), (.222, -.081), (.222, -.088)]
     i = [(.2165, -.0905), (.207, -.083), (.1975, -.068), (.196, -.018), (.192, -.010), (.175, -.001), (.172, .006), (.172, .028), (.175, .036), (.192, .046), (.196, .054), (.198, .072), (.206, .083), (.2165, .0905)]
-    lathe('body', ALLOY, RIM, o + i, 80, loop=True)
-    face = lathe_bm([(0, .056), (.036, .056), (.064, .0575), (.078, .064), (.1985, .0785), (.1985, .044), (.12, .031), (.078, .016), (.056, 0), (0, 0)], 80)
+    lathe('body', ALLOY, RIM, (o + i) if L['smooth_rim'] else [(.222, .083), (.2025, .050), (.180, .032), (.180, .002), (.2025, -.016), (.2035, -.050), (.222, -.0845), (.2165, -.0905), (.1965, -.066), (.196, -.018), (.173, 0), (.173, .034), (.198, .056), (.2165, .0905)], 80, loop=True)
+    face = lathe_bm([(0, .056), (.036, .056), (.064, .0575), (.078, .064), (.1985, .0785), (.1985, .044), (.12, .031), (.078, .016), (.056, 0), (0, 0)], L['rim'])
     cuts = []; n = 5; step = 2 * pi / n
     half = lambda r: .0275 - .0065 * math.sin(pi * min(1, max(0, (r - .078) / .105)))      # spokes are slimmer in the middle
     for k in range(n):
@@ -25,8 +25,10 @@ def rim():
         pts += [P(r, a1 - math.asin(half(r) / r), .012 if r in (rs[0], rs[-1]) else 0) for r in rs[::-1]]
         cuts.append(prism_bm(rounded(pts, 5), .3))
         g = prism_bm(rounded([(-.042, -.011, .008), (.040, -.0075, .006), (.040, .0075, .006), (-.042, .011, .008)], 3), .02)     # a groove in each spoke
-        g.transform(R(math.degrees(a0), 'Z') @ T(.132, 0, .0704 + .010 - .0055) @ R(-6.9, 'Y')); cuts.append(g)
-        h = prism_bm([(.0112 * math.cos(q * pi / 8), .0112 * math.sin(q * pi / 8)) for q in range(16)], .06); h.transform(R(math.degrees(a0 + step / 2), 'Z') @ T(.050, 0, .062)); cuts.append(h)
+        g.transform(R(math.degrees(a0), 'Z') @ T(.132, 0, .0704 + .010 - .0055) @ R(-6.9, 'Y'))
+        if L['smooth_rim']: cuts.append(g)
+        h = prism_bm([(.0112 * math.cos(q * pi / 8), .0112 * math.sin(q * pi / 8)) for q in range(16)], .06); h.transform(R(math.degrees(a0 + step / 2), 'Z') @ T(.050, 0, .062))
+        if L['smooth_rim']: cuts.append(h)
     c = prism_bm([(.027 * math.cos(q * pi / 16), .027 * math.sin(q * pi / 16)) for q in range(32)], .06); c.transform(T(0, 0, .070)); cuts.append(c)
     MESH.add(boolean(face, cuts, .0024), RIM, 'body', ALLOY)
     for k in range(n):                                              # wheel bolts, one is long lost
@@ -100,7 +102,7 @@ PLATE = {'L1': (RED, RED), 'L2': (RED, OCHRE), 'L3': (CREAM, RED), 'L4': (RED, R
 
 def piston(n, name, p, q, r):
     a, b = f'{name}A{n}', f'{name}B{n}'; A, B = REST[a], REST[b]; l = (B.translation - A.translation).length
-    lathe(a, STEEL, A @ ALONG_X, [(0, .004), (r * .8, .004), (r, .008), (r, l * .56), (r * 1.18, l * .565), (r * 1.18, l * .565 + .008), (r * .7, l * .565 + .011), (0, l * .565 + .011)], 14)
+    lathe(a, STEEL, A @ ALONG_X, [(r, .006), (r * 1.1, l * .57)] if not L['smooth_rim'] else [(0, .004), (r * .8, .004), (r, .008), (r, l * .56), (r * 1.18, l * .565), (r * 1.18, l * .565 + .008), (r * .7, l * .565 + .011), (0, l * .565 + .011)], 14)
     cyl(b, CHROME, B @ ALONG_X @ T(0, 0, .002), r * .55, l * .72, 10, 0)
     for bone, M, w in ((a, A, r * 2.0), (b, B, r * 1.7)): cyl(bone, IRON, M @ T(0, -w / 2, 0) @ ALONG_Y, r * .95, w, 12, .0012)
     cyl(a, BRASS, A @ T(.018, 0, 0) @ R(180 if name == 'lift' else 0, 'X') @ T(0, 0, r * .8), .0035, .007, 6, .0006)
@@ -213,7 +215,34 @@ def green():
         if i in (0, 2, 3): top = p(.050, .014, .046); vine('tibia' + n, [top, top + out(LEGS[n]) @ V((.012, 0, -.03)) - V((0, 0, 0)), top + out(LEGS[n]) @ V((.018, 0, -.068))], .015, 60 + i)
 
 
-def build():
+def far():
+    """the whole crab in about 1,300 triangles, for the distance: only what makes its shape"""
+    band = lambda mat, rows, n=16: MESH.add(skin_rings([[(r * math.cos(2 * pi * k / n), r * math.sin(2 * pi * k / n), z) for k in range(n)] for r, z in rows], cap=False), RIM, 'body', mat)       # open at both ends
+    band(ALLOY, [(.222, -.0845), (.2035, -.045), (.2025, -.018), (.180, 0), (.182, .034), (.2025, .050), (.222, .081), (.2165, .0905), (.192, .074), (.184, .040)]); band(DARKGLASS, [(.186, .030), (.002, .030)])
+    lathe('body', ALLOY, RIM, [(.078, .034), (.074, .064), (.018, .054), (0, .056)], 10)
+    for k in range(5): loft('body', ALLOY, RIM @ R(72 * k, 'Z'), [(.070, .050, .022, .054, 0), (.192, .056, .022, .066, 0)])
+    lathe('body', IRON, T(0, 0, .215), [(0, 0), (.146, .006), (.146, .030), (.05, .034), (.05, .11)], 10); cyl('body', STEEL, T(0, 0, .150), .150, .062, 8)
+    loft('body', RUBBER, RIM @ T(.014, -.222, -.115), [(-.007, .010, .012, 0, 0), (.007, .010, .012, 0, 0)]); box('body', W_RED, RIM @ T(.014, -.229, -.008), (.013, .008, .190))
+    H = REST['head'] @ T(.026, 0, .030); box('head', CREAM, H @ T(.034, 0, 0), (.074, .092, .066)); box('head', OCHRE, H @ T(.046, 0, .036), (.094, .080, .008)); cyl('head', LENS, H @ T(.071, -.0125, -.001) @ ALONG_X, .021, .008, 6)
+    loft('body', STEEL, out(0) @ T(0, 0, .188), [(.105, .046, .030, 0, 0), (.200, .024, .020, .010, 0)])
+    for s, tool in (('L', WOOD), ('R', CHROME)):
+        A, B = REST['arm' + s], REST['fore' + s]; loft('arm' + s, STEEL, A, [(0, .024, .024, 0, 0), (rig.ARM, .024, .024, 0, 0)]); loft('fore' + s, STEEL, B, [(0, .022, .022, 0, 0), (rig.FORE, .022, .022, 0, 0)])
+        loft('fore' + s, tool, B @ T(rig.FORE), [(0, .020, .022, 0, 0), (.110, .010, .026, 0, 0)])
+    for n in LEGS:
+        c, f, t = (REST[k + n] for k in ('coxa', 'femur', 'tibia')); thigh, shin = PLATE[n]
+        loft('coxa' + n, STEEL, c, [(-.02, .050, .046, 0, 0), (.056, .056, .040, .002, 0)]); loft('femur' + n, STEEL, f, [(0, .046, .036, 0, 0), (.070, .048, .044, 0, 0), (L1 + .016, .054, .034, 0, 0)]); box('femur' + n, thigh, f @ T(.078, 0, -.001), (.084, .062, .036))
+        armour('tibia' + n, shin, t @ T(0, 0, .010), [(.006, .046, -.020, .000, .015, .020), (.044, .070, -.032, .004, .029, .026), (.134, .058, -.028, .000, .024, .021)])
+        armour('tibia' + n, IRON, t, [(.130, .050, -.018, .004, .028, .018), (L2 + .002, .034, -.017, .004, .017, .012)])
+        w = c.to_3x3().to_4x4(); w.translation = V(foot_floor(n)); cyl('tibia' + n, IRON, w, .028, .030, 6, r2=.018)
+        a, b = REST['liftA' + n], REST['liftB' + n]; l = (b.translation - a.translation).length; cyl('liftA' + n, STEEL, a @ ALONG_X, .011, l, 4)
+    for a, r, s in ((40, .214, .036), (54, .214, .034), (160, .214, .030)): moss('body', [(RIM @ R(a, 'Z') @ V((r, 0, .089)), s, (0, 0, 1))], a)
+    for a, l in ((36, .10), (44, .15), (53, .16), (160, .11)): vine('body', [RIM @ R(a, 'Z') @ V((.2265, 0, .080)), RIM @ R(a, 'Z') @ V((.2265, 0, .080)) - V((0, 0, l))], .018, a)
+
+
+def build(level='close'):
+    """level: close, medium or far"""
+    MESH.__init__(); L.update(getattr(Level, 'medium' if level == 'far' else level))
+    if level == 'far': L.update(small=0, least=4, round=1, rim=16); far(); return
     rim(); body(); head(); arms(); wires()
     for n in LEGS: leg(n)
     green()
