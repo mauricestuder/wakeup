@@ -40,8 +40,11 @@ static int getInt(const wchar_t *n, int def) {
 static void setInt(const wchar_t *n, int v) {
     RegSetKeyValueW(HKEY_CURRENT_USER, KEY, n, REG_DWORD, &v, sizeof v);
 }
+/* Startup is off unless the user ticks it in the menu; nothing else touches this key. */
+static int startsWithWindows(void) {
+    return !RegGetValueW(HKEY_CURRENT_USER, RUN, NAME, RRF_RT_REG_SZ, 0, 0, 0);
+}
 static void autostart(int on) {
-    setInt(L"Autostart", on);
     if (on) {
         wchar_t p[MAX_PATH + 3] = L"\"";
         DWORD n = GetModuleFileNameW(0, p + 1, MAX_PATH);
@@ -189,7 +192,7 @@ static void menu(void) {
     AppendMenuW(s, size == 4 ? MF_CHECKED : 0, M_LARGE, L"Large");
     AppendMenuW(m, 0, M_SLEEP, state == SLEEP ? L"Wake up" : L"Go to sleep");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Size");
-    AppendMenuW(m, getInt(L"Autostart", 1) ? MF_CHECKED : 0, M_AUTO, L"Start with Windows");
+    AppendMenuW(m, startsWithWindows() ? MF_CHECKED : 0, M_AUTO, L"Start with Windows");
     AppendMenuW(m, MF_SEPARATOR, 0, 0);
     AppendMenuW(m, 0, M_QUIT, L"Goodbye (close)");
     GetCursorPos(&p);
@@ -205,7 +208,7 @@ static void menu(void) {
             state = SLEEP; moods = rnd(30, 75);
         }
         step();
-    } else if (c == M_AUTO) autostart(!getInt(L"Autostart", 1));
+    } else if (c == M_AUTO) autostart(!startsWithWindows());
     else if (c == M_QUIT) DestroyWindow(wnd);
     else if (c >= M_SMALL) { size = c - M_SMALL + 2; setInt(L"Size", size); place(); }
 }
@@ -274,7 +277,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     size = getInt(L"Size", 3);
     if (size < 2 || size > 4) size = 3;
     right = getInt(L"Right", 16);
-    if (getInt(L"Autostart", 1)) autostart(1);                 /* also fixes the path if the file moved */
 
     WNDCLASSW wc = {0};
     wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = NAME;
