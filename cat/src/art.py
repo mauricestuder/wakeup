@@ -9,12 +9,14 @@ PAL = {'.':(0,0,0,0),'O':(52,53,66,255),'D':(108,112,130,255),'M':(143,148,166,2
  'L':(174,179,194,255),'W':(232,234,240,255),'P':(243,160,176,255),'B':(196,150,166,255),
  'E':(30,30,42,255),'G':(150,212,120,255),'H':(255,255,255,255),'T':(176,72,96,255),
  'R':(240,84,112,255),'Z':(150,190,240,255),
- # battle outfit and spinner
+ # fighter and spinner
  'V':(124,84,200,255),'v':(88,56,152,255),'U':(160,124,232,255),'Y':(255,208,72,255),
  'C':(96,214,240,255),'c':(48,140,190,255),'N':(150,100,64,255),'S':(206,214,226,255),
  'K':(255,112,160,255),'k':(204,72,124,255),'y':(214,156,40,255),
+ 'F':(248,204,164,255),'f':(218,158,122,255),'A':(56,196,184,255),'a':(34,136,148,255),
+ 'I':(140,232,216,255),'J':(74,84,128,255),'j':(50,56,92,255),'n':(106,68,46,255),
  '_':(0,0,0,1)}            # looks empty but still catches clicks
-LOOK = 'chubby'             # chubby, slim or battle
+LOOK = 'chubby'             # chubby or slim
 KEYS = list(PAL)
 yy, xx = np.mgrid[0:H, 0:W]
 
@@ -48,20 +50,6 @@ def stroke(pts, r):
     return m
 GROUND = yy <= H-1
 
-def goggles(c, m, y, cx, s=1):
-    """Strap round the head with two lenses pushed up on the forehead."""
-    c[(yy >= y) & (yy <= y+1) & m & ~edge(m)] = 'v'
-    for d in (-1, 1):
-        x = int(cx + .5 + d*4*s) - (3 if s == 1 else 2)
-        px(c, x, y-1, ['YYYYYY','YHCCCY','YCCCcY','YYYYYY'] if s == 1 else ['YYYY','YHcY','YYYY'])
-def pickaxe(c):
-    h = stroke([(9.5,34),(5,12)], 2.1); put(c, h, 'N', 'N', 'N')
-    px(c, 0, 8, ['   OOOOO   ',' OOSSSSSOO ','OSSSSSSSSSO','OSSOOOOOSSO','OSO     OSO','OO       OO'])
-def vest(c, b, band=None):
-    """Recolour the fur of a body shape into a padded vest."""
-    m = b & ~edge(b) & (band if band is not None else (yy < 40))
-    for a, z in (('M','V'),('L','U'),('D','v'),('W','V')): c[m & (c == a)] = z
-    if band is None: c[m & (yy == 39)] = 'Y'
 EARL = [(3,4),(2,5),(2,6),(1,7),(1,8),(0,9),(0,10),(0,11)]
 def head(c, cy, eyes='open', mouth='smile', ear=0, look=0):
     cx = 23.5
@@ -85,7 +73,6 @@ def head(c, cy, eyes='open', mouth='smile', ear=0, look=0):
     mz = ell(cx, y+5.4, 5.6, 3.3) & (m & ~edge(m)); c[mz] = 'W'
     for x in (12, 33):
         c[y+4, x:x+3] = 'B'                                  # blush
-    if LOOK == 'battle': goggles(c, m, y-8, 23.5)
     if eyes == 'open':
         for x in (14, 28):
             px(c, x, y-3, [' OOOO ','OGEEGO','OEEEEO','OEEEEO','OGEEGO',' OGGO '])
@@ -120,16 +107,11 @@ def tail(c, k):
 def new(): return np.full((H, W), '.', dtype='<U1')
 def sit(t=0, **k):
     c = new(); slim = LOOK == 'slim'; tail(c, t)
-    if LOOK == 'battle': pickaxe(c)
     b = (ell(23.5, 34, 12.4, 12.4) if slim else ell(23.5, 34.5, 17.2, 11.6)) & GROUND
     b[H-1] &= (xx[H-1] > (12 if slim else 9)) & (xx[H-1] < (35 if slim else 38))
     put(c, b)
     c[ell(23.5, 32.5, 6 if slim else 8.4, 7) & b] = 'L'; c[ell(23.5, 31.5, 4.4 if slim else 6.4, 5.6) & b] = 'W'
     for y in (31, 34, 37): a = 13 if slim else 8; c[y, a:a+3] = 'D'; c[y, 45-a:48-a] = 'D'
-    if LOOK == 'battle':
-        vest(c, b); c[30:39, 23:25] = 'Y'
-        for x in (12, 30): px(c, x, 33, ['vvvvvv','vUUUUv','vvvvvv'])
-        px(c, 32, 29, [' Y ','YYY','Y Y'])
     for x in ((18.5, 28.5) if slim else (17.5, 29.5)):       # front paws
         p = ell(x, 41, 4.6, 3.1) & GROUND; put(c, p, 'W', 'L', 'W', d=1)
         c[42, int(x)] = 'O'; c[42, int(x)+2] = 'O'
@@ -141,7 +123,6 @@ def loaf(up=0, **k):
     b = ell(23.5, 36.5, 20.4-n, 9+up) & GROUND; b[H-1] &= (xx[H-1] > 6+n) & (xx[H-1] < 41-n)
     put(c, b)
     for x in (6+n, 9+n): c[34:38, x] = 'D'; c[34:38, 47-x] = 'D'
-    if LOOK == 'battle': vest(c, b)
     for x in (17.5, 29.5):
         p = ell(x, 41.6, 4.6, 2.6) & GROUND; put(c, p, 'W', 'L', 'W', d=1)
         c[H-1, int(x-2):int(x+4)] = 'O'
@@ -155,9 +136,6 @@ def curl(up=0, z=0):
         for i in range(5):
             X = x + (i > 2)
             Y = int(np.argmax(b[:, X]))+1+i; c[Y, X:X+2] = 'D'
-    if LOOK == 'battle':
-        vest(c, b, (xx > 20) & (xx < 39)); e = b & ~edge(b) & ((xx == 38) | (xx == 37)); c[e] = 'Y'
-        px(c, 30, 31, [' Y ','YYY','Y Y'])
     t = stroke([(43,38),(38,41),(30,41.6),(22,41.6)], 2.9) & GROUND   # tail wrapped round
     put(c, t, d=1); c[(xx < 23) & t & ~edge(t)] = 'W'
     for x in (29, 34, 39): c[ell(x, 41, 1, 3) & t & ~edge(t)] = 'D'
@@ -168,7 +146,6 @@ def curl(up=0, z=0):
     for j, (a, b2) in enumerate([(3,4),(3,5),(3,5),(2,5)]):
         for x in range(a, b2+1): c[27+j, 3+x] = 'P'; c[27+j, 23-x] = 'P'
     for x in (10, 13, 16): c[28:31, x] = 'D'
-    if LOOK == 'battle': goggles(c, hm, 30, 13, .75)
     c[ell(13, 39, 4.6, 2.6) & hm & ~edge(hm)] = 'W'
     px(c, 6, 35, ['O   O',' OOO ']); px(c, 16, 35, ['O   O',' OOO '])
     c[38, 5:7] = 'B'; c[38, 20:22] = 'B'
@@ -192,9 +169,96 @@ def cat(look):
      'CURL0':curl(0,0), 'CURL1':curl(1,1), 'CURL2':curl(0,2), 'CURL3':curl(1,3), 'CURL4':curl(1,0),
     }
 
+# ---- the battle royale fighter: same frame names as the cats, own poses ----
+def hhead(c, cx, cy, eyes='open', mouth='smile', look=0):
+    """cx is the column just left of the middle."""
+    mid = cx + .5
+    m = ell(mid, cy, 10.6, 9.2)
+    spikes = np.zeros((H, W), bool)
+    for bx, by, tx, ty in ((-7,-3,-13,-7), (-5,-6,-9,-12), (0,-7,-1,-14), (5,-6,8,-13), (7,-3,13,-8)):
+        for t in np.linspace(0, 1, 12):                        # chunky spikes that get thinner
+            q = 4.2 - 3*t
+            spikes |= ell(mid+bx+(tx-bx)*t, cy+by+(ty-by)*t, q, q)
+    spikes &= yy <= cy
+    hair = (m & (yy < cy-1)) | spikes
+    put(c, m | hair, 'F', 'f', 'F')
+    put(c, hair, 'A', 'a', 'I')
+    fringe = m & ~edge(m) & (yy >= cy-2) & (yy <= cy-2+(abs(xx-mid) > 7)*3)
+    c[fringe] = 'A'
+    c[(yy >= cy-5) & (yy <= cy-4) & m & ~edge(m)] = 'v'        # goggles
+    for x in (cx-6, cx+2): px(c, x, cy-6, ['YYYYYY','YHCCCY','YCCCcY','YYYYYY'])
+    for i, x in enumerate((cx-4, cx+4)):
+        if eyes == 'open':
+            px(c, x+look, cy, ['EE','EE','EE','EE']); c[cy, x+look] = 'H'
+        elif eyes == 'half': px(c, x-(i == 0), cy+1, ['OOO','EE ' if i else ' EE'])
+        elif eyes == 'shut': px(c, x-1, cy+2, ['O  O',' OO '])
+        elif eyes == 'happy': px(c, x-1, cy+1, [' OO ','O  O'])
+    for x in (cx-7, cx+6): c[cy+5, x:x+3] = 'P'
+    if mouth == 'smile': px(c, cx-1, cy+5, ['O  O',' OO '])
+    elif mouth == 'small': px(c, cx, cy+5, ['OO','OO'])
+    else: px(c, cx-1, cy+4, [' OO ','OTTO','OPPO',' OO '])
+def limb(c, pts, r, col, lo, end, er):
+    put(c, stroke(pts, r), col, lo, col, d=1)
+    x, y = pts[-1]; put(c, ell(x, y, er, er), *end, d=1)
+SKIN = ('F', 'f', 'F')
+def stand(arms='down', bob=0, **k):
+    c = new(); y = bob
+    if arms != 'up': 
+        put(c, stroke([(44,40),(44,19)], 1.6), 'N', 'N', 'N')
+        px(c, 38, 14, ['   OOOOOOO   ',' OOSSSSSSSOO ','OSSSSSSSSSSSO','OSSOOOOOOOSSO','OSO       OSO','OO         OO'])
+    for s in (-1, 1):                                          # legs and boots
+        x = 25.5 + s*4.5
+        put(c, stroke([(x, 34), (x, 40)], 3.4), 'J', 'j', 'J', d=1)
+        b = ell(x+s*.8, 41.6, 4.6, 3) & GROUND; put(c, b, 'N', 'n', 'N', d=1); c[H-1, int(x-2):int(x+4)] = 'O'
+    for s in (-1, 1):                                          # arms
+        a, b0 = 25.5 + s*7, 26+y
+        if arms == 'up': p = [(a, b0), (25.5+s*14, 21+y), (25.5+s*15, 13+y)]
+        elif arms == 'wave' and s < 0: p = [(a, b0), (12, 23+y), (9, 15+y)]
+        elif arms == 'left': p = [(a, b0), (25.5+s*13-3, 27-s*4+y), (25.5+s*13-4, 25-s*6+y)]
+        elif arms == 'right': p = [(a, b0), (25.5+s*13+2, 27+s*4+y), (25.5+s*13+3, 25+s*6+y)]
+        elif s > 0: p = [(a, b0), (38, 30+y), (43, 28+y)]      # holds the pickaxe
+        else: p = [(a, b0), (15, 30+y), (15, 34+y)]
+        limb(c, p, 2.7, 'V', 'v', SKIN, 2.8)
+    t = ell(25.5, 30+y, 9, 8.6) & (yy < 37+y); put(c, t, 'V', 'v', 'U')
+    c[24+y:35+y, 25:27] = 'Y'; c[(yy == 35+y) & t & ~edge(t)] = 'Y'
+    px(c, 29, 28+y, [' Y ','YYY','Y Y'])
+    hhead(c, 25, 15+y, **k); return c
+def rest(up=0, **k):
+    c = new()                                                  # sitting on the ground
+    for s in (-1, 1):
+        put(c, stroke([(25.5+s*5, 39), (25.5+s*11, 40)], 3.6) & GROUND, 'J', 'j', 'J', d=1)
+        b = ell(25.5+s*14.5, 39.5, 4, 4.6) & GROUND; put(c, b, 'N', 'n', 'N', d=1)
+    t = ell(25.5, 36.5, 9.6, 8) & GROUND; t[H-1] &= abs(xx[H-1]-25.5) < 8; put(c, t, 'V', 'v', 'U')
+    c[32:42, 25:27] = 'Y'
+    for s in (-1, 1): limb(c, [(25.5+s*7, 34), (25.5+s*8.5, 37), (25.5+s*5.5, 39.5)], 2.5, 'V', 'v', SKIN, 2.6)
+    hhead(c, 25, 24-up, **k); return c
+def bag(up=0, z=0):
+    c = new()                                                  # asleep in a sleeping bag
+    b = (ell(33, 37-up*.4, 16.5, 7+up*.6) | ((xx > 16) & (xx < 34) & ell(20, 37-up*.4, 14, 7+up*.6))) & GROUND
+    b[H-1] &= (xx[H-1] > 14) & (xx[H-1] < 46); put(c, b, 'V', 'v', 'U')
+    i = b & ~edge(b)
+    for x in (28, 35, 42): c[i & (xx == x) & (yy > 32)] = 'v'
+    c[i & (xx >= 22) & (xx <= 23)] = 'Y'
+    p = ell(12.5, 40.5, 11.5, 3.4) & GROUND; p[H-1] &= (xx[H-1] > 3) & (xx[H-1] < 22); put(c, p, 'W', 'L', 'W', d=1)
+    hhead(c, 13, 31, eyes='shut')
+    if z >= 1: px(c, 27, 20, ['ZZZ',' Z ','ZZZ'])
+    if z >= 2: px(c, 33, 12, ['ZZZZ','  Z ',' Z  ','ZZZZ'])
+    if z >= 3: px(c, 40, 3, ['ZZZZZ','   Z ','  Z  ',' Z   ','ZZZZZ'])
+    return c
+def fighter():
+    return {
+     'SIT':stand(), 'SIT_T1':stand('left', eyes='happy'), 'SIT_T2':stand('right', eyes='happy'),   # little dance
+     'BLINK':stand(eyes='shut'), 'HALF':stand(eyes='half'), 'EAR':stand('wave'),
+     'LEFT':stand(look=-1), 'RIGHT':stand(look=1), 'YAWN1':stand(eyes='half', mouth='small'),
+     'YAWN2':stand('wave', eyes='shut', mouth='yawn'), 'HAPPY1':heart(stand('up', eyes='happy'), 45, 5),
+     'HAPPY2':heart(stand('up', 1, eyes='happy'), 46, 1), 'LOAF':rest(), 'LOAF_HALF':rest(eyes='half'),
+     'LOAF_SHUT':rest(eyes='shut'), 'LOAF_SHUT2':rest(1, eyes='shut'),
+     'LOAF_HAPPY':heart(rest(eyes='happy'), 43, 17), 'LOAF_HAPPY2':heart(rest(1, eyes='happy'), 44, 12),
+     'CURL0':bag(0,0), 'CURL1':bag(1,1), 'CURL2':bag(0,2), 'CURL3':bag(1,3), 'CURL4':bag(1,0),
+    }
 NSPIN = 24
 def spinner(k):
-    """Fidget spinner; the little cat in the middle never turns."""
+    """Fidget spinner with a shiny cap in the middle."""
     c = new(); cx, cy = 25.5, 22
     c[ell(cx, cy, 21.5, 21.5)] = '_'
     for i, (b, lo, hi) in enumerate((('K','k','P'), ('C','c','H'), ('Y','y','H'))):
@@ -203,15 +267,10 @@ def spinner(k):
         put(c, stroke([(cx, cy), (x, y)], 4.4) | lobe, b, lo, b, d=1)
         c[ell(x-2, y-2, 4.2, 4.2) & ell(x, y, 6.2, 6.2)] = hi       # shine
         c[ell(x, y, 4.3, 4.3)] = 'O'; c[ell(x, y, 3.3, 3.3)] = 'S'; c[ell(x, y, 1.5, 1.5)] = lo
-    e = tri(16, 11, [(1,2),(0,3),(0,4),(0,5),(0,6),(0,7),(0,8)])
-    put(c, ell(cx, cy+1.5, 10, 7.6) | e | shift(e[:, ::-1], 0, 0), d=1)
-    for x in (17, 32): px(c, x, 13, ['P ','PP','PP'] if x == 17 else [' P','PP','PP'])
-    c[ell(cx, 26, 4.6, 2.4)] = 'W'
-    for x in (19, 29): px(c, x, 20, [' EE ','EHEE','EEEE',' EE '])
-    px(c, 24, 25, ['PTTP']); px(c, 23, 26, ['O OO O',' O  O '])
-    c[25, 17:20] = 'B'; c[25, 32:35] = 'B'
+    put(c, ell(cx, cy, 7, 7), 'V', 'v', 'U', d=1)
+    c[ell(cx, cy, 4, 4)] = 'O'; c[ell(cx, cy, 3, 3)] = 'S'; c[20, 24:26] = 'H'
     return c
-LOOKS = [cat(l) for l in ('chubby', 'slim', 'battle')]
+LOOKS = [cat('chubby'), cat('slim'), fighter()]
 F = LOOKS[0]
 SPIN = [spinner(k) for k in range(NSPIN)]
 def img(c): 
@@ -227,7 +286,7 @@ with open(here+'/frames.h', 'w') as f:
     f.write('/* all cat frames for each look, then the spinner */\n')
     f.write('static const char *const FRAMES[]={\n')
     for n, c in [x for l in LOOKS for x in l.items()] + [('SPIN', c) for c in SPIN]:
-        s = ''.join(chr(97+KEYS.index(v)) for v in c.flat)
+        s = ''.join(chr(48+KEYS.index(v)) for v in c.flat)
         f.write('/*%s*/\n' % n + '\n'.join('"%s"' % s[i:i+W] for i in range(0, len(s), W)) + ',\n')
     f.write('};\n')
 ic = img(F['SIT']).crop((7, 5, 41, 39)); q = Image.new('RGBA', (34, 34)); q.paste(ic)

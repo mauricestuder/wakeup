@@ -64,7 +64,7 @@ static void draw(int f) {
     for (int y = 0; y < FH; y++) {
         unsigned *row = bits + y * px * w;
         for (int x = 0; x < FW; x++)
-            for (int i = 0; i < px; i++) row[x * px + i] = PAL[s[y * FW + x] - 'a'];
+            for (int i = 0; i < px; i++) row[x * px + i] = PAL[s[y * FW + x] - '0'];
         for (int i = 1; i < px; i++) memcpy(row + i * w, row, w * 4);
     }
     GdiFlush();
@@ -133,7 +133,8 @@ static void think(void) {                  /* the queue is empty: what now? */
         add(F_SIT, rnd(2000, 6000));
         switch (rnd(0, 7)) {
         case 0: add(F_SIT_T1, 260); add(F_SIT, 200); add(F_SIT_T2, 260); add(F_SIT, 200); add(F_SIT_T1, 260); break;
-        case 1: add(F_EAR, 110); add(F_SIT, 110); add(F_EAR, 110); break;
+        case 1: { int t = look == 2 ? 320 : 110;      /* ear twitch, or the fighter waves */
+                  add(F_EAR, t); add(F_SIT, t); add(F_EAR, t); break; }
         case 2: add(F_LEFT, rnd(1200, 2800)); break;
         case 3: add(F_RIGHT, rnd(1200, 2800)); break;
         case 4: add(F_BLINK, 130); add(F_SIT, 160); add(F_BLINK, 130); break;
@@ -203,7 +204,7 @@ static void menu(void) {
     AppendMenuW(s, size == 2 ? MF_CHECKED : 0, M_SMALL, L"Small");
     AppendMenuW(s, size == 3 ? MF_CHECKED : 0, M_MEDIUM, L"Medium");
     AppendMenuW(s, size == 4 ? MF_CHECKED : 0, M_LARGE, L"Large");
-    static const wchar_t *const names[] = {L"Chubby cat", L"Slim cat", L"Battle royale cat", L"Fidget spinner"};
+    static const wchar_t *const names[] = {L"Chubby cat", L"Slim cat", L"Battle royale fighter", L"Fidget spinner"};
     for (int i = 0; i <= SPINNER; i++) AppendMenuW(l, look == i ? MF_CHECKED : 0, M_LOOK + i, names[i]);
     AppendMenuW(m, 0, M_SLEEP, look == SPINNER ? (paused ? L"Spin" : L"Stop spinning")
                                                : state == SLEEP ? L"Wake up" : L"Go to sleep");
