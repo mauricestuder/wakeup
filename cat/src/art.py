@@ -5,8 +5,8 @@ import numpy as np
 from PIL import Image
 
 W, H = 52, 44
-PAL = {'.':(0,0,0,0),'O':(52,53,66,255),'D':(108,112,130,255),'M':(143,148,166,255),
- 'L':(174,179,194,255),'W':(232,234,240,255),'P':(243,160,176,255),'B':(196,150,166,255),
+PAL = {'.':(0,0,0,0),'O':(52,53,66,255),'D':(206,108,40,255),'M':(240,152,66,255),
+ 'L':(253,192,116,255),'W':(255,241,220,255),'P':(243,160,176,255),'B':(240,122,100,255),'Q':(92,48,34,255),
  'E':(30,30,42,255),'G':(150,212,120,255),'H':(255,255,255,255),'T':(176,72,96,255),
  'R':(240,84,112,255),'Z':(150,190,240,255),
  # spinner
@@ -14,7 +14,7 @@ PAL = {'.':(0,0,0,0),'O':(52,53,66,255),'D':(108,112,130,255),'M':(143,148,166,2
  'C':(96,214,240,255),'c':(48,140,190,255),'S':(206,214,226,255),
  'K':(255,112,160,255),'k':(204,72,124,255),'y':(214,156,40,255),
    '_':(0,0,0,1)}            # looks empty but still catches clicks
-LOOK = 'chubby'             # chubby or slim
+FAT = 1                     # 1 chubby, 0 slim
 KEYS = list(PAL)
 yy, xx = np.mgrid[0:H, 0:W]
 
@@ -48,125 +48,138 @@ def stroke(pts, r):
     return m
 GROUND = yy <= H-1
 
-EARL = [(3,4),(2,5),(2,6),(1,7),(1,8),(0,9),(0,10),(0,11)]
-def head(c, cy, eyes='open', mouth='smile', ear=0, look=0):
-    cx = 23.5
-    slim = LOOK == 'slim'; m = ell(cx, cy, 13.4 if slim else 15.4, 9.9 if slim else 10.2)
-    ey = int(cy)-13
-    ex = 11 if slim else 10; l = tri(ex, ey, EARL)
-    r = l[:, ::-1]; r = shift(r, 47-51, 0)
-    if ear: r = shift(r, 1, 1)
-    m = m | l | r
-    put(c, m)
-    for s, dx, dy in ((0,0,0), (1, ear, ear)):              # pink inner ears
-        for j, (a, b) in enumerate([(3,4),(3,5),(3,5),(2,5)]):
-            for x in range(a, b+1):
-                X = ex+x if not s else 47-(ex+x)
-                c[ey+3+j+dy, X+dx] = 'P'
-    y = int(cy)
-    for x in (20, 23, 24, 27): c[y-8:y-5, x] = 'D'          # forehead stripes
-    c[y-5, 23:25] = 'D'
-    for s in ((12, 34) if slim else (10, 36)):                                       # cheek stripes
-        c[y+1, s-1:s+1] = 'D'; c[y+3, s-1:s+1] = 'D'
-    mz = ell(cx, y+5.4, 5.6, 3.3) & (m & ~edge(m)); c[mz] = 'W'
-    for x in (12, 33):
-        c[y+4, x:x+3] = 'B'                                  # blush
-    if eyes == 'open':
-        for x in (14, 28):
-            px(c, x, y-3, [' OOOO ','OGEEGO','OEEEEO','OEEEEO','OGEEGO',' OGGO '])
-            hx = x+1 if look <= 0 else x+3
-            if look:
-                px(c, x, y-3, [' OOOO ','OGGGGO','OGGGGO','OGGGGO','OGGGGO',' OGGO '])
-                px(c, x+(1 if look < 0 else 2), y-2, ['EEE','EEE','EEE','EEE'])
-                hx = x+(1 if look < 0 else 2); c[y-2, hx+1] = 'H'; c[y-1, hx] = 'H'
-            c[y-2, hx] = 'H'; 
-            if not look: c[y-2, hx+1] = 'H'; c[y-1, hx] = 'H'; c[y+1, hx+3] = 'H'
-    elif eyes == 'half':
-        for x in (14, 28): px(c, x, y-1, ['      ',' OOOO ','OHEEEO',' OGGO '])
-    elif eyes == 'shut':
-        for x in (14, 28): px(c, x, y, ['O    O',' OOOO '])
-    elif eyes == 'happy':
-        for x in (14, 28): px(c, x, y-1, [' OOOO ','OO  OO','O    O'])
-    px(c, 23, y+3, ['TT']); px(c, 22, y+3, ['P']); px(c, 25, y+3, ['P']); c[y+3,22:26]='P'; c[y+4,23:25]='T'
-    if mouth == 'smile': px(c, 21, y+5, ['O OO O',' O  O '])
-    else: px(c, 21, y+5, [' OOOO ','OTTTTO','OPPPPO',' OPPO '] if mouth == 'yawn' else [' OOOO ',' OTTO ','  OO  '])
 
-TAILS = [[(35,40),(43,40),(47,36),(46,31)], [(35,40),(43,40),(48,37),(48.5,32)], [(35,40),(43,40),(47,36),(44,31)]]
-def tail(c, k):
-    m = stroke(TAILS[k], 2.7) & GROUND
-    put(c, m, d=1)
-    x, y = TAILS[k][-1]
-    c[ell(x, y, 2.6, 2.4) & m & ~edge(m)] = 'W'
-    for i in (0.35, 0.75):
-        a, b = TAILS[k][1], TAILS[k][2]
-        X, Y = a[0]+(b[0]-a[0])*i, a[1]+(b[1]-a[1])*i
-        c[ell(X, Y, 1, 2) & m & ~edge(m)] = 'D'
-
+# ---- the cat, seen from the side, facing left (the program mirrors him) ----
+def ear(x, y, k=0):
+    """Triangle with its foot at y; k tips it back."""
+    m = np.zeros((H, W), bool)
+    for j in range(9):
+        w = 8.2 - j*.75
+        m |= (yy == int(y)-j) & (xx >= x + j*(.35+k*.4)) & (xx <= x + j*(.35+k*.4) + w)
+    return m
+def face(c, x, y, eyes='open', mouth='', twitch=0, extra=None):
+    """Head in profile with its middle at x, y."""
+    f = ear(x-7, y-3); put(c, f, 'D', 'D', 'D')                # far ear
+    m = ell(x, y, 8.8, 7.6) | ell(x-6.5, y+2.8, 4, 3.4)
+    n = ear(x, y-3, twitch); put(c, m | n, d=2)
+    i = m & ~edge(m | n)
+    c[n & shift(n, 2, 2) & shift(n, -2, 1) & (yy < y-4)] = 'P'
+    c[ell(x-6.5, y+4, 5, 2.6) & i] = 'W'
+    for k in (0, 3): c[(yy == y+k) & (xx > x+4) & (xx < x+8) & i] = 'D'          # cheek stripes
+    c[(xx == x-1) & (yy < y-4) & i] = 'D'; c[(xx == x-3) & (yy < y-4) & i] = 'D'
+    c[y+3, x-1:x+2] = 'B'
+    px(c, x-10, y+1, ['PP','PT'])
+    if eyes == 'open': px(c, x-5, y-3, [' EE ','EHEG','EEEG',' EE '])
+    elif eyes == 'half': px(c, x-5, y-2, ['OOOO','EHEG',' EE '])
+    elif eyes == 'shut': px(c, x-5, y-1, ['O  O',' OO '])
+    else: px(c, x-5, y-2, [' OO ','O  O'])
+    if mouth == 'yawn': px(c, x-9, y+3, ['OOOO','OTTTO','OPPTO',' OOO '])
+    elif mouth == 'lick': px(c, x-8, y+4, ['OOO','PPO','PP '])
+    else: px(c, x-8, y+4, ['O O',' O '])
+def leg(x0, y0, x1, y1, r=2.5): return stroke([(x0, y0), (x1, y1-1.6)], r) | (ell(x1-.8, y1-1.4, 3.3, 2) & GROUND)
+def paws(c, m, feet):
+    """White socks."""
+    e = edge(c != '.')
+    for x, y in feet: c[ell(x-.8, y-1, 3.4, 2.2) & m & ~edge(m)] = 'W'
+def far(c, legs):
+    for l in legs: m = leg(*l) & GROUND; put(c, m, 'D', 'D', 'D'); 
+def tail(c, pts, r=2.3):
+    m = stroke(pts, r) & GROUND; put(c, m, d=1)
+    x, y = pts[-1]; c[ell(x, y, 2.6, 2.6) & m & ~edge(m)] = 'W'
+    for a, b in zip(pts, pts[1:]): c[ell((a[0]+b[0])/2, (a[1]+b[1])/2, 1, 2.4) & m & ~edge(m)] = 'D'
+def torso(c, m, legs=(), stripes=(), belly=None):
+    """Body and near legs as one shape."""
+    a = m.copy()
+    for l in legs: a |= leg(*l) & GROUND
+    put(c, a)
+    i = a & ~edge(a)
+    if belly is not None: c[belly & i] = 'W'
+    for x, n in stripes:
+        col = np.where(m[:, x])[0]
+        if len(col):
+            for k in range(1, n+1): c[col[0]+k, x + k//3: x + k//3 + 2] = 'D'
+    paws(c, a, [(l[2], l[3]) for l in legs])
 def new(): return np.full((H, W), '.', dtype='<U1')
-def sit(t=0, **k):
-    c = new(); slim = LOOK == 'slim'; tail(c, t)
-    b = (ell(23.5, 34, 12.4, 12.4) if slim else ell(23.5, 34.5, 17.2, 11.6)) & GROUND
-    b[H-1] &= (xx[H-1] > (12 if slim else 9)) & (xx[H-1] < (35 if slim else 38))
-    put(c, b)
-    c[ell(23.5, 32.5, 6 if slim else 8.4, 7) & b] = 'L'; c[ell(23.5, 31.5, 4.4 if slim else 6.4, 5.6) & b] = 'W'
-    for y in (31, 34, 37): a = 13 if slim else 8; c[y, a:a+3] = 'D'; c[y, 45-a:48-a] = 'D'
-    for x in ((18.5, 28.5) if slim else (17.5, 29.5)):       # front paws
-        p = ell(x, 41, 4.6, 3.1) & GROUND; put(c, p, 'W', 'L', 'W', d=1)
-        c[42, int(x)] = 'O'; c[42, int(x)+2] = 'O'
-        c[H-1, int(x-2):int(x+4)] = 'O'
-    head(c, 19, **k); return c
+def finish(c): c[c == 'O'] = 'Q'; return c
+TAILUP = [(42,27),(47,23),(47.5,17),(45,12)]
+def stand(feet=None, dy=0, t=0, **k):
+    """feet: (dx, lift) for near back, near front, far back, far front."""
+    c = new(); f = feet or [(0,0)]*4; b = 8.8 if FAT else 6.4; w = 0 if FAT else 1
+    far(c, [(38-w, 32+dy, 34.5+f[2][0], 43-f[2][1]), (20+w, 32+dy, 23+f[3][0], 43-f[3][1])])
+    tail(c, [(42,27+dy),(47,23+dy),(47.5+t*.5,17+dy),(45+t*2,12+dy)])
+    body = ell(28.5, 29.5+dy, 15.5-w, b) | ell(37, 29+dy, 7.6-w, b-.2) | ell(18, 27+dy, 7, 7-w)
+    torso(c, body, [(38-w, 33+dy, 39+f[0][0], 43-f[0][1]), (18+w, 33+dy, 18+f[1][0], 43-f[1][1])],
+          [(25,5),(30,6),(35,5)], ell(27, 38+dy, 9, 3))
+    face(c, 12, 19+dy, **k); return finish(c)
+def walk(i):
+    f = []
+    for ph in (0, .25, .5, .75):
+        p = (i/8 + ph) % 1
+        f.append((-5 + 10*p/.6, 0) if p < .6 else (5 - 10*(p-.6)/.4, 3.2*np.sin(np.pi*(p-.6)/.4)))
+    return stand(f, dy=[0,-1,-1,0,0,-1,-1,0][i], t=[-1,-1,0,1,1,1,0,-1][i])
+def sit(t=0, lick=0, **k):
+    c = new(); w = 0 if FAT else 2
+    tail(c, [[(38,41),(45,41),(49,38)], [(38,41),(45,40),(48,34)], [(38,41),(46,41),(50,41)]][t])
+    far(c, [(21, 32, 22, 43)])
+    body = ell(31, 35, 11.6-w, 9.4-w*.4) | stroke([(29,32),(20,25)], 8-w*.7)
+    torso(c, body & GROUND, [(18.5+w/2, 31, 17.5+w/2, 43)] if not lick else [], [(30,4),(34,4),(38,5)], ell(15, 30, 4, 5))
+    h = ell(32, 42, 6, 2.6) & GROUND; put(c, h, 'M', 'D', 'M', d=1); c[ell(28, 42, 3, 2) & h & ~edge(h)] = 'W'   # back paw
+    face(c, 14, 16+(lick and 1), **k)
+    if lick:                                                  # washing a paw
+        a = stroke([(18,31),(10,30),(6,25-lick)], 2.4); put(c, a, d=1); c[ell(6, 25-lick, 2.6, 2.6) & a & ~edge(a)] = 'W'
+    return finish(c)
+def stretch(i=0):
+    c = new(); b = 1 if FAT else 0
+    far(c, [(37, 30, 35, 43), (20, 37, 10, 43)])
+    tail(c, [(42,25),(46,19),(46+i,13),(43+i*2,8)])
+    body = ell(37, 28, 7.5+b, 7.5+b) | stroke([(36,28),(27,32),(19,36)], 5.8+b)
+    torso(c, body & GROUND, [(39, 32, 39, 43), (18, 38, 7, 43)], [(27,4),(32,5),(37,5)])
+    face(c, 13, 32-i, eyes='shut' if i else 'happy', mouth='yawn' if i else ''); return finish(c)
+def crouch(i=0):
+    c = new(); b = 1 if FAT else 0
+    tail(c, [(42,33-i),(47,31),(49,26+i*4)])
+    body = ell(26, 37, 15, 5.6+b) | ell(37, 34-i, 7.6, 7+b)
+    torso(c, body & GROUND, [(15, 39, 11, 43), (37, 38, 35, 43)], [(25,3),(30,3),(36,4)])
+    face(c, 12, 32); return finish(c)
+def leap():
+    c = new(); b = 1.6 if FAT else 0
+    far(c, [(38, 24, 45, 33), (18, 22, 8, 29)])
+    tail(c, [(42,20),(47,19),(49,15)])
+    body = ell(29, 22, 15, 6.6+b); torso(c, body, [(39, 25, 48, 36), (18, 24, 5, 32)], [(25,4),(30,5),(35,4)], ell(28, 30, 8, 2.6))
+    face(c, 12, 14); return finish(c)
 def loaf(up=0, **k):
-    c = new()
-    slim = LOOK == 'slim'; n = 4 if slim else 0
-    b = ell(23.5, 36.5, 20.4-n, 9+up) & GROUND; b[H-1] &= (xx[H-1] > 6+n) & (xx[H-1] < 41-n)
-    put(c, b)
-    for x in (6+n, 9+n): c[34:38, x] = 'D'; c[34:38, 47-x] = 'D'
-    for x in (17.5, 29.5):
-        p = ell(x, 41.6, 4.6, 2.6) & GROUND; put(c, p, 'W', 'L', 'W', d=1)
-        c[H-1, int(x-2):int(x+4)] = 'O'
-    head(c, 27, **k); return c
-def curl(up=0, z=0):
-    c = new()
-    b = (ell(28, 36.5-up*.5, 19, 9+up*.7) if LOOK == 'slim' else ell(28, 35-up*.5, 19, 11.4+up*.7)) & GROUND; b[H-1] &= (xx[H-1] > 9) & (xx[H-1] < 45)
-    put(c, b)
-    top = 24-up
-    for x in (26, 31, 36):                                   # back stripes
-        for i in range(5):
-            X = x + (i > 2)
-            Y = int(np.argmax(b[:, X]))+1+i; c[Y, X:X+2] = 'D'
-    t = stroke([(43,38),(38,41),(30,41.6),(22,41.6)], 2.9) & GROUND   # tail wrapped round
-    put(c, t, d=1); c[(xx < 23) & t & ~edge(t)] = 'W'
-    for x in (29, 34, 39): c[ell(x, 41, 1, 3) & t & ~edge(t)] = 'D'
-    hm = ell(13.5, 35, 11.6, 8.4) & GROUND
-    l = tri(3, 24, EARL); r = shift(tri(3, 24, EARL)[:, ::-1], 3+20+3-(W-1)+0, 0)
-    hm |= l | r; hm[H-1] = False
-    put(c, hm)
-    for j, (a, b2) in enumerate([(3,4),(3,5),(3,5),(2,5)]):
-        for x in range(a, b2+1): c[27+j, 3+x] = 'P'; c[27+j, 23-x] = 'P'
-    for x in (10, 13, 16): c[28:31, x] = 'D'
-    c[ell(13, 39, 4.6, 2.6) & hm & ~edge(hm)] = 'W'
-    px(c, 6, 35, ['O   O',' OOO ']); px(c, 16, 35, ['O   O',' OOO '])
-    c[38, 5:7] = 'B'; c[38, 20:22] = 'B'
-    c[37, 12:15] = 'P'; c[38, 13] = 'T'; px(c, 11, 39, ['O O O',' O O '])
-    if z >= 1: px(c, 20, 17, ['ZZZ',' Z ','ZZZ'])
-    if z >= 2: px(c, 26, 10, ['ZZZZ','  Z ',' Z  ','ZZZZ'])
-    if z >= 3: px(c, 33, 2, ['ZZZZZ','   Z ','  Z  ',' Z   ','ZZZZZ'])
-    return c
+    c = new(); w = 0 if FAT else 2
+    body = ell(29, 36.5+w/2, 17-w, 9+up-w) & GROUND; body[H-1] &= (xx[H-1] > 14) & (xx[H-1] < 44)
+    torso(c, body, [], [(27,4),(32,4),(37,4)])
+    tail(c, [(44,40),(37,41.4),(29,41.4)])
+    p = ell(16, 41.8, 4, 2) & GROUND; put(c, p, 'W', 'L', 'W', d=1)
+    face(c, 13, 27, **k); return finish(c)
+def curl(up=0, z=0, mirrored=0):
+    c = new(); w = 0 if FAT else 2.4
+    body = ell(28.5, 35.5+w/2-up*.5, 19-w/2, 10.6+up*.7-w) & GROUND; body[H-1] &= (xx[H-1] > 12) & (xx[H-1] < 45)
+    torso(c, body, [], [(26,4),(31,5),(36,5)])
+    face(c, 14, 35, eyes='shut')
+    tail(c, [(44,38),(38,41),(28,41.4),(18,41.4)], 2.5)
+    for n, x, y, g in ((1,18,20,['ZZZ',' Z ','ZZZ']), (2,24,12,['ZZZZ','  Z ',' Z  ','ZZZZ']), (3,31,3,['ZZZZZ','   Z ','  Z  ',' Z   ','ZZZZZ'])):
+        if z >= n: px(c, x, y, [l[::-1] for l in g] if mirrored else g)   # stays readable when he is mirrored
+    return finish(c)
 def heart(c, x, y):
     px(c, x, y, [' R R ','RHRRR','RRRRR',' RRR ','  R  ']); return c
-
-def cat(look):
-    global LOOK; LOOK = look
-    return {
-     'SIT':sit(), 'SIT_T1':sit(1), 'SIT_T2':sit(2), 'BLINK':sit(eyes='shut'), 'HALF':sit(eyes='half'),
-     'EAR':sit(ear=1), 'LEFT':sit(look=-1), 'RIGHT':sit(look=1), 'YAWN1':sit(eyes='half', mouth='small'),
-     'YAWN2':sit(eyes='shut', mouth='yawn'), 'HAPPY1':heart(sit(eyes='happy'), 41, 12),
-     'HAPPY2':heart(sit(1, eyes='happy'), 43, 7), 'LOAF':loaf(eyes='open'), 'LOAF_HALF':loaf(eyes='half'),
-     'LOAF_SHUT':loaf(eyes='shut'), 'LOAF_SHUT2':loaf(1, eyes='shut'),
-     'LOAF_HAPPY':heart(loaf(eyes='happy'), 43, 17), 'LOAF_HAPPY2':heart(loaf(1, eyes='happy'), 44, 12),
+def cat(fat):
+    global FAT; FAT = fat
+    d = {'WALK%d' % i: walk(i) for i in range(8)}
+    d.update({
+     'STAND':stand(), 'STAND_BLINK':stand(eyes='shut'), 'STAND_TAIL':stand(t=1),
+     'SIT':sit(), 'SIT_BLINK':sit(eyes='shut'), 'SIT_HALF':sit(eyes='half'), 'SIT_T1':sit(1), 'SIT_T2':sit(2),
+     'SIT_EAR':sit(twitch=1), 'YAWN':sit(eyes='shut', mouth='yawn'),
+     'LICK1':sit(lick=1, eyes='shut', mouth='lick'), 'LICK2':sit(lick=2, eyes='shut'),
+     'HAPPY1':heart(sit(eyes='happy'), 28, 8), 'HAPPY2':heart(sit(1, eyes='happy'), 30, 3),
+     'STRETCH1':stretch(), 'STRETCH2':stretch(1), 'CROUCH1':crouch(), 'CROUCH2':crouch(1), 'LEAP':leap(),
+     'LOAF':loaf(), 'LOAF_HALF':loaf(eyes='half'), 'LOAF_SHUT':loaf(eyes='shut'), 'LOAF_SHUT2':loaf(1, eyes='shut'),
+     'LOAF_HAPPY':heart(loaf(eyes='happy'), 28, 18), 'LOAF_HAPPY2':heart(loaf(1, eyes='happy'), 30, 12),
      'CURL0':curl(0,0), 'CURL1':curl(1,1), 'CURL2':curl(0,2), 'CURL3':curl(1,3), 'CURL4':curl(1,0),
-    }
-
+     'CURL1M':curl(1,1,1), 'CURL2M':curl(0,2,1), 'CURL3M':curl(1,3,1)})
+    return d
 NSPIN = 24
 def spinner(k):
     """Fidget spinner with a shiny cap in the middle."""
@@ -181,7 +194,7 @@ def spinner(k):
     put(c, ell(cx, cy, 7, 7), 'V', 'v', 'U', d=1)
     c[ell(cx, cy, 4, 4)] = 'O'; c[ell(cx, cy, 3, 3)] = 'S'; c[20, 24:26] = 'H'
     return c
-LOOKS = [cat('chubby'), cat('slim')]
+LOOKS = [cat(1), cat(0)]
 F = LOOKS[0]
 SPIN = [spinner(k) for k in range(NSPIN)]
 def img(c): 
@@ -200,17 +213,17 @@ with open(here+'/frames.h', 'w') as f:
         s = ''.join(chr(48+KEYS.index(v)) for v in c.flat)
         f.write('/*%s*/\n' % n + '\n'.join('"%s"' % s[i:i+W] for i in range(0, len(s), W)) + ',\n')
     f.write('};\n')
-ic = img(F['SIT']).crop((7, 5, 41, 39)); q = Image.new('RGBA', (34, 34)); q.paste(ic)
+ic = img(F['SIT']).crop((3, 1, 47, 44)); q = Image.new('RGBA', (44, 44)); q.paste(ic)
 ims = [q.resize((s, s), Image.NEAREST if s > 48 else Image.LANCZOS) for s in (256, 64, 48, 32, 16)]
 ims[0].save(here+'/cat.ico', append_images=ims[1:], sizes=[i.size for i in ims])
 if len(sys.argv) > 1:
-    A = [c for l in LOOKS[1:] for c in l.values()] + SPIN[:6]
+    A = [c for l in LOOKS for c in l.values()] + SPIN[:6]
     S, n = 3, 9; rows = -(-len(A)//n)
     sh = Image.new('RGB', (n*W*S, rows*(H*S+8)), (70, 120, 150))
     for i, c in enumerate(A):
         im = img(c).resize((W*S, H*S), Image.NEAREST); sh.paste(im, (i%n*W*S, i//n*(H*S+8)), im)
     sh.save(sys.argv[1]+'/sheet.png')
-    pv = Image.new('RGB', (3*W*8, H*8), (70, 120, 150))
-    for i, c in enumerate((LOOKS[0]['SIT'], LOOKS[1]['SIT'], SPIN[2])):
+    pv = Image.new('RGB', (4*W*8, H*8), (70, 120, 150))
+    for i, c in enumerate((LOOKS[0]['WALK1'], LOOKS[0]['LICK1'], LOOKS[0]['STRETCH2'], LOOKS[0]['CURL2'])):
         im = img(c).resize((W*8, H*8), Image.NEAREST); pv.paste(im, (i*W*8, 0), im)
     pv.save(sys.argv[1]+'/preview.png')
