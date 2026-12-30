@@ -15,8 +15,9 @@
 #define RUN  L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define NAME L"ChubbyCat"
 enum { T_ANIM = 1, T_FULL = 2 };
-enum { M_SLEEP = 1, M_AUTO, M_QUIT, M_SMALL, M_MEDIUM, M_LARGE };
+enum { M_SLEEP = 1, M_AUTO, M_QUIT, M_SMALL, M_MEDIUM, M_LARGE, M_LOOK };
 enum { SIT, LOAF, SLEEP };
+#define SPINNER NLOOKS      /* the look after the cats */
 
 static HWND wnd;
 static HDC dc;
@@ -24,6 +25,7 @@ static HBITMAP bmp, oldBmp;
 static unsigned *bits;
 static int px, w, h;                       /* screen pixels per art pixel, window size */
 static int size = 3, right = 16;           /* saved settings, right is in 96 dpi units */
+static int look, spinPos, boost, paused;   /* look is saved too */
 static int state = SIT, shown = -1, hidden, moods;
 static struct { short frame; int ms; } q[24];
 static int qn, qi;
@@ -85,7 +87,7 @@ static void place(void) {
         bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&bits, 0, 0);
         oldBmp = SelectObject(dc, bmp);
         int f = shown; shown = -1;
-        draw(f < 0 ? F_SIT : f);
+        if (f >= 0) draw(f);
     }
     RECT r;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &r, 0);
@@ -140,15 +142,26 @@ static void think(void) {                  /* the queue is empty: what now? */
         }
     }
 }
+/* Turns gently by itself; a flick makes it race and slow down again. */
+static void spin(void) {
+    int inc = boost > 45 ? 3 : boost > 18 ? 2 : 1;
+    draw(NLOOKS * NCAT + spinPos);
+    if (paused) { KillTimer(wnd, T_ANIM); return; }
+    spinPos = (spinPos + inc) % NSPIN;
+    if (boost) boost--;
+    SetCoalescableTimer(wnd, T_ANIM, boost ? 32 : 62, 0, TIMERV_DEFAULT_COALESCING);
+}
 static void step(void) {
     if (hidden) return;
+    if (look == SPINNER) { spin(); return; }
     if (qi >= qn) think();
     int ms = q[qi].ms / SPEED;
-    draw(q[qi++].frame);
+    draw(look * NCAT + q[qi++].frame);
     /* long pauses may slip a little, so Windows can bundle them with other work */
     SetCoalescableTimer(wnd, T_ANIM, ms, 0, ms > 1000 ? ms / 8 : TIMERV_DEFAULT_COALESCING);
 }
 static void pet(void) {
+    if (look == SPINNER) { paused = 0; boost = 90; step(); return; }
     int lying = state != SIT;
     qn = qi = 0;
     if (state == SLEEP) { add(F_CURL4, 250); add(F_LOAF_HALF, 500); }
@@ -185,21 +198,38 @@ static void checkFull(void) {
     else { ShowWindow(wnd, SW_SHOWNOACTIVATE); place(); step(); }
 }
 static void menu(void) {
-    HMENU m = CreatePopupMenu(), s = CreatePopupMenu();
+    HMENU m = CreatePopupMenu(), s = CreatePopupMenu(), l = CreatePopupMenu();
     POINT p;
     AppendMenuW(s, size == 2 ? MF_CHECKED : 0, M_SMALL, L"Small");
     AppendMenuW(s, size == 3 ? MF_CHECKED : 0, M_MEDIUM, L"Medium");
     AppendMenuW(s, size == 4 ? MF_CHECKED : 0, M_LARGE, L"Large");
-    AppendMenuW(m, 0, M_SLEEP, state == SLEEP ? L"Wake up" : L"Go to sleep");
+    static const wchar_t *const names[] = {L"Chubby cat", L"Slim cat", L"Battle royale cat", L"Fidget spinner"};
+    for (int i = 0; i <= SPINNER; i++) AppendMenuW(l, look == i ? MF_CHECKED : 0, M_LOOK + i, names[i]);
+    AppendMenuW(m, 0, M_SLEEP, look == SPINNER ? (paused ? L"Spin" : L"Stop spinning")
+                                               : state == SLEEP ? L"Wake up" : L"Go to sleep");
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)l, L"Look");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Size");
     AppendMenuW(m, startsWithWindows() ? MF_CHECKED : 0, M_AUTO, L"Start with Windows");
     AppendMenuW(m, MF_SEPARATOR, 0, 0);
     AppendMenuW(m, 0, M_QUIT, L"Goodbye (close)");
     GetCursorPos(&p);
-    SetForegroundWindow(wnd);
-    int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_BOTTOMALIGN | TPM_RIGHTALIGN, p.x, p.y, 0, wnd, 0);
+    int c = 0;
+    for (int i = 0; i < 2 && !c; i++) {    /* getting focus can close the first menu at once: reopen it */
+        MSG g;
+        SetForegroundWindow(wnd);
+        while (PeekMessageW(&g, wnd, WM_CANCELMODE, WM_CANCELMODE, PM_REMOVE)) {}
+        DWORD t = GetTickCount();
+        c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_BOTTOMALIGN | TPM_RIGHTALIGN, p.x, p.y, 0, wnd, 0);
+        if (GetTickCount() - t > 150) break;
+    }
     DestroyMenu(m);
-    if (c == M_SLEEP) {
+    if (c >= M_LOOK) {
+        look = c - M_LOOK; setInt(L"Look", look);
+        paused = boost = qn = qi = 0;
+        if (state != SIT) sitDown();
+        step();
+    } else if (c == M_SLEEP && look == SPINNER) { paused = !paused; boost = 0; step(); }
+    else if (c == M_SLEEP) {
         qn = qi = 0;
         if (state == SLEEP) moods = 0;
         else {
@@ -276,6 +306,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     srand(GetTickCount());
     size = getInt(L"Size", 3);
     if (size < 2 || size > 4) size = 3;
+    look = getInt(L"Look", 0);
+    if (look < 0 || look > SPINNER) look = 0;
     right = getInt(L"Right", 16);
 
     WNDCLASSW wc = {0};
