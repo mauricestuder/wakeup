@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <title>Home base</title>
+  <style>
+    :root {
+      --bg: #0d0f14; --card: #161a22; --card2: #1d2230; --line: #262c3a;
+      --text: #eef1f7; --dim: #8b93a7; --accent: #ffb547; --accent2: #5cc8ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: max(20px, env(safe-area-inset-top)) 16px 40px;
+    }
+    main { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+    h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+
+    /* Hero */
+    .hero { text-align: center; padding: 32px 20px; background:
+      radial-gradient(120% 140% at 50% 0%, #2a2140 0%, var(--card) 60%); }
+    .greet { color: var(--accent); font-weight: 600; font-size: 18px; }
+    .clock { font-size: clamp(64px, 18vw, 128px); font-weight: 700; letter-spacing: -.03em;
+      font-variant-numeric: tabular-nums; line-height: 1; margin: 8px 0; }
+    .clock .sec { font-size: .35em; color: var(--dim); vertical-align: top; margin-left: 4px; }
+    .date { color: var(--dim); }
+    .daybar { height: 6px; background: var(--line); border-radius: 3px; margin: 18px auto 6px; max-width: 360px; overflow: hidden; }
+    .daybar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); width: 0; }
+    .daytxt { font-size: 13px; color: var(--dim); }
+
+    /* Weather */
+    .wx-now { display: flex; align-items: center; gap: 16px; }
+    .wx-icon { font-size: 56px; line-height: 1; }
+    .wx-temp { font-size: 44px; font-weight: 700; }
+    .wx-desc { color: var(--dim); }
+    .wx-hours { display: flex; gap: 10px; overflow-x: auto; margin-top: 16px; padding-bottom: 4px; }
+    .wx-h { flex: 0 0 auto; text-align: center; background: var(--card2); border-radius: 14px; padding: 10px 12px; min-width: 58px; }
+    .wx-h b { display: block; font-size: 20px; margin: 4px 0; }
+    .wx-h small { color: var(--dim); }
+
+    /* Projects */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .tile { display: block; text-decoration: none; color: var(--text); background: var(--card2);
+      border: 1px solid var(--line); border-radius: 16px; padding: 16px; transition: transform .15s, border-color .15s; }
+    .tile:hover, .tile:focus-visible { transform: translateY(-3px); border-color: var(--accent); outline: none; }
+    .tile .e { font-size: 30px; }
+    .tile b { display: block; margin-top: 8px; }
+    .tile small { color: var(--dim); }
+
+    /* About */
+    .about { display: grid; gap: 10px; }
+    .about label { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; color: var(--dim); font-size: 14px; }
+    .about input { background: var(--card2); border: 1px solid var(--line); color: var(--text);
+      border-radius: 10px; padding: 9px 12px; font: inherit; width: 100%; }
+    .about input:focus { outline: none; border-color: var(--accent); }
+    .saved { font-size: 12px; color: var(--dim); height: 14px; }
+    .two { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 680px) { .two { grid-template-columns: 1fr; } .about label { grid-template-columns: 1fr; gap: 4px; } }
+    .countdown { font-size: 15px; display: grid; gap: 8px; }
+    .countdown div { display: flex; justify-content: space-between; background: var(--card2); border-radius: 12px; padding: 10px 14px; }
+    .countdown b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card hero">
+    <div class="greet" id="greet">Hello</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+    <div class="daybar"><i id="daybar"></i></div>
+    <div class="daytxt" id="daytxt"></div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <h2>Liestal right now</h2>
+      <div class="wx-now">
+        <div class="wx-icon" id="wx-icon">⏳</div>
+        <div>
+          <div class="wx-temp" id="wx-temp">--°</div>
+          <div class="wx-desc" id="wx-desc">Loading weather…</div>
+        </div>
+      </div>
+      <div class="wx-hours" id="wx-hours"></div>
+    </section>
+
+    <section class="card">
+      <h2>Counting down</h2>
+      <div class="countdown" id="countdown"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>My stuff</h2>
+    <div class="grid" id="projects"></div>
+  </section>
+
+  <section class="card">
+    <h2>About me</h2>
+    <div class="about" id="about"></div>
+    <div class="saved" id="saved"></div>
+  </section>
+</main>
+
+<script>
+const TZ = 'Europe/Zurich';
+
+// ---------- Clock ----------
+function zurichParts(d = new Date()) {
+  const p = {};
+  for (const { type, value } of new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'long'
+  }).formatToParts(d)) p[type] = value;
+  p.h = +p.hour % 24; p.m = +p.minute; p.s = +p.second;
+  return p;
+}
+function greeting(h) {
+  const n = (typeof about !== 'undefined' && about.name) ? about.name.trim() : '';
+  const c = n ? `, ${n}` : '';
+  if (h < 5) return `Shouldn’t you be asleep${c}? 🌙`;
+  if (h < 11) return `Good morning${c} ☀️`;
+  if (h < 14) return `Lunchtime${c} 🍝`;
+  if (h < 18) return `Good afternoon${c} 👋`;
+  if (h < 22) return `Good evening${c} 🌆`;
+  return `Getting late${c}… 🌙`;
+}
+function tick() {
+  const p = zurichParts();
+  document.getElementById('clock').innerHTML =
+    `${String(p.h).padStart(2, '0')}:${p.minute}<span class="sec">${p.second}</span>`;
+  document.getElementById('date').textContent =
+    new Date().toLocaleDateString('en-GB', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('greet').textContent = greeting(p.h);
+  const frac = (p.h * 3600 + p.m * 60 + p.s) / 86400;
+  document.getElementById('daybar').style.width = (frac * 100).toFixed(2) + '%';
+  document.getElementById('daytxt').textContent = `${Math.floor(frac * 100)}% of today is done`;
+  updateCountdowns(p);
+}
+
+// ---------- Countdowns ----------
+function daysUntil(p, month, day) {
+  const today = Date.UTC(+p.year, +p.month - 1, +p.day);
+  let target = Date.UTC(+p.year, month - 1, day);
+  if (target < today) target = Date.UTC(+p.year + 1, month - 1, day);
+  return Math.round((target - today) / 86400000);
+}
+function updateCountdowns(p) {
+  const weekdayIdx = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
+  const toWeekend = weekdayIdx >= 5 ? 0 : 5 - weekdayIdx;
+  const items = [
+    ['🎉 Weekend', toWeekend === 0 ? 'it’s now!' : `${toWeekend} day${toWeekend > 1 ? 's' : ''}`],
+    ['🎄 Christmas', fmtDays(daysUntil(p, 12, 25))],
+    ['🎆 New Year', fmtDays(daysUntil(p, 1, 1))],
+    ['🔥 Chienbäse Liestal', fmtDays(daysUntilChienbaese(p))],
+    ['🇨🇭 1. August', fmtDays(daysUntil(p, 8, 1))],
+  ];
+  const html = items.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const el = document.getElementById('countdown');
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+// Chienbäse = Sunday after Ash Wednesday = Easter − 42 days
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+    f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+function daysUntilChienbaese(p) {
+  const today = Date.UTC(+p.year, +p.month - 1, +p.day);
+  let t = easter(+p.year) - 42 * 86400000;
+  if (t < today) t = easter(+p.year + 1) - 42 * 86400000;
+  return Math.round((t - today) / 86400000);
+}
+function fmtDays(n) { return n === 0 ? 'today!' : `${n} day${n > 1 ? 's' : ''}`; }
+
+// ---------- Weather (Open-Meteo, no key) ----------
+const WX = {
+  0: ['☀️', 'Clear sky'], 1: ['🌤️', 'Mostly clear'], 2: ['⛅', 'Partly cloudy'], 3: ['☁️', 'Overcast'],
+  45: ['🌫️', 'Fog'], 48: ['🌫️', 'Icy fog'], 51: ['🌦️', 'Light drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌧️', 'Heavy drizzle'],
+  56: ['🌧️', 'Freezing drizzle'], 57: ['🌧️', 'Freezing drizzle'], 61: ['🌦️', 'Light rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy rain'],
+  66: ['🌧️', 'Freezing rain'], 67: ['🌧️', 'Freezing rain'], 71: ['🌨️', 'Light snow'], 73: ['🌨️', 'Snow'], 75: ['❄️', 'Heavy snow'],
+  77: ['🌨️', 'Snow grains'], 80: ['🌦️', 'Showers'], 81: ['🌧️', 'Showers'], 82: ['⛈️', 'Heavy showers'],
+  85: ['🌨️', 'Snow showers'], 86: ['❄️', 'Snow showers'], 95: ['⛈️', 'Thunderstorm'], 96: ['⛈️', 'Thunder + hail'], 99: ['⛈️', 'Thunder + hail'],
+};
+const wx = c => WX[c] || ['🌡️', 'Weather'];
+function nightIcon(icon, isDay) { return !isDay && (icon === '☀️' || icon === '🌤️') ? '🌙' : icon; }
+
+function renderWeather(d) {
+  const c = d.current;
+  const [icon, desc] = wx(c.weather_code);
+  document.getElementById('wx-icon').textContent = nightIcon(icon, c.is_day);
+  document.getElementById('wx-temp').textContent = Math.round(c.temperature_2m) + '°';
+  document.getElementById('wx-desc').textContent =
+    `${desc} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} km/h`;
+  const now = Date.now();
+  const hours = d.hourly.time
+    .map((t, i) => ({ t: new Date(t + ':00Z').getTime() - d.utc_offset_seconds * 1000, i }))
+    .filter(h => h.t > now - 3600000).slice(0, 12);
+  document.getElementById('wx-hours').innerHTML = hours.map(({ t, i }) => {
+    const hr = new Date(t).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+    const [ic] = wx(d.hourly.weather_code[i]);
+    return `<div class="wx-h"><small>${hr}</small><b>${nightIcon(ic, d.hourly.is_day[i])}</b>${Math.round(d.hourly.temperature_2m[i])}°</div>`;
+  }).join('');
+}
+async function loadWeather() {
+  const cached = JSON.parse(localStorage.getItem('me.wx') || 'null');
+  if (cached) renderWeather(cached.data);
+  if (cached && Date.now() - cached.at < 15 * 60000) return;
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=47.48&longitude=7.73' +
+      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day' +
+      '&hourly=temperature_2m,weather_code,is_day&forecast_days=2&timezone=Europe%2FZurich';
+    const data = await (await fetch(url)).json();
+    localStorage.setItem('me.wx', JSON.stringify({ at: Date.now(), data }));
+    renderWeather(data);
+  } catch (e) {
+    if (!cached) document.getElementById('wx-icon').textContent = '🌡️', document.getElementById('wx-desc').textContent = 'Couldn’t load the weather (offline?)';
+  }
+}
+
+// ---------- Projects ----------
+const PROJECTS = [
+  ['⏰', 'WakeUp', 'The alarm you can’t ignore', '../'],
+  ['🧗', 'Mast', 'Climb the mast', 'https://mauricestuder.github.io/mast/'],
+  ['🏎️', 'Late Brake', '3D circuit racer', '../race/'],
+  ['🔪', 'Knife Edge', 'Dodge, no top speed', '../knife/'],
+  ['⛷️', 'Fresh Line', 'Skiing', '../ski/'],
+  ['💀', 'Leg Day of the Dead', 'Leg day, but spooky', '../legday/'],
+  ['💰', 'Cash Out', 'Know when to stop', '../game/'],
+  ['🏰', 'High Ground', 'Build it up', '../build/'],
+  ['🫧', 'Desk Toy', 'Pop, spin, click', '../fidget/'],
+];
+document.getElementById('projects').innerHTML = PROJECTS.map(([e, name, sub, href]) =>
+  `<a class="tile" href="${href}"><div class="e">${e}</div><b>${name}</b><small>${sub}</small></a>`).join('');
+
+// ---------- About me ----------
+const FIELDS = [
+  ['name', 'Name', 'What should I call you?'],
+  ['food', 'Favourite food', 'e.g. Raclette'],
+  ['music', 'On repeat', 'Song or artist'],
+  ['game', 'Best game ever', ''],
+  ['goal', 'Current goal', 'Something you want to do'],
+];
+const about = JSON.parse(localStorage.getItem('me.about') || '{}');
+const aboutEl = document.getElementById('about');
+aboutEl.innerHTML = FIELDS.map(([k, label, ph]) =>
+  `<label>${label}<input data-k="${k}" placeholder="${ph}" maxlength="80"></label>`).join('');
+let saveTimer;
+aboutEl.querySelectorAll('input').forEach(inp => {
+  inp.value = about[inp.dataset.k] || '';
+  inp.addEventListener('input', () => {
+    about[inp.dataset.k] = inp.value;
+    localStorage.setItem('me.about', JSON.stringify(about));
+    const s = document.getElementById('saved');
+    s.textContent = 'Saved ✓';
+    clearTimeout(saveTimer); saveTimer = setTimeout(() => s.textContent = '', 1200);
+    if (inp.dataset.k === 'name') tick();
+  });
+});
+
+tick();
+setInterval(tick, 1000);
+loadWeather();
+setInterval(loadWeather, 15 * 60000);
+</script>
+</body>
+</html>
